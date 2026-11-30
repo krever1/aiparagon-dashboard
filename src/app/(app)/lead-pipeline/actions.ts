@@ -108,7 +108,11 @@ export async function goStage(input: {
   if (!moving && !run) return { ok: false, error: st.norun ? `${st.name} runs nothing yet. Pick a meeting type in its setup.` : `${view.name} is in ${st.name} already.` }
   let notes = String(input.notes ?? '').trim().slice(0, 200_000)
   let teamInputs = ''
+  let g: Gathered | null = null
   if (run) {
+    const plan = planFor(view, st)
+    if (plan.blocked) return { ok: false, error: plan.blocked }
+    // what the team added for the stage's inputs (v159): first in the notes, or the prospect brief's teamInputs
     const list = stageRunInputs(read.config, st)
     const added = addedFrom(input.added)
     const miss = missingInputs(list, added)
@@ -116,12 +120,6 @@ export async function goStage(input: {
     const text = addedText(list, added)
     if (stage === 'research') teamInputs = teamInputsOf(text)
     else notes = notesWithInputs(text, notes)
-  }
-
-  let g: Gathered | null = null
-  if (run) {
-    const plan = planFor(view, st)
-    if (plan.blocked) return { ok: false, error: plan.blocked }
     try {
       g = await gather(supabase, lead, st, true, read.config)
     } catch {
