@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { ArrowRight, CheckSquare, LayoutGrid, Pencil, Plus, Star, Upload } from 'lucide-react'
 import type { LeadCallRow } from '@/app/(app)/lead-pipeline/actions'
 import { finishUpload, indexFile, startUpload } from '@/app/(app)/lead-pipeline/file-actions'

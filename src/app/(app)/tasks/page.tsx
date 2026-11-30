@@ -34,7 +34,7 @@ async function Tasks() {
   return (
     <>
       {/* v154: the team's own tasks, above the post-call to-dos */}
-      <TeamTasksCard tasks={team.tasks} clients={clientNames(data.leads)} now={Date.now()} error={team.error} />
+      <TeamTasksCard tasks={team.tasks} clients={clientNames(data.leads)} now={team.now} error={team.error} />
       <TasksView data={data} />
     </>
   )

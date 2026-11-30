@@ -255,8 +255,6 @@ const clip = (s: string, n: number) => {
   return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t
 }
 
-const isRunning = (status: string) => /running|started|queued/i.test(str(status))
-
 /** Agent issues (v154Issues): a run that did not finish in the last 14 days, post-call actions that failed, a content
  * request that failed (what Approvals lists as failed), and the HubSpot sync not run for 13 hours. */
 export function issues(x: { runs: HomeRun[]; outs: CallOut[]; failed: Item[]; hsLast: string | null; now: number; tz?: string }): QRow[] {
@@ -641,7 +639,7 @@ export function feed(x: FeedInput): FeedItem[] {
 
 // ---------- each person's own: read and unread, quick start (ap_prefs.prefs.rd.v154) ----------
 
-export type HomePrefs = { base: string; read: Record<string, number>; quick?: string[] }
+export type HomePrefs = { base: string; read: Record<string, number>; quick?: QuickKey[] }
 
 /** The person's state as the current dashboard keeps it (RD.v154); a missing base is a week before now (v154St). */
 export function prefsOf(v: unknown, now: number): HomePrefs {
@@ -651,7 +649,7 @@ export function prefsOf(v: unknown, now: number): HomePrefs {
   if (o.read && typeof o.read === 'object' && !Array.isArray(o.read)) {
     for (const [k, t] of Object.entries(o.read as Record<string, unknown>)) if (Number.isFinite(Number(t))) read[k] = Number(t)
   }
-  const quick = Array.isArray(o.quick) ? o.quick.map(str).filter((k) => k in QUICK) : undefined
+  const quick = Array.isArray(o.quick) ? o.quick.map(str).filter((k): k is QuickKey => k in QUICK) : undefined
   return { base, read, ...(quick ? { quick } : {}) }
 }
 
