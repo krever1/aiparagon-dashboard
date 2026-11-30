@@ -25,6 +25,22 @@ const col = (page: Page, stage: string) => page.locator(`[role="group"][data-s="
 const card = (page: Page, stage: string, name: string) => page.locator(`[data-s="${stage}"] [data-lead^="${name}-"]`)
 const file = (name: string, text: string, mimeType = 'text/plain') => ({ name, mimeType, buffer: Buffer.from(text) })
 
+/** A made-up Word file: Heading 1 sections in a brand color and font. */
+async function docx(headings: string[]): Promise<Buffer> {
+  const JSZip = (await import('jszip')).default
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+  const p = (t: string, style = '') => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t>${t}</w:t></w:r></w:p>`
+  const z = new JSZip()
+  z.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>')
+  z.file('word/document.xml', `<?xml version="1.0"?><w:document ${W}><w:body>${p('Our proposal', 'Title')}${headings.map((h) => p(h, 'Heading1') + p('Made-up words under ' + h + '.')).join('')}</w:body></w:document>`)
+  z.file(
+    'word/styles.xml',
+    `<?xml version="1.0"?><w:styles ${W}><w:style w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:styleId="Title"><w:name w:val="Title"/></w:style>` +
+      `<w:style w:styleId="Heading1"><w:name w:val="heading 1"/><w:rPr><w:rFonts w:ascii="Georgia"/><w:color w:val="1F5E8C"/></w:rPr></w:style></w:styles>`,
+  )
+  return z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+}
+
 async function setting<T = Record<string, unknown>>(key: string): Promise<T | undefined> {
   return (await stubRows<{ key: string; value: T }>('ai_settings')).find((r) => r.key === key)?.value
 }
@@ -175,8 +191,41 @@ test('a meeting type’s inputs, a built-in one’s template document filed on T
   await expect(nt.getByRole('textbox', { name: /^Output template/ })).toHaveValue('Wins\nMisses\nNext quarter')
   // a Word file's headings
   await nt.getByLabel('Fill the sections from a document').setInputFiles('tests/fixtures/meeting-notes.docx')
-  await expect(nt.getByTestId('fill-msg')).toHaveText(/ from meeting-notes\.docx\. Save to keep them\.$|^No headings were found/)
+  await expect(nt.getByTestId('fill-msg')).toHaveText('No headings were found in it. Type the sections, one per line.')
+  await expect(nt.getByRole('textbox', { name: /^Output template/ })).toHaveValue('Wins\nMisses\nNext quarter')
+  // a PDF, read with pdf.js in the browser
+  await nt.getByLabel('Fill the sections from a document').setInputFiles('tests/fixtures/onboarding-week.pdf')
+  await expect(nt.getByTestId('fill-msg')).toHaveText('1 section from onboarding-week.pdf. Save to keep them.')
   expect(Object.keys(await guides())).toHaveLength(1) // nothing more stored
+})
+
+test('a built-in stage’s template document from Word: its sections and brand filed on Templates; the newest is the one in use', async ({ page }) => {
+  await signIn(page, '/lead-pipeline')
+  await page.getByRole('button', { name: 'Set up the Proposal stage' }).click()
+  const dlg = page.getByRole('dialog', { name: 'Proposal' })
+  const tpl = dlg.getByTestId('template-box')
+  await expect(tpl.getByTestId('template-file')).toHaveText('None yet')
+  const buffer = await docx(['Why now', 'What we will do', 'Fees'])
+  await tpl.getByLabel('Upload the output template document').setInputFiles({
+    name: 'Proposal template.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer,
+  })
+  await expect(tpl.getByTestId('template-msg')).toHaveText('Saved. Catalyst follows it from the next run (3 sections found).')
+  await expect(tpl.getByTestId('template-file')).toHaveText('Proposal template.docx')
+  const src = (await stubRows<Record<string, unknown>>('catalyst_sources')).find((r) => r.file_name === 'Proposal template.docx')!
+  expect(src).toMatchObject({
+    kind: 'proposal_template', file_type: 'docx', file_size: buffer.length, active: true, uploaded_by: TEAM.email,
+    sections: [{ title: 'Why now' }, { title: 'What we will do' }, { title: 'Fees' }],
+    brand: { colors: { primary: '#1F5E8C' }, fonts: { heading: 'Georgia' }, found: ['colors', 'fonts'] },
+  })
+  expect(String(src.file_text)).toBe('# Our proposal\n\n## Why now\nMade-up words under Why now.\n\n## What we will do\nMade-up words under What we will do.\n\n## Fees\nMade-up words under Fees.')
+  const stored = await (await fetch(String(src.file_url))).arrayBuffer()
+  expect(Buffer.from(stored).equals(buffer)).toBe(true)
+
+  // the stage question's Reads list names the template now in use
+  await page.keyboard.press('Escape')
+  await page.goto('/lead-pipeline/' + leadId({ prospect_name: 'Pat Example', email: 'pat.example@example.com' }) + '?tab=proposal')
+  await page.getByRole('button', { name: 'Run again' }).click()
+  await expect(page.getByRole('dialog', { name: /Pat Example/ }).getByTestId('reads')).toContainText('Proposal template.docx')
 })
 
 test('When it runs: by hand, a move there only moves (and is logged); Run still asks; a stage that runs nothing has no choice', async ({ page }) => {
