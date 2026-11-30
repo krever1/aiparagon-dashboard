@@ -86,6 +86,10 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   v153, Erica's client workspace mockup): an item's name opens a side panel (Preview, Details, Activity), every change
   made in the workspace is logged on the item, "/" goes to the search, and the calls with no folder have Review
   suggestions. See Catalyst below.
+- The current dashboard's v157 and v158 (Nov 30, branch `nx/calls-saved`; Erica's notes of Nov 29): Calls' ✎ rename in
+  place with a suggested name, and Open client folder (v157; its Deliverables half waits for the Canvas port), and on the
+  Pipeline where an ad or a post came from, Save on an ad or a post for the team, the Saved filters, and Build a brief
+  with the saved ads and posts (v158). See Catalyst and Pipeline below.
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Canvas, Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -113,6 +117,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Shell | Back in the top bar | here (feedback round 1, not released) |
 | Shell | Feedback pins (the top bar's Feedback, All feedback) | here (feedback round 2, not released) |
 | Catalyst | Calls: the Calendar tab, Folders and types, filing by people; a lead's HubSpot tab read live | here (feedback round 2, not released) |
+| Catalyst | Calls: ✎ rename a call in place (a suggested name), Open client folder | here (v157, not released) |
 | Catalyst | Overview, Lead pipeline (board, list, a lead's page), New run | here (in production) |
 | Catalyst | HubSpot contacts, Calls, a lead's Calls tab | here (in production) |
 | Catalyst | A lead's client proposal, What should change?, meeting prep charts, file uploads | here (in production) |
@@ -129,6 +134,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Pipeline | Ad Strategist | here (Pipeline part 2a, not released) |
 | Pipeline | Runs & uploads; the upload, build-a-brief and ad copy windows; Read this ad | here (Pipeline part 2b, not released) |
 | Pipeline | The briefs' editor (Edit, Preview, Put back the agent's version) and Structure view | here (Pipeline part 2c, not released) |
+| Pipeline | Where an ad or a post came from, Save and the Saved filters, Build a brief with the saved ads and posts | here (v158, not released) |
 | Pipeline | Landing pages, with the preview of a page that is not live | here (Pipeline part 3a, not released) |
 | Pipeline | Ad Testing: Results, Leaderboard, Log a result, the Meta and LinkedIn sync line | here (Pipeline part 3b, not released) |
 | Pipeline | Ad Testing: the Strategy read (New read, Remember) and Import a CSV | here (Pipeline part 3c, not released) |
@@ -383,6 +389,22 @@ signed-in teammate's token, as the current dashboard's do.
   email sent, last reply, in HubSpot since and changed in HubSpot, above the synced copy. HubSpot not answering says why
   ("… The details below are the last copy the sync made."); a contact HubSpot does not have says so. A read is kept a
   minute; never for the anonymizer's placeholder.
+- Rename and the client's folder (v157; `RenameBox` in `call-detail.tsx`, `renameCall` in the calls actions,
+  `suggestedName`, `cleanCallName`, `matchLead` and `folderLeadOf` in `calls.ts`): ✎ beside a call's title makes it a
+  box (the team's name, else Fathom's; Fathom's as the placeholder; 200 characters) with "Use: <suggested name>" under
+  it unless that is the name it has: its call type by the team's names (Meeting when none), its client folder (with the
+  team's own folder or No client yet, the first names of the people on it: "A and B", "A, B and others"), its date
+  ("Proposal · QA Firm LLC · Nov 20, 2026"). Enter or Save name keeps it for the team in `call_meta.title` (update, else
+  insert, with updated_by; spaces tidied), "Renamed to X."; empty goes back to Fathom's ("Back to Fathom’s title.");
+  Esc or Cancel puts the title back; a refusal says why under the box. Fathom keeps its own title, and search still finds
+  it. The team's name shows wherever a call is listed: Calls, Tasks (and what Send to Notion and Send to Asana name it),
+  Today's new transcripts and new contacts, a lead's Calls tab and workspace, New run's call picker, Content
+  Transformation's Fathom call tab and Use as content source. Open client folder (after Copy transcript): the lead the
+  call is filed under (`call_meta.lead_email`, when the page knows that lead), else the lead its people match (a guest's
+  email, then a lead at a guest's work domain; never free mail or the placeholder), opens on that lead's Files tab on its
+  Calls view (`?tab=files&ws=calls`; the workspace's Files and Calls switch keeps `ws` in the address, so a reload or a
+  link keeps the view); with no lead, Calls shows the call's folder (the folder filter, the call left open, "Showing the
+  calls in <folder>.").
 - Changed on purpose in feedback round 2 (reported to Kser): the Folders and types window is the same on Tasks and
   Calls; File it on a call with no lead opens the client question in the current dashboard, but here File it is only on
   a lead's own Calls tab, where the lead is known, so that case does not come up (the question opens from Today's card);
@@ -548,6 +570,12 @@ signed-in teammate's token, as the current dashboard's do.
   suggestions window keeps its title while the calls behind it change; an uploaded transcript has no Open on Calls
   (it is not a Fathom call); the panel reads a call's filing and post-call actions from the database when it opens
   (the old page used what it had loaded).
+
+- Changed on purpose in v157's port (reported to Kser): a call filed under someone who is no longer a lead opens the
+  lead its people match (the old page opened the address it was filed under, which no lead had); the team's name shows
+  on a lead's Calls tab, the workspace, Today and New run's picker whatever was read first (the old page showed it once
+  Calls' details had been read); v157's Deliverables half (reports only, the client in bold, Open client folder per
+  row) waits for the Canvas port.
 
 ## Touchpoint
 - Tasks (part 1, `tasks.ts` pure rules, `tasks-load.ts`, `src/components/tasks/tasks-view.tsx`, `src/app/(app)/tasks`;
@@ -1068,6 +1096,42 @@ signed-in teammate's token, as the current dashboard's do.
   (the old page stopped without a word) and, for an organic brief kept without its words, leaves the words alone; a
   save that fails says why in the editor, which stays open (the old page did too, with the error's raw text); the
   Edit and Preview buttons are a group of their own, named Editing view.
+- Where it came from, and saved ads and posts (v158; `src/lib/pipeline/saved.ts` pure rules, `trail.tsx`,
+  `src/app/(app)/ad-strategist/saved-actions.ts`):
+  - An ad's panel starts with three steps (`adTrailOf`): the Intel Tracker run just before its Ad Strategist run (the
+    newest tracker run from 12 hours before the run's time, read from its id, to 30 minutes after; the tracker chains the
+    Ad Strategist; `intelBefore`), else "None just before it"; an upload or the swipe file's ad says Uploaded, when and by
+    whom; the Ad Strategist run that found it (See every ad it found: the panel closes and All ads shows that run, the
+    other filters off); and the brief copy it went into (the newest, "In N briefs · open the first"), else Not in a brief
+    yet. Each step has its date ("Sat, Oct 10, 8:09 AM" in the viewer's zone, `trailWhen`); the tracker's run and the
+    brief are links. A post's panel (`postTrailOf`): its Intel Tracker run and the organic brief it went into (else Not
+    picked for the brief, or No brief for this run). On the tracker Open the run shows the run's posts with the post left
+    open; on the briefs page it opens the tracker at the post (`?run=&post=`; the word leaves the address once the post
+    is open, and the briefs page's panel closes first), and the brief copy closes the panel (it is the brief on screen).
+    The Ad Strategist reads the tracker's runs and briefs for it (`intelRuns`).
+  - A stopped ad with an Ad Library link: "Meta stopped showing this ad, so the Ad Library link can open empty. Its
+    picture and copy are kept here."
+  - All ads' columns and filters say Ad Strategist run and Brief copy (they said Found in and Captured in; the info
+    behind Brief copy keeps its title).
+  - Save (☆ Save, ★ Saved, aria-pressed) on an ad's panel and a post's (the tracker and the briefs page): `saveItem` keeps
+    it for the team in ai_settings `saved_items` ({ads: {id: {by, at}}, posts: {id: {by, at}}}, the current dashboard's
+    shape and ids; `by` the teammate's name), read fresh and merged, only the kind saved written (`savePatch`). A saved
+    ad switched out of the next ads brief goes back in (`ad_records.in_brief` true); taking it out of saved leaves it
+    in. "Saved. It goes in the next ads brief, and Build a brief offers it.", "Saved. Build a brief reads it.", "Taken
+    out of saved.", "Could not save: …".
+  - Saved (★ Saved and its count) on All ads and on a run's posts on the Intel Tracker, with any other filter, in the
+    address (`?saved=1`); none saved says "No saved ads yet. Open an ad and press Save." or "No saved posts in this run
+    yet. Open a post and press Save."
+  - Build a brief (`briefChoices`, `buildBrief`): the saved ads that are not among the read uploads, under Saved ads (N),
+    newest saved first, ticked ("<advertiser> · <hook> · saved"); with no uploads read, they make a brief on their own.
+    The saved posts go with the intel Custom Ad Strategy reads, whether or not the high-value findings are asked for,
+    each with `saved: true` (`briefIntel`); a line says how many go. Nothing changed in n8n.
+- Changed on purpose in v158's port (reported to Kser): a saved post that is also among the high-value findings goes
+  once, as saved (the old page sent it twice); a post of a run whose brief keeps no list of posts reads as in that
+  brief, as the panel's own line says (the old trail said Not picked for the brief); the build-a-brief window says how
+  many saved posts go with it; See every ad it found turns every other All ads filter off, Saved and Brief copy too (the
+  old step kept them); the briefs page's post panel closes when Open the run is followed, so Back finds the brief as it
+  was.
 - Landing pages (part 3a, `src/lib/pipeline/landing.ts` pure rules, `landing-load.ts`, `src/components/pipeline/landing-*.tsx`,
   `src/app/(app)/landing-pages`, `src/app/preview/landing/[id]`; v115 as v116, v120, v121 and v123 left it):
   - What it reads, as the teammate, fresh on every visit: the 200 most recently changed pages (`landing_pages`), the
@@ -1458,7 +1522,8 @@ signed-in teammate's token, as the current dashboard's do.
   link carries.
 - `catalyst-logic.spec.ts` checks the lead, call and follow rules without a browser, `proposal-logic.spec.ts` the
   chart and client proposal rules; `catalyst.spec.ts` and `catalyst-runs.spec.ts` the Catalyst pages; `hubspot.spec.ts`
-  HubSpot contacts; `calls.spec.ts` Calls and a lead's Calls tab; `proposal.spec.ts` the client proposal;
+  HubSpot contacts; `calls.spec.ts` Calls and a lead's Calls tab; `call-name-logic.spec.ts` (without a browser) and
+  `call-name.spec.ts` v157's rename in place and Open client folder; `proposal.spec.ts` the client proposal;
   `lead-docs.spec.ts` What should change? and the meeting prep charts; `workspace.spec.ts` a lead's Files tab as the
   client workspace (an upload, a pasted transcript read by a run, star, folders, move, edit, a call filed by a move,
   delete, a lead whose email has capitals); `ws-send.spec.ts` its Select and Send to Notion (the bar, a send, a stop
@@ -1466,6 +1531,8 @@ signed-in teammate's token, as the current dashboard's do.
   a phone); `ws-preview-logic.spec.ts` (without a browser) and `ws-preview.spec.ts` its preview panel, change log, "/" and folder suggestions (made-up Fathom calls, files
   and post-call actions for Pat; a filing stopped halfway with `__refuse`); `setup-logic.spec.ts` (without a browser) and `stages.spec.ts` Meeting Types
   and Client Stages (made-up `catalyst_meeting_types` and `catalyst_client_stages` rows and two knowledge base files);
+  `saved-logic.spec.ts` (without a browser) and `saved.spec.ts` v158's trails, Save, the Saved filters and Build a brief
+  with the saved ads and posts (the payload to Custom Ad Strategy read from the n8n stand-in's calls);
   `intel-replies.spec.ts` the Intel Tracker's replies (a made-up Connections.csv);
   `tasks-logic.spec.ts` (without a browser) and `tasks.spec.ts` Tasks (folding a call and removing a task too), on the
   rows in `tasks-fixtures.ts`; `back.spec.ts` the top bar's Back; `r2-logic.spec.ts` (without a browser) the team's
@@ -1727,3 +1794,11 @@ signed-in teammate's token, as the current dashboard's do.
 - Playwright matches a role's name as a substring, ignoring case, unless `exact: true`: "Star X" also finds the "Unstar
   X" button, so a check that the star flipped passes before the save has landed (found in v153's port). Name a
   toggled button with `exact: true`.
+- The team's name for a call is `call_meta.title` (v157): anything new that lists calls shows it, else Fathom's title,
+  as `callRow`, `callsOfLead`, `callItems`, `clientItems` and `recentCalls` do.
+- `PostPanel` takes a `trail` and `saved` (v158): a new place that opens a post builds the steps with `postTrail`,
+  whose steps are links to the tracker and the briefs page; pass `href: undefined` with an onClick for a step that
+  stays on the page, and close the page's own panel in the onClick of a step that leaves it (React Activity keeps the
+  page alive, panel and all, so Back would find it open).
+- A column header's accessible name takes in its info button's label ("Brief copy" holds "Captured in brief
+  version"), so a test that checks a header's words reads its text (`filter({ hasText })`), not its name.
