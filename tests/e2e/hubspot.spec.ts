@@ -45,7 +45,7 @@ test('the contacts, newest sync first, with search; Open lead only on a contact 
   await expect(page.getByText('Synced from HubSpot into the shared knowledge base every 6 hours.')).toBeVisible()
   await expect(page.getByText('Still in the current dashboard')).toHaveCount(0)
   await expect(page.getByTestId('contacts-count')).toHaveText('5')
-  await expect(page.getByText('last sync: 6 Nov · 06:00')).toBeVisible()
+  await expect(page.getByText('last sync: Nov 6 · 6:00 AM')).toBeVisible()
 
   await expect(rows(page).locator('b')).toHaveText(['Quinn Prospect', 'Pat Example', 'Jane Doe', 'Delta Advisory', 'nameless@example.com'])
   const pat = row(page, 'Pat Example')

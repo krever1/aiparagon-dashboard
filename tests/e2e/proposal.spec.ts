@@ -168,7 +168,7 @@ test('the proposal as the client sees it: brand, chips, markers and charts under
   await stubSeed({ agent_outputs: [...F().agent_outputs, proposalRow()] })
   await signIn(page, `/lead-pipeline/${PAT}?tab=proposal`)
   await expect(card(page)).toContainText('Proposal and Scope of Work · Example Ridge Advisors')
-  await expect(card(page)).toContainText('Written 6 Nov 2026 · from the call on Nov 4, the assessment')
+  await expect(card(page)).toContainText('Written Nov 6, 2026 · from the call on Nov 4, the assessment')
   await card(page).getByRole('button', { name: 'Read here ▾' }).click()
   await expect(page).toHaveURL(/read=proposal/)
   const doc = page.getByTestId('proposal-doc')

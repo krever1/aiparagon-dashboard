@@ -66,7 +66,7 @@ test('a book-a-call campaign as a page: its landing page, survey, booking link a
   )
   expect(b.kind).toBe('book_call')
   // no title: the kind and the day it was made
-  expect(b.title).toMatch(/^Book a call · 3 Nov/)
+  expect(b.title).toMatch(/^Book a call · Nov 3/)
   expect(b.content.bullets).toEqual(['Fast', 'Clear'])
   expect(b.content.sections).toEqual([{ title: '', body: 'Plain text section' }, { title: '', body: 'Free for advisors' }])
   expect(b.content.questions).toEqual([

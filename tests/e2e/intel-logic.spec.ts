@@ -55,8 +55,8 @@ test('words: numbers, platforms and themes', () => {
   ])
   expect(themeCounts(items).map((t) => `${t.l} ${t.n}`)).toEqual(['AI adoption 2', 'Client experience 2', 'Governance 1', 'Hiring 1', 'Regulation 1'])
   expect(briefThemes(JSON.parse(briefA.data as string).top_themes).map((t) => t.l)).toEqual(['AI adoption', 'Client experience', 'Governance'])
-  expect(longDay('2026-11-09T14:08:00Z', 'UTC')).toBe('9 Nov 2026')
-  expect(longDay('2026-11-09')).toBe('9 Nov 2026')
+  expect(longDay('2026-11-09T14:08:00Z', 'UTC')).toBe('Nov 9, 2026')
+  expect(longDay('2026-11-09')).toBe('Nov 9, 2026')
 })
 
 test('the five things: the brief’s TL;DR when there is no snapshot, each with the posts closest to it', () => {
@@ -126,13 +126,13 @@ test('which brief a post went into, and why, in one line and in full', () => {
     { label: 'Quoted', text: 'the brief links to it in its text.' },
     { label: 'Reply drafted', text: 'it is in the Engagement queue for your approval.' },
   ])
-  expect(f1.foot).toBe('Captured in the organic brief of 9 Nov 2026.')
+  expect(f1.foot).toBe('Captured in the organic brief of Nov 9, 2026.')
   const f6 = whyFull(byId(6), 'out', B, ranks[P(6)])
   expect(f6.head).toBe('Why it was left out')
   expect(f6.lines.find((l) => l.label === 'Left out')?.text).toBe(
     'the brief only takes posts in the themes and organic categories you track, and this one is in none of your themes. Change them on the Following tab.',
   )
-  expect(f6.foot).toBe('Read for the organic brief of 9 Nov 2026, but not used in it.')
+  expect(f6.foot).toBe('Read for the organic brief of Nov 9, 2026, but not used in it.')
   const f5 = whyFull(byId(5), 'out', B, ranks[P(5)])
   expect(f5.lines[1]).toEqual({ label: 'Read', text: 'web articles have no engagement counts, so each run keeps room for some among the 50 posts it reads.' })
   expect(whyFull(byId(1), 'none', null).foot).toBe('No brief was saved for this run.')
@@ -157,7 +157,7 @@ test('the runs, newest first; the one to show; the next scheduled run', () => {
   expect(windowIso('2026-11-02')).toBe('2026-11-02T00:00:00.000Z')
   expect(windowIso('')).toBeNull()
 
-  // weekly on Monday at 6 in the morning, Pacific: on Wednesday 11 Nov 2026 that is Monday 16 Nov, 14:00 UTC
+  // weekly on Monday at 6 in the morning, Pacific: on Wednesday, Nov 11, 2026 that is Monday, Nov 16, 2:00 PM UTC
   const S = scheduleOf({ intel: { cadence: 'weekly', day: 'mon', time: '06:00', tz: 'America/Los_Angeles' } })
   expect(new Date(nextRun(S, Date.parse('2026-11-11T12:00:00Z'))!).toISOString()).toBe('2026-11-16T14:00:00.000Z')
   // daily: the next morning
