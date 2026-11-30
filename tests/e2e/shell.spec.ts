@@ -16,8 +16,8 @@ test('every page has its address, heading and tab title; a page not moved yet li
     if (p.slug === 'today' || p.slug === 'engine-3') {
       // Today and the Pipeline Overview are headed by a greeting and the date, as in the current dashboard
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Good (morning|afternoon|evening), QA\.$/)
-      if (p.slug === 'today') await expect(page.getByTestId('today-date')).toHaveText(/^Touchpoint · [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+$/)
-      else await expect(page.getByTestId('overview-date')).toHaveText(/^Pipeline · Overview · [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+$/)
+      if (p.slug === 'today') await expect(page.getByTestId('today-date')).toHaveText(/^Touchpoint · [A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}$/)
+      else await expect(page.getByTestId('overview-date')).toHaveText(/^Pipeline · Overview · [A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}$/)
       continue
     }
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(HEADINGS[p.slug] ?? p.title)
