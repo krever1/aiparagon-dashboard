@@ -206,7 +206,7 @@ export function briefAdOf(r: Record<string, unknown>) {
  * then the posts the team saved, each marked `saved: true`. A saved post that is also among the findings goes once, as
  * saved (the old page sent it twice).
  */
-export function briefIntel(high: Record<string, unknown>[], saved: Record<string, unknown>[]) {
+export function briefIntel(high: Record<string, unknown>[], saved: Record<string, unknown>[]): { summary: string; signal: string; themes: unknown[]; saved?: true }[] {
   const one = (r: Record<string, unknown>) => ({ summary: str(r.summary), signal: str(r.signal), themes: arr(r.themes) })
   const ids = new Set(saved.map((r) => str(r.id)).filter(Boolean))
   return [...high.filter((r) => !ids.has(str(r.id))).map(one), ...saved.map((r) => ({ ...one(r), saved: true as const }))]
