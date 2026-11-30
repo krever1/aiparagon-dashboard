@@ -25,11 +25,17 @@ const draftOf = async (n: number) => (await stubRows<Record<string, unknown>>('e
 const said = async () =>
   (await stubRows<Record<string, unknown>>('agent_feedback')).map((f) => [f.agent, f.target_type, f.target_id, f.action, f.feedback, f.author].join(' | '))
 
-/** A day as the page draws it in UTC: "5 Nov", with the year when it is not this year. */
+/** A day as the page draws it in UTC: "Nov 5", with the year when it is not this year. */
 function day(iso: string) {
   const d = new Date(iso)
-  const year = (x: Date) => x.toLocaleDateString('en-GB', { year: 'numeric', timeZone: 'UTC' })
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC', ...(year(d) !== year(new Date()) ? { year: 'numeric' as const } : {}) })
+  const year = (x: Date) => x.toLocaleDateString('en-US', { year: 'numeric', timeZone: 'UTC' })
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year(d) !== year(new Date()) ? { year: 'numeric' as const } : {}) })
+}
+/** The date chip on the right of a row (v155): "Monday, November 23", with the year when it is not this year. */
+function long(iso: string) {
+  const d = new Date(iso)
+  const year = (x: Date) => x.toLocaleDateString('en-US', { year: 'numeric', timeZone: 'UTC' })
+  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC', ...(year(d) !== year(new Date()) ? { year: 'numeric' as const } : {}) })
 }
 
 let rows: ReturnType<typeof approvalRows>
@@ -53,7 +59,9 @@ test('everything waiting: the tabs, the counts and what each row says', async ({
   await expect(list(page)).toHaveCount(7)
   expect(await list(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-key')))).toEqual([ORG, ADS, R(1), R(2), R(3), R(4), R(5)])
   const org = row(page, ORG)
-  await expect(org.locator('b').first()).toHaveText('Organic brief · ' + day(rows.agent_outputs[0].created_at))
+  // v155: the title alone, its day a chip on the right
+  await expect(org.locator('b').first()).toHaveText('Organic brief')
+  await expect(org.getByTestId('date-chip')).toHaveText(long(rows.agent_outputs[0].created_at))
   await expect(org).toContainText('Onboarding is the theme. Three firms you follow posted about slow client onboarding this week.')
   await expect(org).toContainText('From Intel Tracker')
   await expect(org).toContainText('12 posts')
@@ -63,7 +71,7 @@ test('everything waiting: the tabs, the counts and what each row says', async ({
   await expect(row(page, ADS)).toContainText('Onboarding should take days, not weeks')
   await expect(row(page, ADS)).toContainText('20 days old')
   await expect(row(page, R(1)).locator('b').first()).toHaveText('Reply to Northwind Advisors')
-  await expect(row(page, R(1))).toContainText('LinkedIn' + day(rows.engagement_drafts[0].created_at))
+  await expect(row(page, R(1))).toContainText('ReplyLinkedIn' + long(rows.engagement_drafts[0].created_at))
   await expect(row(page, R(2)).locator('b').first()).toHaveText('Quote post on Sample Peak Partners')
   await expect(row(page, R(1)).getByRole('button', { name: 'Review' })).toBeVisible()
 
@@ -358,7 +366,9 @@ test('failed requests, ad images and content drafts: their tabs, rows and where 
   const failed = row(page, 'req:' + RQ(1))
   await expect(failed.locator('b').first()).toHaveText('LinkedIn post from the webinar did not finish')
   await expect(failed).toContainText('The transcript could not be read.')
-  await expect(failed).toContainText('FailedContent Transformation' + day(b.content_requests[0].created_at))
+  await expect(failed).toContainText('FailedContent Transformation' + long(b.content_requests[0].created_at))
+  // a request that failed has no review status
+  await expect(failed.getByTestId('status')).toHaveCount(0)
   // made from the team's own material: it opens on Content Transformation's Drafts, where Try again is
   await expect(failed.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/content-transformation?tab=drafts')
   await expect(failed.getByRole('checkbox')).toHaveCount(0)
@@ -493,7 +503,10 @@ test('v143: a lead’s stage document waits for a read: Review opens it, Mark re
   const dana = row(page, 'lead:dana.done@example.com:review')
   await expect(dana.locator('b').first()).toHaveText('Dana Done · Done Example Group')
   await expect(dana).toContainText('Ready for review: Client review brief')
-  await expect(dana).toContainText('Ready for reviewClient review')
+  // v155: tagged Lead, in its colour; its status says it waits for a read
+  await expect(dana).toContainText('LeadClient review')
+  await expect(dana.getByTestId('status')).toHaveText(/^(New|Needs review)$/)
+  await expect(row(page, 'lead:lee.ready@example.com').getByTestId('status')).toHaveCount(0)
   await expect(dana.getByRole('link', { name: 'Review' })).toHaveAttribute('href', `/lead-pipeline/${DANA}?tab=review`)
   // the waiting one has no button to approve; the written one is marked reviewed
   await expect(row(page, 'lead:lee.ready@example.com').getByRole('button', { name: 'Mark reviewed' })).toHaveCount(0)
@@ -524,6 +537,39 @@ test('v143: a lead’s stage document waits for a read: Review opens it, Mark re
   await page.reload()
   await expect(row(page, 'lead:lee.ready@example.com')).toBeVisible()
   await expect(row(page, 'lead:dana.done@example.com:review')).toHaveCount(0)
+})
+
+test('v155: the day a chip on the right, each kind in its colour, and New, Needs review or Under review', async ({ page }) => {
+  await stubSeed({ ai_settings: [{ key: 'review_seen', value: { [R(3)]: { by: 'erica', at: rows.engagement_drafts[0].created_at } } }] })
+  await signIn(page, '/approvals')
+  const org = row(page, ORG)
+  const chip = org.getByTestId('date-chip')
+  const at = rows.agent_outputs[0].created_at
+  const time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })
+  await expect(chip).toHaveAttribute('title', long(at) + ', ' + time)
+  // the kind first, in its own colour: brief blue, reply purple
+  await expect(org.locator('[data-kind]')).toHaveText('Brief')
+  await expect(org.locator('[data-kind]')).toHaveAttribute('data-kind', 'brief')
+  await expect(org.locator('[data-kind]')).toHaveClass(/bg-info-soft/)
+  await expect(row(page, R(1)).locator('[data-kind]')).toHaveClass(/bg-purple-soft/)
+  // two days old and nobody has opened it; an hour old; opened by Erica
+  await expect(org.getByTestId('status')).toHaveText('Needs review')
+  await expect(org.getByTestId('status')).toHaveAttribute('title', 'Nobody has opened it yet.')
+  await expect(row(page, R(1)).getByTestId('status')).toHaveText('New')
+  await expect(row(page, R(1)).getByTestId('status')).toHaveAttribute('title', 'Came in ' + long(rows.engagement_drafts[0].created_at) + '. Nobody has opened it yet.')
+  await expect(row(page, R(3)).getByTestId('status')).toHaveText('Under review')
+  await expect(row(page, R(3)).getByTestId('status')).toHaveAttribute('title', /^Opened by erica on .+ at \d{1,2}:\d{2} [AP]M$/)
+
+  // Review opens it and tells the team, once in six hours per person
+  await row(page, R(2)).getByRole('button', { name: 'Review' }).click()
+  await expect(page.getByRole('dialog', { name: 'Quote post on Sample Peak Partners' })).toBeVisible()
+  await expect(row(page, R(2)).getByTestId('status')).toHaveText('Under review')
+  const seen = async () => ((await stubRows<{ key: string; value: Record<string, { by: string }> }>('ai_settings')).find((x) => x.key === 'review_seen')?.value ?? {})
+  await expect.poll(async () => (await seen())[R(2)]?.by).toBe(TEAM.name)
+  expect(Object.keys(await seen()).sort()).toEqual([R(2), R(3)].sort())
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await expect(row(page, R(2)).getByTestId('status')).toHaveAttribute('title', new RegExp('^Opened by ' + TEAM.name + ' on '))
 })
 
 test('a comment approved with something else says Approved', async ({ page }) => {
