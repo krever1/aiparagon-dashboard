@@ -200,6 +200,9 @@ test('Needs your attention: overdue and due today first, then agent issues, the 
 
 test('opening a decision marks it Under review for the team (v155: review_seen)', async ({ page }) => {
   await signIn(page, '/today')
+  const all = page.getByRole('button', { name: 'View all 18 items' })
+  await untilHydrated(all)
+  await all.click()
   await rowsOf(page).filter({ hasText: 'Organic brief' }).getByRole('link', { name: 'Review' }).click()
   await expect(page).toHaveURL(/\/briefs/)
   await expect
@@ -367,7 +370,8 @@ test('New task: saved for the team, on Today and on Tasks; done with Undo, then 
   await expect(tt.getByTestId('team-task').filter({ visible: true }).locator('b')).toHaveText(['Call Ria about the pilot', 'Confirm the proposal review date', 'Draft the pilot plan', 'Send the welcome pack'])
   await expect(tt.getByTestId('team-task').nth(1)).toContainText('Review Example LLC · Overdue · ' + mdText(plusDays(TODAY, -2)) + ' · Ask about the second meeting')
   await expect(tt).toContainText('1 done task')
-  await tt.getByRole('checkbox', { name: 'Done: Call Ria about the pilot' }).check()
+  // a done task moves under its fold, so the box is clicked, not checked
+  await tt.getByRole('checkbox', { name: 'Done: Call Ria about the pilot' }).click()
   await expect(page.getByText('Task done')).toBeVisible()
   await expect(tt.getByRole('heading')).toHaveText('Team tasks 3 open')
   await expect.poll(async () => (await items())[0]).toMatchObject({ done: true, done_by: TEAM.name })
