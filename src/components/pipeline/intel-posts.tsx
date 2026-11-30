@@ -398,7 +398,7 @@ export function PostDrawer({ ctx, id, onClose }: { ctx: Ctx; id: string; onClose
       p={p}
       runAt={runAt}
       // its run is the one on screen: Open the run shows its posts, with this post left open (v158GoIntel)
-      trail={postTrail(p, runAt, tz, { onClick: () => ctx.goTab('posts') })}
+      trail={postTrail(p, runAt, tz, { href: undefined, onClick: () => ctx.goTab('posts') })}
       saved={isSaved(data.saved, 'posts', p.id)}
       feeds={data.five.filter((x) => x.ids.includes(p.id))}
       reps={repliesFor(p, data.replies)}
@@ -413,8 +413,9 @@ export function PostDrawer({ ctx, id, onClose }: { ctx: Ctx; id: string; onClose
 }
 
 /**
- * Where a post came from (v158PostTrail), as the panel's steps. `run` and `brief` say how each opens from the page the
- * panel is on, when that is not a link to the tracker or the briefs page.
+ * Where a post came from (v158PostTrail), as the panel's steps: each a link to the tracker or the briefs page. `run`
+ * and `brief` change how a step opens from the page the panel is on: an onClick runs as the link is followed (the panel
+ * closes, as v158GoIntel's did), and `href: undefined` makes the step a button for something on this page.
  */
 export function postTrail(
   p: PostView,
@@ -425,8 +426,7 @@ export function postTrail(
 ): TrailStep[] {
   return postTrailOf(p, p.full?.brief ?? null, runAt, tz).map((s) => {
     if (!s.to) return s
-    const own = s.to.kind === 'intel' ? run : brief
-    return { ...s, ...(own ?? { href: trailHref(s.to) }) }
+    return { ...s, href: trailHref(s.to), ...((s.to.kind === 'intel' ? run : brief) ?? {}) }
   })
 }
 

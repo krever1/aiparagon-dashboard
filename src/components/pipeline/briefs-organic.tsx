@@ -176,8 +176,9 @@ function OrgBrief({ ctx, o: o0 }: { ctx: BCtx; o: OrgTab }) {
         <PostPanel
           p={p}
           runAt={o.runAt}
-          // from the brief: its run opens on the Intel Tracker with this post, and the brief copy is the brief on screen
-          trail={postTrail(p, o.runAt, tz, undefined, { onClick: () => setPost(null) })}
+          // from the brief: its run opens on the Intel Tracker with this post (the panel closes here first, as
+          // v158GoIntel's did), and the brief copy is the brief on screen
+          trail={postTrail(p, o.runAt, tz, { onClick: () => setPost(null) }, { href: undefined, onClick: () => setPost(null) })}
           saved={isSaved(data.saved, 'posts', p.id)}
           feeds={o.five.filter((x) => x.ids.includes(p.id))}
           reps={repliesFor(p, o.replies)}
