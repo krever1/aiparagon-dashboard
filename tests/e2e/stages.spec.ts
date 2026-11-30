@@ -75,7 +75,7 @@ test('the board is Client Stages: a stage’s name opens its setup, which is sav
   await expect(dlg.getByText('Proposal presentation (built in)')).toBeVisible()
   await expect(dlg.getByLabel('Description')).toHaveValue('Writes the proposal presentation from the assessment, then the client proposal from everything before it.')
   // a built-in stage that is not meeting prep has no output template of its own
-  await expect(dlg.getByLabel('Output template')).toHaveCount(0)
+  await expect(dlg.getByLabel('Output template', { exact: true })).toHaveCount(0)
   // the inputs are a list since v159 (inputs.spec.ts has the rest); the older inputs line follows their names
   const inputs = dlg.getByTestId('inputs-box')
   await inputs.getByRole('button', { name: 'Add an input' }).click()
@@ -85,10 +85,10 @@ test('the board is Client Stages: a stage’s name opens its setup, which is sav
   await dlg.getByLabel('Before this stage').fill('Send the assessment')
   await dlg.getByLabel('Deliverables').fill('- Proposal deck\n2) Scope of work')
   await dlg.getByLabel('Workflow tasks').fill('Book the call')
-  await dlg.getByLabel('Name').fill('Kickoff call')
+  await dlg.getByLabel('Name', { exact: true }).fill('Kickoff call')
   await dlg.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dlg.getByTestId('setup-msg')).toHaveText('There is already a stage called Kickoff call.')
-  await dlg.getByLabel('Name').fill('Offer')
+  await dlg.getByLabel('Name', { exact: true }).fill('Offer')
   await dlg.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dlg).toBeHidden()
   await expect(toasts(page)).toContainText('Offer saved.')
@@ -103,10 +103,14 @@ test('the board is Client Stages: a stage’s name opens its setup, which is sav
   expect(names.proposal).toMatchObject({ name: 'Offer', by: TEAM.email })
   expect(names.consultation.name).toBe('Kickoff call')
 
-  // the question before a run says what to have ready (the inputs are asked for under "What do you want to add?")
+  // the question before a run says what to have ready: the proposal needs the assessment first, so it cannot run and
+  // the inputs are not asked for (v159 asks for them only when it can run), and the inputs line says them
   await page.locator('[data-lead^="robin-sample-"]').dragTo(page.locator('[role="group"][data-s="proposal"]'), { sourcePosition: { x: 20, y: 14 } })
   const q = page.getByRole('dialog', { name: 'Move Robin Sample to Offer?' })
-  await expect(q.getByTestId('stage-needs')).toHaveText('Before this stage Send the assessmentDeliverables Proposal deck · Scope of workWorkflow tasks Book the call')
+  await expect(q.getByTestId('inputs-ask')).toHaveCount(0)
+  await expect(q.getByTestId('stage-needs')).toHaveText(
+    'Have these ready Signed NDA, the budgetBefore this stage Send the assessmentDeliverables Proposal deck · Scope of workWorkflow tasks Book the call',
+  )
 })
 
 test('Edit stages: add, rename and reorder; Prospect research stays; delete moves its leads; a stage comes back in its place', async ({ page }) => {
