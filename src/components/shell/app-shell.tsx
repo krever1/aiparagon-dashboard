@@ -128,10 +128,16 @@ function Back() {
         const to = takeBack()
         if (to) router.push(to.href)
       }}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-[9px] border border-line bg-panel py-1.5 pl-2 pr-2 text-[13px] font-semibold text-ink-2 hover:border-accent hover:text-ink sm:pr-3"
+      // v155: filled in gold, and from 1640px wide it says where it goes ("Back to Today")
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-[9px] border border-accent bg-accent-soft py-1.5 pl-[9px] pr-[9px] text-[13px] font-[650] text-accent-text hover:bg-accent hover:text-white sm:pr-[13px]"
     >
       <ChevronLeft size={15} strokeWidth={2} aria-hidden="true" />
-      <span className="hidden sm:inline">Back</span>
+      <span className="hidden sm:inline min-[1640px]:hidden!" data-testid="back-word">
+        Back
+      </span>
+      <span aria-hidden="true" className="hidden max-w-[200px] truncate min-[1640px]:inline" data-testid="back-to">
+        {label}
+      </span>
     </button>
   )
 }
