@@ -2,6 +2,7 @@
 
 import { refresh } from 'next/cache'
 import { getCurrentUser } from '@/lib/auth'
+import { SUPABASE_URL } from '@/lib/config'
 import { buildLeads } from '@/lib/catalyst/leads'
 import { readCatalyst, toView } from '@/lib/catalyst/load'
 import { setupOf } from '@/lib/catalyst/plan'
@@ -25,6 +26,12 @@ export type SetupResult = { ok: true; toast: string; key?: string } | { ok: fals
 
 const SIGNED_OUT = 'You are signed out. Sign in again.'
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e)) || 'something went wrong'
+
+/** An input's example file stays only when it is kept in guide-files, where the page (and the current dashboard) puts it. */
+function inputsAsSent(list: unknown): InputX[] {
+  const base = SUPABASE_URL.replace(/\/+$/, '') + '/storage/v1/object/public/guide-files/'
+  return cleanInputs(list).map((x) => (x.file && !x.file.url.startsWith(base) ? { ...x, file: null } : x))
+}
 
 /** A built-in stage's (and its meeting type's) name, in `catalyst_stages`: '' for the usual one. */
 function nameEntry(key: string, name: string, by: string, at: string) {
@@ -189,7 +196,8 @@ export type StageSetupInput = {
   desc: string
   type: string
   also: string[]
-  inputs: string
+  /** the older inputs line: only a save with no inputs list sends it */
+  inputs?: string
   before: string
   after: string
   template: string
@@ -221,7 +229,6 @@ export async function saveStageSetup(key: string, input: StageSetupInput): Promi
   const types = meetingTypes(read.config, true).map((t) => t.key)
   const item: CsItem = {
     desc: txt(input.desc),
-    inputs: txt(input.inputs),
     before: txt(input.before),
     after: txt(input.after),
     template: txt(input.template, 2000),
@@ -235,10 +242,11 @@ export async function saveStageSetup(key: string, input: StageSetupInput): Promi
     item.name = name
     item.type = CUSTOM_TYPE.test(String(input.type ?? '')) && types.includes(String(input.type)) ? String(input.type) : ''
   }
+  // the inputs (v159): the list, with the older line kept in step (its names); a save with no list never wipes one
   if (Array.isArray(input.inputx)) {
-    item.inputx = cleanInputs(input.inputx)
+    item.inputx = inputsAsSent(input.inputx)
     item.inputs = inputsLine(item.inputx)
-  }
+  } else if (typeof input.inputs === 'string') item.inputs = txt(input.inputs)
   // when it runs: a stage that runs something (built in, or of the team's own with a meeting type)
   if (input.trigger === 'ask' || input.trigger === 'hand') {
     if (isStageKey(rec.key) || item.type) item.trigger = triggerOf(input.trigger)
@@ -326,7 +334,7 @@ export async function saveMeetingType(key: string, input: TypeInput): Promise<Se
     item.doc = doc
     item.sections = lines(txt(input.sections, 3000))
   }
-  if (Array.isArray(input.inputx)) item.inputx = cleanInputs(input.inputx)
+  if (Array.isArray(input.inputx)) item.inputx = inputsAsSent(input.inputx)
   const supabase = await createClient()
   try {
     await patchSetting(supabase, 'catalyst_meeting_types', by, (cur) => {

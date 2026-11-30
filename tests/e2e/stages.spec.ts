@@ -20,7 +20,7 @@ const PAT = leadId({ prospect_name: 'Pat Example', email: 'pat.example@example.c
 const CASEY = leadId({ prospect_name: 'Casey Review', email: 'casey.review@example.com' })
 const card = (page: Page, stage: string, name: string) => page.locator(`[data-s="${stage}"] [data-lead^="${name}-"]`)
 const toasts = (page: Page) => page.getByTestId('toasts')
-const heads = (page: Page) => page.locator('[role="group"][data-s] > div:first-child button')
+const heads = (page: Page) => page.locator('[role="group"][data-s] [data-stage-name]')
 const F = () => fixtures() as unknown as { e1_leads: Record<string, unknown>[]; ai_settings: Record<string, unknown>[] }
 
 async function setting<T = Record<string, unknown>>(key: string): Promise<T | undefined> {
@@ -76,7 +76,12 @@ test('the board is Client Stages: a stage’s name opens its setup, which is sav
   await expect(dlg.getByLabel('Description')).toHaveValue('Writes the proposal presentation from the assessment, then the client proposal from everything before it.')
   // a built-in stage that is not meeting prep has no output template of its own
   await expect(dlg.getByLabel('Output template')).toHaveCount(0)
-  await dlg.getByLabel('Inputs required').fill('Signed NDA, the budget')
+  // the inputs are a list since v159 (inputs.spec.ts has the rest); the older inputs line follows their names
+  const inputs = dlg.getByTestId('inputs-box')
+  await inputs.getByRole('button', { name: 'Add an input' }).click()
+  await inputs.getByRole('textbox', { name: 'Input name' }).nth(0).fill('Signed NDA')
+  await inputs.getByRole('button', { name: 'Add an input' }).click()
+  await inputs.getByRole('textbox', { name: 'Input name' }).nth(1).fill('the budget')
   await dlg.getByLabel('Before this stage').fill('Send the assessment')
   await dlg.getByLabel('Deliverables').fill('- Proposal deck\n2) Scope of work')
   await dlg.getByLabel('Workflow tasks').fill('Book the call')
@@ -98,12 +103,10 @@ test('the board is Client Stages: a stage’s name opens its setup, which is sav
   expect(names.proposal).toMatchObject({ name: 'Offer', by: TEAM.email })
   expect(names.consultation.name).toBe('Kickoff call')
 
-  // the question before a run says what to have ready
+  // the question before a run says what to have ready (the inputs are asked for under "What do you want to add?")
   await page.locator('[data-lead^="robin-sample-"]').dragTo(page.locator('[role="group"][data-s="proposal"]'), { sourcePosition: { x: 20, y: 14 } })
   const q = page.getByRole('dialog', { name: 'Move Robin Sample to Offer?' })
-  await expect(q.getByTestId('stage-needs')).toHaveText(
-    'Have these ready Signed NDA, the budgetBefore this stage Send the assessmentDeliverables Proposal deck · Scope of workWorkflow tasks Book the call',
-  )
+  await expect(q.getByTestId('stage-needs')).toHaveText('Before this stage Send the assessmentDeliverables Proposal deck · Scope of workWorkflow tasks Book the call')
 })
 
 test('Edit stages: add, rename and reorder; Prospect research stays; delete moves its leads; a stage comes back in its place', async ({ page }) => {
@@ -127,7 +130,10 @@ test('Edit stages: add, rename and reorder; Prospect research stays; delete move
   await rows.nth(5).getByRole('button', { name: 'Delete Client review' }).click()
   await expect(dlg.getByTestId('setup-msg')).toHaveText('Save your changes first, then delete a stage.')
   await dlg.getByLabel('Stage name: Assessment').fill('Deep dive')
-  await rows.nth(6).getByRole('button', { name: 'Move Strategy session up' }).click()
+  // moved by its handle (v156): the up arrow key on it
+  await rows.nth(6).getByRole('button', { name: /^Move Strategy session:/ }).focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(dlg.getByTestId('setup-msg')).toHaveText('Strategy session is now 6 of 7. Save changes to keep it.')
   await dlg.getByRole('button', { name: 'Save changes' }).click()
   await expect(dlg).toBeHidden()
   await expect(toasts(page)).toContainText('Client stages saved.')
@@ -140,8 +146,8 @@ test('Edit stages: add, rename and reorder; Prospect research stays; delete move
   expect(cs.items[own].c).toMatch(/^#/)
   expect(cs.removed).toEqual([])
   expect((await setting<Record<string, { name: string }>>('catalyst_stages'))!.assessment.name).toBe('Deep dive')
-  // the tabs follow the team's stages
-  await expect(page.getByRole('tab', { name: 'Strategy session 0' })).toBeVisible()
+  // the board counts the team's stages
+  await expect(page.getByRole('group', { name: 'Strategy session, 0 leads' })).toBeVisible()
 
   // delete Client review: Casey goes to the stage picked
   await page.getByRole('button', { name: 'Edit stages' }).click()
@@ -250,7 +256,9 @@ test('Meeting Types: a new one of the team’s own, picked in a stage of its own
   // a run: Pat moved to Strategy, the question says what to have ready, the run goes to Meeting Prep
   await page.locator('[data-lead^="pat-example-"]').dragTo(page.locator('[role="group"][data-s="cs-strat01"]'), { sourcePosition: { x: 20, y: 14 } })
   const q = page.getByRole('dialog', { name: 'Move Pat Example to Strategy?' })
-  await expect(q.getByTestId('stage-needs')).toContainText('Have these ready Last quarter’s numbers')
+  // the stage's older inputs line is asked for as an input (v159), so "Have these ready" is not said twice
+  await expect(q.getByTestId('inputs-ask')).toContainText('Last quarter’s numbers')
+  await expect(q.getByTestId('stage-needs')).toHaveText('Deliverables Signed planWorkflow tasks Book the room')
   await expect(q.getByText('In Strategy, Catalyst writes the strategy session brief. Only that runs, and nothing goes to the client.')).toBeVisible()
   await expect(q.getByTestId('reads').locator('li').first()).toHaveText('✓ Template: the meeting type’s sections (3)')
   await expect(q.getByTestId('reads')).toContainText('Every document so far, your house rules and its knowledge base context')

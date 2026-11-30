@@ -5,12 +5,13 @@ import { getCurrentUser } from '@/lib/auth'
 import { DOC_ID } from '@/lib/catalyst/doc-format'
 import { buildLeads } from '@/lib/catalyst/leads'
 import { findLead, readCatalyst, toView } from '@/lib/catalyst/load'
-import { type Added, addedText, missingInputs, missingText, notesWithInputs, teamInputsOf } from '@/lib/catalyst/inputs'
+import { type Added, addedText, missingInputs, missingText, newRunMaterial, notesWithInputs, teamInputsOf } from '@/lib/catalyst/inputs'
 import { moveLead } from '@/lib/catalyst/move-lead'
 import { ENTRY, RUN_HOOKS, type ReadRow, composeNote, planFor } from '@/lib/catalyst/plan'
 import {
   type Gathered, callsOfLead, fathomList, fathomTranscript, fileCall, fileUsed, gather, kbText, readRows, readSetting, recordRun, startStage,
 } from '@/lib/catalyst/run'
+import { readConfig } from '@/lib/catalyst/settings'
 import { stageRec, stageRunInputs } from '@/lib/catalyst/setup'
 import { type Stage, nextStageKey, stageIn, stageOfKey } from '@/lib/catalyst/stages'
 import { viewStage } from '@/lib/catalyst/view'
@@ -185,11 +186,15 @@ export type NewRunInput = {
   firmSize: string
   transcript: string
   doc: string
+  /** what the team added for the stage's inputs (v159) */
+  added?: Added[]
 }
 
 /**
  * New run: the lead's details and the stage the client is at; only that stage runs (the prospect brief through the
- * full run, the consultation guide or the assessment through the custom run), then the lead is put in that stage.
+ * full run, the consultation guide or the assessment through the custom run), then the lead is put in that stage. The
+ * stage's inputs are asked for (v159): a Required one not ticked holds the run back, and what is added goes first in
+ * the transcript. The prospect brief takes material too: everything the team gave goes as `teamInputs`.
  */
 export async function newRun(input: NewRunInput): Promise<GoResult> {
   const user = await getCurrentUser()
@@ -198,9 +203,16 @@ export async function newRun(input: NewRunInput): Promise<GoResult> {
   const entry = input?.entry === 'consultation' || input?.entry === 'assessment' ? input.entry : 'research'
   const email = t(input?.email)
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'Email is required: it is the run ID across the pipeline.' }
-  const transcript = entry === 'research' ? '' : t(input.transcript).slice(0, 120_000)
-  const doc = entry === 'research' ? '' : t(input.doc).slice(0, 400_000)
-  if (entry !== 'research' && !transcript && !doc) return { ok: false, error: 'Add a transcript or document: Catalyst works from it for this stage.' }
+  const supabase = await createClient()
+  const list = stageRunInputs(await readConfig(supabase), { key: entry, mt: entry })
+  const added = addedFrom(input.added)
+  const miss = missingInputs(list, added)
+  if (miss.length) return { ok: false, error: missingText(miss) }
+  const addedTxt = addedText(list, added)
+  const typed = t(input.transcript).slice(0, 120_000)
+  const doc = t(input.doc).slice(0, 400_000)
+  if (entry !== 'research' && !typed && !doc && !addedTxt) return { ok: false, error: 'Add a transcript or document: Catalyst works from it for this stage.' }
+  const { teamInputs, transcript } = newRunMaterial(entry === 'research', addedTxt, typed, doc)
   const name = [t(input.firstName), t(input.lastName)].filter(Boolean).join(' ')
   const base = {
     firstName: t(input.firstName), lastName: t(input.lastName), prospectName: name, prospectTitle: t(input.title),
@@ -209,12 +221,11 @@ export async function newRun(input: NewRunInput): Promise<GoResult> {
     hearAboutUs: 'Dashboard run', whatBringsYouHere: '', aiInterests: [] as string[], currentAIStage: '', preferredFollowUp: '',
   }
   try {
-    if (entry === 'research') await startN8n(RUN_HOOKS.full, { ...base, only: true, stage: 'research' })
+    if (entry === 'research') await startN8n(RUN_HOOKS.full, { ...base, only: true, stage: 'research', ...(teamInputs ? { teamInputs } : {}) })
     else await startN8n(RUN_HOOKS.custom, { ...base, entry: ENTRY[entry]!, transcript, extraDoc: doc, only: true, stage: entry })
   } catch (e) {
     return { ok: false, error: `Couldn’t start the run: ${msgOf(e)}. Check the workflow is published in n8n.` }
   }
-  const supabase = await createClient()
   // the lead goes in the stage it is at (a row is made when it has none); a failure here leaves the run going
   try {
     const now = new Date().toISOString()

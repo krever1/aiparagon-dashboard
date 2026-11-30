@@ -101,12 +101,13 @@ export function templateKind(key: string): string {
   return isStageKey(key) ? STAGE_SETUP[key].kind : ''
 }
 
-/** What the team added for one input, as the run question and New run collect it. */
+/** What the team added for one input, as the run question and New run collect it: ticked (typing or a file ticks it),
+ * and what was pasted or read from a file. */
 export type Added = { name: string; text: string; ready: boolean }
 
-/** The inputs Required and not added (v159Missing). */
+/** The inputs Required and not ticked (v159Missing). */
 export function missingInputs(list: InputX[], added: Added[]): InputX[] {
-  return list.filter((x) => x.req && !added.some((a) => a.name.toLowerCase() === x.name.toLowerCase() && (a.ready || a.text.trim())))
+  return list.filter((x) => x.req && !added.some((a) => a.name.toLowerCase() === x.name.toLowerCase() && a.ready))
 }
 
 /** "Needed before it runs: Signed scope, Budget." */
@@ -139,6 +140,16 @@ export function notesWithInputs(text: string, notes: string): string {
 /** What the prospect brief gets as `teamInputs` (its agent reads the whole request), or '' for nothing. */
 export function teamInputsOf(text: string): string {
   return text ? (TEAM_INPUTS_HEAD + '\n' + text).slice(0, TEAM_INPUTS_MAX) : ''
+}
+
+/**
+ * What New run sends (v159's submitE1Run). The prospect brief takes everything the team gave as `teamInputs`: what was
+ * added for the inputs, then the transcript or notes, then the document. The other stages get what was added first in
+ * the transcript.
+ */
+export function newRunMaterial(research: boolean, added: string, transcript: string, doc: string): { teamInputs: string; transcript: string } {
+  if (research) return { teamInputs: teamInputsOf([added, transcript, doc].filter(Boolean).join('\n\n')), transcript: '' }
+  return { teamInputs: '', transcript: [added ? INPUTS_HEAD + '\n' + added : '', transcript].filter(Boolean).join('\n\n') }
 }
 
 /** A file name made safe for a Storage path. */

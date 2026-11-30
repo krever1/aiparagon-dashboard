@@ -110,7 +110,8 @@ export function pipelineTab(v: unknown): PipelineTab {
 
 /** Client 360 (v156): every client, the one that changed last first (its row, or its newest document). */
 export function byLastChange<L extends Pick<LeadView, 'lastAt' | 'updatedAt'>>(leads: readonly L[]): L[] {
-  return [...leads].sort((a, b) => String(b.lastAt ?? b.updatedAt ?? '').localeCompare(String(a.lastAt ?? a.updatedAt ?? '')))
+  const at = (l: L) => Date.parse(String(l.lastAt ?? l.updatedAt ?? '')) || 0
+  return [...leads].sort((a, b) => at(b) - at(a))
 }
 
 /** "Prospect research" chip colours (v156StageChip): the stage's own colour, or a slate when it has none. */

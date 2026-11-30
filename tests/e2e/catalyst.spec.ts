@@ -34,7 +34,7 @@ test.describe('the Lead pipeline', () => {
     await expect(h1(page)).toHaveText('Lead pipeline')
     await expect(page.getByText('Every prospect and client, by meeting stage, with the prep for each meeting.')).toBeVisible()
     await expect(page.getByText('Move a lead to the stage it is in. Catalyst writes that stage’s prep, and asks before it runs anything.')).toBeVisible()
-    await expect(page.locator('[role="group"][data-s] > div:first-child button')).toHaveText([
+    await expect(page.locator('[role="group"][data-s] [data-stage-name]')).toHaveText([
       'Prospect research', 'Kickoff call', 'Assessment', 'Proposal', 'Onboarding', 'Client review',
     ])
     for (const name of ['Prospect research, 2 leads', 'Kickoff call, 1 lead', 'Assessment, 0 leads', 'Proposal, 1 lead', 'Onboarding, 1 lead', 'Client review, 1 lead']) {
@@ -115,40 +115,32 @@ test.describe('the Lead pipeline', () => {
     await expect(h1(page)).toHaveText('Casey Review')
   })
 
-  test('the strip and the tabs: their counts, and each opens its view, with the address following', async ({ page }) => {
+  test('two tabs, Client Stages and All clients, with no counts above them; a stage tab saved before opens the board (v156)', async ({ page }) => {
     await signIn(page, '/lead-pipeline')
-    await expect(page.getByRole('tab')).toHaveText([
-      'Client Stages', 'All 6', 'Prospect research 2', 'Kickoff call 1', 'Assessment 0', 'Proposal 1', 'Onboarding 1', 'Client review 1',
-    ])
+    await expect(page.getByRole('tab')).toHaveText(['Client Stages', 'All clients 6'])
     await expect(page.getByRole('tab', { name: 'Client Stages', exact: true })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('button', { name: '4 In the sales stages' })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('button', { name: '4 In the sales stages' })).toHaveAttribute('title', 'research to proposal')
-
-    await page.getByRole('button', { name: '2 Clients' }).click()
-    await expect(page).toHaveURL(/\/lead-pipeline\?tab=onboarding$/)
-    await expect(page.getByRole('tab', { name: 'Onboarding 1' })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('heading', { name: /In onboarding, prep: onboarding plan/ })).toBeVisible()
-    await page.getByRole('button', { name: '6 Leads' }).click()
-    await expect(page).toHaveURL(/\/lead-pipeline\?tab=all$/)
-    await page.getByRole('button', { name: '2 Strong fit' }).click()
-    await expect(page).toHaveURL(/\/lead-pipeline\?tab=all$/)
-    await page.getByRole('button', { name: '4 In the sales stages' }).click()
-    await expect(page).toHaveURL(/\/lead-pipeline$/)
+    // the four counts above the tabs are gone: the board counts each stage
+    await expect(page.getByTestId('strip')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /In the sales stages|Strong fit/ })).toHaveCount(0)
     await expect(page.getByRole('group', { name: 'Proposal, 1 lead' })).toBeVisible()
 
-    // an address with a tab opens it; Clients goes to Client review when nobody is onboarding
-    await page.goto('/lead-pipeline?tab=review')
-    await expect(page.getByRole('tab', { name: 'Client review 1' })).toHaveAttribute('aria-selected', 'true')
-    const f = fixtures() as { e1_leads: Record<string, unknown>[] }
-    await stubSeed({ e1_leads: f.e1_leads.map((l) => (l.email === 'lee.client@example.com' ? { ...l, stage: 'review' } : l)) })
-    await page.goto('/lead-pipeline')
-    await page.getByRole('button', { name: '2 Clients' }).click()
-    await expect(page).toHaveURL(/\/lead-pipeline\?tab=review$/)
+    await page.getByRole('tab', { name: 'All clients 6' }).click()
+    await expect(page).toHaveURL(/\/lead-pipeline\?tab=all$/)
+    await expect(page.getByRole('region', { name: 'Every prospect in Catalyst' }).locator('tbody tr')).toHaveCount(6)
+    await page.getByRole('tab', { name: 'Client Stages', exact: true }).click()
+    await expect(page).toHaveURL(/\/lead-pipeline$/)
+
+    // an address with a stage's tab, from before, opens the board
+    for (const old of ['review', 'onboarding', 'research']) {
+      await page.goto('/lead-pipeline?tab=' + old)
+      await expect(page.getByRole('tab', { name: 'Client Stages', exact: true })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('group', { name: 'Client review, 1 lead' })).toBeVisible()
+    }
   })
 
   test('the sidebar’s Lead pipeline and Overview go back to their first view, whatever tab was open', async ({ page }) => {
     await signIn(page, '/lead-pipeline?tab=all')
-    await expect(page.getByRole('tab', { name: 'All 6' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: 'All clients 6' })).toHaveAttribute('aria-selected', 'true')
     const nav = page.getByRole('navigation', { name: 'Main' })
     await nav.getByRole('link', { name: 'Lead pipeline' }).click()
     await expect(page).toHaveURL(/\/lead-pipeline$/)
@@ -165,9 +157,10 @@ test.describe('the Lead pipeline', () => {
     await expect(page.getByRole('heading', { name: 'Stage completion' })).toBeVisible()
   })
 
-  test('the list: All and each stage’s tab, its heading, the Fit column and the empty states', async ({ page }) => {
+  test('the list: All clients, each row’s stage, the Fit column, search and the empty states', async ({ page }) => {
     await signIn(page, '/lead-pipeline?tab=all')
     const all = page.getByRole('region', { name: 'Every prospect in Catalyst' })
+    await expect(all).toContainText('All clients')
     await expect(all.locator('tbody tr')).toHaveCount(6)
     await expect(all).toContainText('6 shown')
     await expect(all.locator('tbody tr td:first-child b')).toHaveText(['Pat Example', 'Robin Sample', 'Lee Client', 'Sam Synth', 'Jordan Merge', 'Casey Review'])
@@ -178,6 +171,10 @@ test.describe('the Lead pipeline', () => {
     await expect(pat).toContainText('5 documents')
     await expect(pat).toContainText('Strong')
     await expect(pat).toContainText('5 Nov 2026')
+    // each row says the stage it is in, with the team's name for it
+    await expect(all.locator(`tr[data-lead="${ROBIN}"]`)).toContainText('Kickoff call')
+    await expect(all.locator(`tr[data-lead="${ROBIN}"]`)).toContainText('1 document')
+    await expect(all.locator(`tr[data-lead="${CASEY}"]`)).toContainText('Client review')
     const jordan = all.locator('tr[data-lead^="jordan-merge-"]')
     await expect(jordan.getByText('🕶 contact@deltaadvisory.com')).toHaveAttribute(
       'title',
@@ -185,39 +182,30 @@ test.describe('the Lead pipeline', () => {
     )
     await expect(all.getByRole('columnheader', { name: 'Fit' })).toBeVisible()
 
-    await page.getByRole('tab', { name: 'Kickoff call 1' }).click()
-    await expect(page).toHaveURL(/\?tab=consultation$/)
-    const kick = page.getByRole('region', { name: 'In kickoff call, prep: consultation guide' })
-    await expect(kick.locator('tbody tr')).toHaveCount(1)
-    await expect(kick).toContainText('Robin Sample')
-    await expect(kick).toContainText('1 document')
-
-    await page.getByRole('tab', { name: 'Client review 1' }).click()
-    const review = page.getByRole('region', { name: 'In client review, prep: client review brief' })
-    await expect(review.getByRole('columnheader', { name: 'Fit' })).toHaveCount(0)
-
-    await page.getByRole('tab', { name: 'Assessment 0' }).click()
-    const empty = page.getByRole('region', { name: 'In assessment, prep: assessment report' })
-    await expect(empty).toContainText('No leads here')
-    await expect(empty).toContainText('0 shown')
-
-    // the list's search stays across its tabs
-    await page.getByRole('tab', { name: 'All 6' }).click()
+    // the list's search: no match says so, and the Fit column goes when nobody shown has a rating
     await page.getByRole('searchbox', { name: 'Search the list' }).fill('zzz')
     await expect(page.getByText('No leads match this search.')).toBeVisible()
-    await page.getByRole('tab', { name: 'Prospect research 2' }).click()
-    await expect(page.getByRole('searchbox', { name: 'Search the list' })).toHaveValue('zzz')
-    await page.getByRole('searchbox', { name: 'Search the list' }).fill('sam')
-    await expect(page.getByRole('region', { name: /In prospect research/ }).locator('tbody tr')).toHaveCount(1)
+    await expect(all).toContainText('0 shown')
+    await page.getByRole('searchbox', { name: 'Search the list' }).fill('casey')
+    await expect(all.locator('tbody tr')).toHaveCount(1)
+    await expect(all.getByRole('columnheader', { name: 'Fit' })).toHaveCount(0)
+    // the search stays while the board is looked at
+    await page.getByRole('tab', { name: 'Client Stages', exact: true }).click()
+    await page.getByRole('tab', { name: 'All clients 6' }).click()
+    await expect(page.getByRole('searchbox', { name: 'Search the list' })).toHaveValue('casey')
 
     // Full view and a row both open the lead
-    await page.getByRole('tab', { name: 'All 6' }).click()
     await page.getByRole('searchbox', { name: 'Search the list' }).fill('')
     await all.locator(`tr[data-lead="${ROBIN}"]`).getByRole('link', { name: 'Full view' }).click()
     await expect(page).toHaveURL(new RegExp(`/lead-pipeline/${ROBIN}$`))
     await page.goto('/lead-pipeline?tab=all')
     await page.locator(`tr[data-lead="${LEE}"] td`).first().click()
     await expect(page).toHaveURL(new RegExp(`/lead-pipeline/${LEE}$`))
+
+    // nobody yet
+    await stubSeed({ e1_leads: [], agent_outputs: [] })
+    await page.goto('/lead-pipeline?tab=all')
+    await expect(page.getByRole('region', { name: 'Every prospect in Catalyst' })).toContainText('No leads yet')
   })
 
   test('reads are fresh: a lead moved elsewhere shows in its new stage on the next visit', async ({ page }) => {
@@ -246,7 +234,7 @@ test.describe('the Lead pipeline', () => {
 })
 
 test.describe('the Catalyst Overview', () => {
-  test('six meetings with their leads, the newest leads and how far each stage got', async ({ page }) => {
+  test('six meetings with their leads, Client 360 and how far each stage got', async ({ page }) => {
     await signIn(page, '/engine-1')
     await expect(h1(page)).toHaveText('Overview')
     await expect(page).toHaveTitle('Catalyst overview · AI Paragon')
@@ -257,7 +245,11 @@ test.describe('the Catalyst Overview', () => {
     )
     await expect(page.getByText('Every prospect lives in the lead pipeline.')).toBeVisible()
     await expect(page.getByRole('button', { name: '6 Meeting types' })).toHaveAttribute('aria-pressed', 'true')
-    for (const name of ['6 Leads', '2 Strong fit', '2 Clients']) await expect(page.getByRole('button', { name })).toBeVisible()
+    // the strip (v156): Clients, and Onboarding and review for the clients after the sale
+    for (const name of ['6 Clients', '2 Strong fit', '2 Onboarding and review']) await expect(page.getByRole('button', { name })).toBeVisible()
+    await expect(page.getByRole('button', { name: '6 Clients' })).toHaveAttribute('title', 'every client, in Client 360')
+    await expect(page.getByRole('button', { name: '2 Onboarding and review' })).toHaveAttribute('title', 'clients after the sale')
+    await expect(page.getByRole('tab')).toHaveText(['Meeting Types', 'Client 360', 'Documents'])
 
     await expect(page.getByRole('tab', { name: 'Meeting Types' })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('heading', { name: 'Meeting types, prep for each' })).toBeVisible()
@@ -276,21 +268,19 @@ test.describe('the Catalyst Overview', () => {
     )
     await expect(page.getByRole('button', { name: /New meeting type/ })).toBeVisible()
 
-    await page.getByRole('tab', { name: 'Recent leads 6' }).click()
+    await page.getByRole('tab', { name: 'Client 360' }).click()
     await expect(page).toHaveURL(/\/engine-1\?tab=leads$/)
-    const recent = page.getByRole('region', { name: /Recent leads/ })
-    await expect(recent.getByRole('listitem')).toHaveCount(6)
-    await expect(recent.getByRole('listitem').first()).toContainText('Pat Example · Example Ridge Advisors')
-    await expect(recent.getByRole('listitem').first()).toContainText('pat.example@example.com · Proposal · updated 5 Nov 2026')
-    await expect(recent.getByRole('link', { name: 'View all →' })).toHaveAttribute('href', '/lead-pipeline?tab=all')
+    const c360 = page.getByRole('region', { name: /Client 360/ })
+    await expect(c360.getByRole('heading', { name: 'Client 360 6 total' })).toBeVisible()
+    await expect(c360.getByRole('link', { name: 'Open the lead pipeline →' })).toHaveAttribute('href', '/lead-pipeline')
 
     await page.getByRole('tab', { name: 'Documents' }).click()
     const bars = page.locator('section li[data-s]')
     await expect(bars).toHaveText([/Prospect brief\s*3\/6/, /Consultation guide\s*1\/6/, /Assessment\s*1\/6/, /Proposal\s*1\/6/, /Onboarding plan\s*1\/6/, /Review brief\s*0\/6/])
 
-    await page.getByRole('button', { name: '2 Clients' }).click()
-    await expect(page.getByRole('tab', { name: 'Recent leads 6' })).toHaveAttribute('aria-selected', 'true')
-    await recent.getByRole('link', { name: /Lee Client/ }).click()
+    await page.getByRole('button', { name: '2 Onboarding and review' }).click()
+    await expect(page.getByRole('tab', { name: 'Client 360' })).toHaveAttribute('aria-selected', 'true')
+    await c360.getByRole('link', { name: 'View the client profile of Lee Client' }).click()
     await expect(page).toHaveURL(new RegExp(`/lead-pipeline/${LEE}$`))
 
     await page.goto('/engine-1')

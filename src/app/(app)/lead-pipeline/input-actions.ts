@@ -3,9 +3,9 @@
 import { refresh } from 'next/cache'
 import { getCurrentUser } from '@/lib/auth'
 import { INPUT_DIR, INPUT_FILE_MAX, type InputX, SOURCE_DIR, safeName, templateKind } from '@/lib/catalyst/inputs'
-import { readCatalyst } from '@/lib/catalyst/load'
+import { templatesInUse } from '@/lib/catalyst/run'
+import { readConfig } from '@/lib/catalyst/settings'
 import { stageRunInputs } from '@/lib/catalyst/setup'
-import { isStageKey } from '@/lib/catalyst/stages'
 import { createClient } from '@/lib/supabase/server'
 
 // What goes into a run and what comes out (v159), the parts that touch Storage and the database: an example file for
@@ -121,7 +121,7 @@ export async function finishSourceUpload(input: SourceInput): Promise<{ ok: true
     sections,
     brand,
     active: true,
-    uploaded_by: user.name || user.email,
+    uploaded_by: user.email,
   })
   if (error) {
     await supabase.storage.from(BUCKET).remove([path, ...(logo ? [logo] : [])])
@@ -136,21 +136,19 @@ export async function templateInUse(stage: string): Promise<{ ok: true; file: st
   if (!(await getCurrentUser())) return { ok: false, error: SIGNED_OUT }
   const kind = templateKind(String(stage ?? ''))
   if (!kind) return { ok: true, file: '' }
-  const { data, error } = await (await createClient())
-    .from('catalyst_sources')
-    .select('file_name,active,created_at')
-    .eq('kind', kind)
-    .order('created_at', { ascending: false })
-    .limit(20)
-  if (error) return { ok: false, error: error.message }
-  const row = ((data ?? []) as { file_name: string; active: boolean | null }[]).find((r) => r.active !== false)
-  return { ok: true, file: row ? String(row.file_name ?? '') : '' }
+  try {
+    return { ok: true, file: (await templatesInUse(await createClient(), [kind]))[kind] ?? '' }
+  } catch (e) {
+    return { ok: false, error: msgOf(e) }
+  }
 }
 
-/** The inputs New run asks for (v159FormPaint): the stage's own, then its meeting type's. */
-export async function newRunInputs(stage: string): Promise<{ ok: true; inputs: InputX[] } | { ok: false; error: string }> {
+export type NewRunInputs = Record<'research' | 'consultation' | 'assessment', InputX[]>
+
+/** The inputs New run asks for (v159FormPaint), for each stage it can start at: the stage's own, then its meeting type's. */
+export async function newRunInputs(): Promise<{ ok: true; inputs: NewRunInputs } | { ok: false; error: string }> {
   if (!(await getCurrentUser())) return { ok: false, error: SIGNED_OUT }
-  if (!isStageKey(stage)) return { ok: true, inputs: [] }
-  const read = await readCatalyst()
-  return { ok: true, inputs: stageRunInputs(read.config, { key: stage, mt: stage }) }
+  const cfg = await readConfig(await createClient())
+  const of = (key: string) => stageRunInputs(cfg, { key, mt: key })
+  return { ok: true, inputs: { research: of('research'), consultation: of('consultation'), assessment: of('assessment') } }
 }

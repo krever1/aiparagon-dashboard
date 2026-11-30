@@ -1,7 +1,7 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { leadId } from './lead-id'
-import { type Lead, type LeadRow, type OutRow, buildLeads, docCount, docIds, docOf, derivedStage, leadEmails } from './leads'
+import { type Lead, type LeadRow, type OutRow, buildLeads, docCount, docIds, docOf, derivedStage, lastChange, leadEmails } from './leads'
 import { type RunEntry, runOf, runsFromSetting } from './plan'
 import { type CatalystConfig, EMPTY_CONFIG, configFrom, meetingTypes, stageRecs, teamStages } from './setup'
 import { STAGES, type Stage, type StageNames, namesFromSetting } from './stages'
@@ -96,17 +96,6 @@ export function toView(
     anonCompany: lead.anonCompany ?? '',
     search: [name, company, lead.email].join(' ').toLowerCase(),
   }
-}
-
-/** When a client last changed (v156Last): its row, or its newest document (any agent's row saved under one of its emails). */
-export function lastChange(lead: Lead, outs: OutRow[]): string | null {
-  let t = String(lead.updated_at || lead.created_at || '')
-  const em = leadEmails(lead).map((e) => String(e || '').toLowerCase())
-  for (const o of outs) {
-    const at = String(o.created_at || '')
-    if (at > t && em.includes(String(o.run_id || '').toLowerCase())) t = at
-  }
-  return t || null
 }
 
 /** Every lead, as the board, the list and the Overview draw them. */
