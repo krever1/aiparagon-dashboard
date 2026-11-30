@@ -163,6 +163,10 @@ test('Edit stages: add, rename and reorder; Prospect research stays; delete move
   await del.getByRole('button', { name: 'Delete the stage' }).click()
   await expect(toasts(page)).toContainText('Stage deleted.')
   expect((await stubRows<Record<string, unknown>>('e1_leads')).find((r) => r.email === 'casey.review@example.com')!.stage).toBe('onboarding')
+  // the move is logged for the team (v154)
+  expect((await setting<{ items: Record<string, unknown>[] }>('catalyst_moves'))!.items[0]).toMatchObject({
+    email: 'casey.review@example.com', name: 'Casey Review', from: 'review', to: 'onboarding', by: TEAM.name,
+  })
   expect((await setting<{ removed: string[]; order: string[] }>('catalyst_client_stages'))!.removed).toEqual(['review'])
   await expect(page.locator('[role="group"][data-s="review"]')).toHaveCount(0)
   await expect(card(page, 'onboarding', 'casey-review')).toBeVisible()
@@ -188,6 +192,7 @@ test('Edit stages: add, rename and reorder; Prospect research stays; delete move
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(card(page, own, 'jordan-merge').getByRole('button')).toHaveCount(0)
   expect((await stubRows<Record<string, unknown>>('e1_leads')).find((r) => r.email === 'jordan@example.com')!.stage).toBe(own)
+  expect((await setting<{ items: Record<string, unknown>[] }>('catalyst_moves'))!.items[0]).toMatchObject({ email: 'jordan@example.com', from: 'research', to: own })
 })
 
 test('v146: an older save that removed Prospect research is ignored, and a lead in a stage gone sits by its documents', async ({ page }) => {
