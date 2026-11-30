@@ -139,7 +139,7 @@ test('All ads: why each ad is in a brief or not, the filters, the sorts and the 
   // the runs, newest first; uploads say so (v158 names the columns and filters Ad Strategist run and Brief copy)
   await expect(page.getByRole('columnheader', { name: /^Ad Strategist run/ })).toBeVisible()
   await expect(page.getByRole('columnheader', { name: /^Brief copy/ })).toBeVisible()
-  await expect(page.getByRole('columnheader', { name: /Found in|Captured in/ })).toHaveCount(0)
+  await expect(page.getByRole('columnheader').filter({ hasText: /Found in|Captured in/ })).toHaveCount(0)
   await expect(page.getByLabel('Ad Strategist run').locator('option')).toHaveText([
     'Ad Strategist run: every run',
     'Uploads · ' + day(ago(1)),
