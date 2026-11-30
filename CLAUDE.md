@@ -12,7 +12,7 @@ until every page has moved; then aiparagon.vercel.app/dashboard forwards here.
 One repo per project (Kser, Nov 9): this repo is the internal dashboard only. The other projects (care portal, voice
 agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon until they get their own repos.
 
-## Where it stands (as of 2026-11-26)
+## Where it stands (as of 2026-11-30)
 - Phase 1 (Nov 9, on `dev`): sign-in (Supabase Auth, team accounts only), the sidebar by product, the top bar, and
   every current page address. A page not ported yet opens a card that links to it in the current dashboard.
 - Catalyst, in four parts (agreed with Kser Nov 9): 1. reading (the Overview, the Lead pipeline board and list, a lead's
@@ -86,6 +86,12 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   v153, Erica's client workspace mockup): an item's name opens a side panel (Preview, Details, Activity), every change
   made in the workspace is logged on the item, "/" goes to the search, and the calls with no folder have Review
   suggestions. See Catalyst below.
+- Erica's homepage and her notes on times, dates and statuses (Nov 30, branch `nx/today-home`; the current dashboard's
+  v154 and v155): Today as the homepage (four numbers, one list of what needs attention, the latest updates with read
+  and unread for each person, a quick start each person picks, the pipeline's moves, the agents' runs), the team's own
+  tasks on Today and Tasks, dates the US way, the date as a chip and each kind in its colour on Approvals, New, Needs
+  review and Under review (kept for the team), a brief's Approved or Changes requested, and Back in gold. The move log
+  (`catalyst_moves`) is written by the stage moves in the Catalyst branch; Today only reads it. See Touchpoint.
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Canvas, Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -103,6 +109,9 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Product | Pages | Status |
 |---|---|---|
 | Touchpoint | Today, with Take the tour | here (Touchpoint part 3 and the finishing PR, not released) |
+| Touchpoint | Today as the homepage: four numbers, Needs your attention, Latest updates (read and unread), Quick start (Customize), Pipeline changes, Recent agent runs, New task | here (v154, not released) |
+| Touchpoint | Tasks: Team tasks (tick, Open, done ones folded) | here (v154, not released) |
+| Touchpoint | Approvals: the date as a chip, each kind in its colour, New, Needs review, Under review (also on Today and a brief's record bar) | here (v155, not released) |
 | Touchpoint | Approvals: briefs, the Intel Tracker's replies, ad images, content drafts, failed requests, leads, comments | here (Touchpoint part 2 and the finishing PR, not released) |
 | Touchpoint | Approvals: a lead's stage document Ready for review, Mark reviewed | here (feedback round 1, not released) |
 | Touchpoint | Tasks (the post-call to-dos) | here (Touchpoint part 1) |
@@ -111,6 +120,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Touchpoint | Tasks: Send to Asana, the Asana card (Connect, Disconnect; the open Asana tasks stay in the current dashboard) | here (Send to Asana, not released) |
 | Touchpoint | Today: a new contact on a call; Approvals: feedback notes | here (feedback round 2, not released) |
 | Shell | Back in the top bar | here (feedback round 1, not released) |
+| Shell | Back in gold, "Back to <page>" from 1640px wide; dates the US way across the app | here (v155, not released) |
 | Shell | Feedback pins (the top bar's Feedback, All feedback) | here (feedback round 2, not released) |
 | Catalyst | Calls: the Calendar tab, Folders and types, filing by people; a lead's HubSpot tab read live | here (feedback round 2, not released) |
 | Catalyst | Overview, Lead pipeline (board, list, a lead's page), New run | here (in production) |
@@ -677,26 +687,78 @@ signed-in teammate's token, as the current dashboard's do.
   - On Nov 11 the live data had 4 ad images waiting (two campaigns), no content requests, no content drafts, no open
     comments and 3 leads (none with a fit rating).
   - The board's leads are read once per visit: `loadApprovals({pipeline})` takes Today's read of them.
-- Approvals opens a reply's window from the address once (`?review=reply:<id>`, Today's Next up); closing it drops
-  the word from the address. The Skip store is `src/components/approvals/skips.ts` (`useSkips`), shared with Today.
-- Today (part 3, `today.ts` pure rules, `today-load.ts`, `src/components/today/today-view.tsx`, `src/app/(app)/today`;
-  v115TodayHtml as v137 left it):
-  - The hello line: "Touchpoint · Wednesday 11 November", "Good morning, Kser." (the first word of the teammate's
-    name; morning before noon, afternoon until six) and "3 things need you." The server draws them in UTC, the
-    browser in the viewer's own time zone once the page is in it (`data.now`, then the clock by the minute).
-  - Needs you: what Approvals lists less this browser's skips and replies older than a week (`waiting`), the number,
-    a chip per kind (to that tab of Approvals), Next up (the first three; a reply opens in its window on Approvals,
-    the rest where Approvals sends them), Start reviewing. Nothing waiting: You are all caught up, Open Approvals.
-  - Quick start: Run Catalyst for a lead (`/lead-pipeline?run=new`, which opens New run once; `NewRunButton` reads
-    the address after hydrating), Make an ad campaign (Marketing Generation, in the current dashboard), Turn content
-    into a post (New draft here on its Upload tab, `/content-transformation?src=upload`, since 4b) and Put a landing
-    page live (the picker on Landing pages).
-  - Your workspace: the five products with their pages and a line each: things waiting (with this browser's skips),
-    leads and how many wait on a next stage (the leads Approvals lists as "Next: …", `waitsOnStage`), Canvas's and Atlas's fixed
-    lines, briefs to review (all undecided, skipped or not, as before) and live landing pages.
-  - Recent runs (`runs`, the four newest by start, a run with no start last), Latest sign-ups (`lp_signups`, the four
-    newest, "5 minutes ago", the page's title on hover). The page reads its data again every 10 minutes while open
-    (`html[data-today-refresh="on"]` while the timer is set).
+- Approvals opens a reply's window from the address once (`?review=reply:<id>`, a reply on Today's list); closing it
+  drops the word from the address. The Skip store is `src/components/approvals/skips.ts` (`useSkips`), shared with Today.
+- Statuses and dates (v155; `seen.ts` pure rules, `seen-save.ts`, POST /api/seen, `src/components/approvals/status.tsx`):
+  - A row on Approvals: the title without its day (`tidyItem`; "Organic brief", not "Organic brief · Nov 14") and the
+    tags without the item's own day; the day as a chip on the right ("Monday, November 23", the year when it is not
+    this one; the whole date and time on hover); the first tag, the kind, in its own colour (brief blue, ad gold, draft
+    green, reply purple, lead amber, comment grey; `KIND_TONE`; a lead whose document is ready is tagged Lead); and a
+    status: New (its first day, nobody has opened it), Needs review, or Under review (someone on the team opened it:
+    who and when on hover). Not on a request that failed or a lead waiting on its next run (`wantsStatus`). Today's
+    list shows the same kinds and statuses.
+  - Opened is kept for the team in ai_settings `review_seen` ({key: {by, at}}, the last 60 days, written at most once in
+    six hours per person, `shouldMark`): Review on an Approvals row (not a skipped one) or on Today's list, and a brief
+    with no decision opened on the briefs page (`RecordBar`'s effect). The keys are the current dashboard's: an
+    Approvals row's own key, a lead's with its email as the lead keeps it (`seen` on the item when the case differs),
+    and `brief:<agent>:<run>` for a brief, so a thing opened in either app reads Under review in both. A Route Handler
+    with keepalive, as the click leaves the page.
+  - A brief's record bar (`briefStatus`, nwBrPill): Approved or Changes requested, who and when on hover; else Under
+    review or Needs review.
+  - Dates the US way across the app: "Nov 23" (`dayText`, `dayOf`, `ad-testing` and `intel`'s own), "Nov 23, 2026"
+    (`dateText`), "Mon, Nov 23, 4:07 PM" (`whenText`), "Monday, November 23" (`longText`, `todayText`), "Oct 15 · 6:00 AM"
+    (`dateTimeText`), "Nov 20 to 21" (`spanText`), 12-hour times. No en-GB is left in `src`.
+  - Back (`app-shell.tsx`) is filled in gold, and from 1640px wide says where it goes ("Back to Today"; `back-to`,
+    `back-word` in the tests).
+  - Not ported: the current dashboard's top bar "Live · updated 4:07 PM". This app's top bar has no live indicator.
+- Today, Erica's homepage since v154 (`home.ts` pure rules, `today-load.ts`, `prefs.ts`, `src/components/today/today-view.tsx`
+  and `team-tasks.tsx`, `src/app/(app)/today`, `src/app/api/today/route.ts`; v154Html as v155 left it, with the older
+  parts below):
+  - The hello line: "Touchpoint · Monday, November 30", "Good afternoon, Kser." (the first word of the teammate's name;
+    morning before noon, afternoon until six) and "3 things need your attention. Your latest updates are below." (the
+    list's items and the Catalyst card's), with Take the tour, New task and Review approvals. The server draws them in
+    UTC, the browser in the viewer's own time zone once the page is in it (`data.now`, then the clock by the minute).
+  - Four numbers (`v154Tiles`), each opening where it counts: Awaiting your decision (what Approvals lists less a
+    request that failed; Approvals), Keep work moving (every open post-call to-do and open team task, with how many are
+    overdue and due today, `taskCounts`; Tasks), Client relationships (the lead moves of the last 7 days, from
+    ai_settings `catalyst_moves`; scrolls to Pipeline changes) and Since your last visit (unread updates; the updates,
+    Unread only). The Catalyst card (below) comes next when there is anything.
+  - Needs your attention (`queue`): one list, in this order: tasks overdue in the last 14 days (newest due first) and
+    due today; the agent issues (`issues`: a run that did not finish in the last 14 days, post-call actions that failed,
+    a content request that failed, the HubSpot sync not run for 13 hours); the decisions Approvals lists (`decisions`:
+    the kind first in its colour and the v155 status, then the rest of the tags and the product; a reply opens in its
+    window on Approvals, the rest where Approvals sends them; opening one marks it Under review); then tasks due in the
+    next 7 days and team tasks with no date. Tabs All, Approvals, Tasks, Agent issues, four shown, View all. A call's
+    to-do opens Tasks; a team task its own window.
+  - Latest updates (`feed`): the last 30 days, newest first, by day (Today, Yesterday, the day): lead moves, Catalyst
+    documents (by their stage's name), meeting recaps and client proposals, recorded calls (Fathom's first page), new
+    HubSpot contacts, the two newest briefs of each kind (Approved, Changes requested, else Needs approval), drafts,
+    campaigns, sign-ups, files added to the knowledge base and agent runs, each with its product, category and status,
+    opening where it happened (a page still in the current dashboard opens there). An update is unread while it is newer
+    than the person's base and not opened; opening one marks it, Mark all read moves the base to now; All updates or
+    Unread, and a category. A read that failed says which ("Could not load the files. The rest is below.").
+  - Each person's own (`prefs.ts`, POST /api/today: read, allRead, quick): kept where the current dashboard keeps it,
+    ap_prefs `prefs.rd.v154` ({base, read: {key: ms}, quick}); the row is read fresh and only that part replaced, the
+    person's other saved workspace kept. A missing base is a week back; read marks over 31 days old are dropped. A Route
+    Handler with keepalive, as opening an update also leaves the page. See Gotchas.
+  - Quick start (`QUICK`): nine choices, the usual four (Run a new lead, Run a deliverable, Make an ad campaign, Add a
+    client document) unless the person picked up to six with Customize ("Pick at least one.", "Pick up to 6.", Use the
+    usual ones). Run a new lead opens New run; Run a deliverable asks for a client and a stage's document, then opens
+    the board's run question without a move (Meeting recap and next steps opens Deliverables in the current dashboard,
+    where Canvas still is); Add a client document asks for a client and opens its Files tab with the upload open
+    (`?tab=files&upload=1`, which the workspace reads once); Make an ad campaign and Write a meeting recap open the
+    current dashboard; New task, Turn content into a post, Put a landing page live and Log a result open here.
+  - Pipeline changes: the three newest moves with from and to, and Open lead pipeline. Recent agent runs (`runLines`):
+    the Pipeline agents' eight newest runs, the three newest post-call actions and the Catalyst runs being written,
+    newest first, five shown, Done, Running or Needs attention, each opening where it ran, with the counts.
+  - The team's own tasks (`task-actions.ts`, `team-tasks.tsx`; v154TaskDialog, v154TkHtml): New task (what needs to
+    happen, client or workspace with the leads' companies suggested, a due date, tomorrow unless changed, and notes)
+    saves to ai_settings `team_tasks` ({items: [{id `tt-…`, title, client, due, notes, done, by, created_at, at, done_at,
+    done_by, edited_by}]}, 300 at most), read fresh and changed one task at a time (`patchSetting`), so a teammate's
+    task saved in between stays. A task's own window: Save, Mark done or Mark not done, Delete (asks once more). Tasks
+    has a Team tasks card above the post-call to-dos: the open ones with a tick and Open, the done ones folded; a tick
+    says Task done with Undo.
+  - The page reads its data again every 10 minutes while open (`html[data-today-refresh="on"]` while the timer is set).
   - The Catalyst card (Catalyst · Before your next meetings; v137TodayCard and v137Load; `inbox.ts` pure rules,
     `inbox-load.ts`, `src/components/today/crm-question.tsx`, `src/app/(app)/today/actions.ts`), first when there is
     anything: new clients from HubSpot (hubspot_contacts first seen in the last 14 days, not a lead, not the team's,
@@ -717,13 +779,15 @@ signed-in teammate's token, as the current dashboard's do.
     still moving over: a page not moved yet opens a card that links to it, both work on the same data, and the current
     dashboard has its own sign-in), since the old one spoke of Ask, Ctrl K, G shortcuts and Customize, which this
     dashboard does not have.
-- Changed on purpose on Today (reported to Kser): the Catalyst line counts the leads Approvals lists (by the six
-  stages: the next document from the lead's own stage on); the old page counted leads missing any of the five older
-  documents, so a lead without the retired follow-up guide always counted. The tour's fourth step and its first
-  picture (the old picture showed the Intel Tracker's flow). Canvas's line says what it holds instead
-  of counting documents (that count comes with the Deliverables port). Between 641 and 1080 px wide every card takes
-  the whole width. A read that fails says so in its card. The Catalyst card's items past four open with Show N more
-  (the old page sent them to the bell, which this app does not have yet).
+- Changed on purpose on Today (reported to Kser): the tour's fourth step and its first picture (the old picture showed
+  the Intel Tracker's flow). The Catalyst card's items past four open with Show N more (the old page sent them to the
+  bell, which this app does not have yet).
+- Changed on purpose in the v154 and v155 port (reported to Kser): a brief in the updates says Changes requested when
+  that is its newest decision (the old one said Approved for any decision); Recent agent runs' rows open where they ran
+  (the old rows did nothing); Meeting recap and next steps in Run a deliverable opens Deliverables in the current
+  dashboard (Canvas is not here yet); the updates say when the post-call to-dos or the agent runs could not be read too;
+  Mark all read and a read mark are saved with the server's time; a team task that was deleted meanwhile says so on
+  Save or Mark done. A to-do's row key carries its call (two calls can have a task t1).
 - A new contact on a call (v144NewCalls, v144AskClient, v144ClientGo; `clientItems` in `inbox.ts`, `client-question.tsx`,
   `answerClient` in the today actions): a recorded call from the last 14 days with someone from outside the team who is
   not a new HubSpot client already, not filed, with no folder or client set, not set aside (`catalyst_inbox.calls`) and
@@ -1479,9 +1543,14 @@ signed-in teammate's token, as the current dashboard's do.
   `approvals-logic.spec.ts` (without a browser) and `approvals.spec.ts` Approvals, on the rows in
   `approvals-fixtures.ts` (times count back from now, so a week and 14 days hold on any day; `approvalRows` empties
   e1_leads and dashboard_comments, so the stand-in's own leads do not wait there, and `catalystRows` seeds leads and
-  comments for their tests); `today-logic.spec.ts`
-  (without a browser), `today.spec.ts` Today (the page's clock set to a Wednesday morning) and `today-catalyst.spec.ts`
-  its Catalyst card (contacts and calls dated from now); `intel-logic.spec.ts` (without a browser) and `intel.spec.ts`
+  comments for their tests; its v155 test the date chips, the kinds' colours and the statuses); `today-logic.spec.ts`
+  and `home-logic.spec.ts` (without a browser: the homepage's list, updates, quick start, team tasks and runs, and
+  v155's statuses), `today.spec.ts` Today as the homepage (the page's clock set to noon yesterday, UTC, and the rows
+  counted back from it, so the server's own clock is always later; Fathom off, so the counts are the rows; the four
+  numbers, the list and its tabs, an opened decision in review_seen, the updates read and Mark all read in the person's
+  ap_prefs row with the rest of it kept, the quick start, New task on Today and Tasks, Run a deliverable and Add a
+  client document) and `today-catalyst.spec.ts` its Catalyst card (contacts and calls dated from now); `back.spec.ts`
+  also checks Back's gold and its words from 1640px; `intel-logic.spec.ts` (without a browser) and `intel.spec.ts`
   the Intel Tracker, on the rows in `intel-fixtures.ts` (three runs: the newest with six posts and two replies, one
   whose posts are not stored, one that did not finish; JSON columns kept as text, as they are live);
   `overview-logic.spec.ts` (without a browser) and `overview.spec.ts` the Pipeline Overview, on `overview-fixtures.ts`
@@ -1727,3 +1796,17 @@ signed-in teammate's token, as the current dashboard's do.
 - Playwright matches a role's name as a substring, ignoring case, unless `exact: true`: "Star X" also finds the "Unstar
   X" button, so a check that the star flipped passes before the save has landed (found in v153's port). Name a
   toggled button with `exact: true`.
+- Today's own state for each person (v154: what they have read, their quick start) is in ap_prefs `prefs.rd.v154`,
+  where the current dashboard keeps it (RD.v154, saved through apPrefsPush). This app reads the row fresh and replaces
+  only that part, but the current dashboard saves its whole prefs object from what it loaded, so its next save puts
+  back the v154 it had: read marks and a quick start saved here can be lost while a person uses both apps. The stand-in
+  keeps ap_prefs per person (`OWN` in `rest.mjs`), as the project's row rules do.
+- The statuses' marks (ai_settings `review_seen`) are shared by both apps through their keys: a new kind of thing that
+  waits for a person needs the current dashboard's key (its Approvals item key, or `brief:<agent>:<run>`), or a thing
+  opened in one app is New in the other. `/api/seen` takes only the keys Approvals uses (`KEY` in the route).
+- Today's tests set the browser's clock but cannot move the server's: rows count back from noon yesterday (UTC), and
+  anything the server saves with its own time (Mark all read's base, a read mark) is later than everything shown.
+- A team task ticked done moves under its fold (a closed `<details>`), so a test clicks its box rather than check():
+  Playwright's check() looks for the box again afterwards and finds it hidden.
+- Tailwind's arbitrary `min-[1640px]:` comes before `sm:` in the CSS, so `sm:inline min-[1640px]:hidden` stays inline
+  on a wide screen; Back's word uses `min-[1640px]:hidden!`.
