@@ -106,15 +106,15 @@ export const roas = (r: Pick<Result, 'spend' | 'revenue'>) => (r.spend && r.reve
 export const sum = (rows: Result[], k: NumKey) => rows.reduce((s, r) => s + (r[k] ?? 0), 0)
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-/** "12 Nov", or "12 Nov 2026" with the year (v98D); a date with no time is that day wherever the viewer is. */
+/** "Nov 12", or "Nov 12, 2026" with the year (v98D, the US way as v155 asks); a date with no time is that day wherever the viewer is. */
 export function dayText(v: string, year = false, timeZone?: string): string {
   if (!v) return ''
   const plain = /^\d{4}-\d{2}-\d{2}$/.test(v)
   const t = new Date(plain ? v + 'T12:00:00Z' : v)
   if (Number.isNaN(t.getTime())) return ''
-  if (plain) return t.getUTCDate() + ' ' + MON[t.getUTCMonth()] + (year ? ' ' + t.getUTCFullYear() : '')
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone }).formatToParts(t).map((x) => [x.type, x.value]))
-  return Number(p.day) + ' ' + MON[Number(p.month) - 1] + (year ? ' ' + p.year : '')
+  if (plain) return MON[t.getUTCMonth()] + ' ' + t.getUTCDate() + (year ? ', ' + t.getUTCFullYear() : '')
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone }).formatToParts(t).map((x) => [x.type, x.value]))
+  return MON[Number(p.month) - 1] + ' ' + Number(p.day) + (year ? ', ' + p.year : '')
 }
 
 /** A dash between words reads as a dot (v98NoDash), and a long text is cut with an ellipsis (v98Clip). */
