@@ -90,8 +90,8 @@ const COLS: readonly { k: SortKey | null; label: string; right?: boolean; info?:
   { k: 'days', label: 'Days running', right: true },
   { k: 'status', label: 'Status' },
   { k: 'score', label: 'Score', right: true, info: 'adscore' },
-  { k: 'run', label: 'Found in' },
-  { k: 'cap', label: 'Captured in', info: 'acap' },
+  { k: 'run', label: 'Ad Strategist run' },
+  { k: 'cap', label: 'Brief copy', info: 'acap' },
   { k: null, label: 'View' },
 ]
 
@@ -115,9 +115,11 @@ export function AllTab({ ctx }: { ctx: ACtx }) {
       />
     )
   }
-  const list = sortAds(filterAds(P, f, caps), f.sort, f.dir, caps)
+  const saved = data.saved.ads
+  const list = sortAds(filterAds(P, f, caps, saved), f.sort, f.dir, caps)
   const shown = list.slice(0, f.more)
-  const filtered = f.st !== 'all' || !!f.adv || !!f.ind || !!f.run || !!f.cap || !!f.q.trim()
+  const filtered = f.st !== 'all' || !!f.adv || !!f.ind || !!f.run || !!f.cap || f.saved || !!f.q.trim()
+  const nSaved = P.filter((a) => saved[a.id]).length
   const sortBy = (k: SortKey) => (f.sort === k ? setF({ dir: f.dir === 1 ? -1 : 1 }) : setF({ sort: k, dir: k === 'ad' ? 1 : -1 }))
   const day = (iso: string) => dayText(iso, tz)
   return (
@@ -143,6 +145,10 @@ export function AllTab({ ctx }: { ctx: ACtx }) {
         <Chip on={f.st === 'up'} onClick={() => setF({ st: 'up', more: 20 })} count={P.filter((a) => a.up || a.sw).length}>
           Uploaded
         </Chip>
+        {/* v158: the ads the team saved, with any of the others */}
+        <Chip on={f.saved} onClick={() => setF({ saved: !f.saved, more: 20 })} count={nSaved}>
+          <span aria-hidden="true">★</span> Saved
+        </Chip>
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <select className={selectCls} aria-label="Advertiser" value={f.adv} onChange={(e) => setF({ adv: e.target.value, more: 20 })}>
@@ -163,16 +169,16 @@ export function AllTab({ ctx }: { ctx: ACtx }) {
             ))}
           </select>
         ) : null}
-        <select className={selectCls} aria-label="Found in" value={f.run} onChange={(e) => setF({ run: e.target.value, more: 20 })}>
-          <option value="">Found in: every run</option>
+        <select className={selectCls} aria-label="Ad Strategist run" value={f.run} onChange={(e) => setF({ run: e.target.value, more: 20 })}>
+          <option value="">Ad Strategist run: every run</option>
           {runs.map((r) => (
             <option key={r} value={r}>
               {ctx.runLabel(r)}
             </option>
           ))}
         </select>
-        <select className={selectCls} aria-label="Captured in" value={f.cap} onChange={(e) => setF({ cap: e.target.value as '' | 'in' | 'out', more: 20 })}>
-          <option value="">Captured in: any</option>
+        <select className={selectCls} aria-label="Brief copy" value={f.cap} onChange={(e) => setF({ cap: e.target.value as '' | 'in' | 'out', more: 20 })}>
+          <option value="">Brief copy: any</option>
           <option value="in">In a brief</option>
           <option value="out">Not used</option>
         </select>
@@ -294,9 +300,9 @@ export function AllTab({ ctx }: { ctx: ACtx }) {
         <Empty
           icon={<Search size={30} aria-hidden="true" />}
           title="Nothing matches"
-          text="Try another filter."
+          text={f.saved && !nSaved ? 'No saved ads yet. Open an ad and press Save.' : 'Try another filter.'}
           action={
-            <button type="button" className={btn} onClick={() => setF({ st: 'all', adv: '', ind: '', run: '', cap: '', q: '', more: 20 })}>
+            <button type="button" className={btn} onClick={() => setF({ st: 'all', adv: '', ind: '', run: '', cap: '', q: '', saved: false, more: 20 })}>
               Clear filters
             </button>
           }

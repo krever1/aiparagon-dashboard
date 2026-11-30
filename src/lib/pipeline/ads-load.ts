@@ -8,7 +8,8 @@ import {
 import { type Ad, adOf, idsOf } from './ads'
 import { type AdFive, type AdsBriefRow, adFive, fiveItems, newestPerRun } from './briefs'
 import { adsFallback } from './briefs-load'
-import { type Competitor, type Pending, competitorOf, num, pendingOf } from './intel'
+import { type Competitor, type Pending, competitorOf, num, pendingOf, runsOf } from './intel'
+import { type RunAt, type SavedItems, savedOf } from './saved'
 
 // The Ad Strategist page's data, read as the signed-in teammate on every visit (nwAdsLoad, v99AdLoad, apCfLoad,
 // e9SnapLoad, v96FollowLoad, apCopySets and v96AdCands as the page used them): the ads it keeps, which brief each went
@@ -56,6 +57,10 @@ export type AdsData = {
   ind: IndMaps
   fit: FitCrit
   copySets: CopySet[]
+  /** ads and posts the team saved (ai_settings saved_items, v158) */
+  saved: SavedItems
+  /** the Intel Tracker's runs, for where an ad came from (v158IntelBefore) */
+  intelRuns: RunAt[]
   me: string
   now: number
 }
@@ -64,7 +69,7 @@ const COMP_COLS = 'id,name,handle_linkedin,handle_x,meta_page_id,website,status,
 
 export async function loadAds(askedBrief: string | null, me: string, askedAd: string | null = null, now = Date.now()): Promise<AdsData> {
   const supabase = await createClient()
-  const [wc, md, cb, rn, st, co, pr, cs] = await Promise.all([
+  const [wc, md, cb, rn, st, co, pr, cs, ir, ib] = await Promise.all([
     supabase.from('winner_creatives').select('*').order('created_at', { ascending: false }).limit(1000),
     supabase
       .from('agent_outputs')
@@ -75,10 +80,13 @@ export async function loadAds(askedBrief: string | null, me: string, askedAd: st
       .limit(40),
     supabase.from('creative_briefs').select('*').order('created_at', { ascending: false }).limit(40),
     supabase.from('runs').select('run_id,agent,run_date,started_at,finished_at,status,stats').eq('agent', 'ad_strategist').order('started_at', { ascending: false, nullsFirst: false }).limit(40),
-    supabase.from('ai_settings').select('key,value').in('key', ['agent_runs', 'ads_follow', 'ad_industries', 'ad_industries_ai', 'ad_runs']),
+    supabase.from('ai_settings').select('key,value').in('key', ['agent_runs', 'ads_follow', 'ad_industries', 'ad_industries_ai', 'ad_runs', 'saved_items']),
     supabase.from('competitors').select(COMP_COLS).order('created_at', { ascending: true }).limit(500),
     supabase.from('company_profile').select('industry,target_market').limit(1),
     supabase.from('agent_outputs').select('id,title,created_at,data').eq('agent', 'ad_copywriter').order('created_at', { ascending: false }).limit(100),
+    // the Intel Tracker's runs and briefs: the run before an Ad Strategist run (v158)
+    supabase.from('runs').select('run_id,status,started_at,finished_at,run_date').eq('agent', 'intel_tracker').order('started_at', { ascending: false, nullsFirst: false }).limit(60),
+    supabase.from('agent_outputs').select('run_id,created_at').eq('agent', 'intel_tracker').eq('output_type', 'intel_brief').order('created_at', { ascending: false }).limit(40),
   ])
   const set: Record<string, unknown> = {}
   for (const r of rowsOf(st)) set[str(r.key)] = r.value
@@ -192,6 +200,8 @@ export async function loadAds(askedBrief: string | null, me: string, askedAd: st
     ind,
     fit: fitCrit(set.ads_follow, follows, profile),
     copySets: rowsOf(cs).map(copySetOf),
+    saved: savedOf(set.saved_items),
+    intelRuns: runsOf(rowsOf(ir), rowsOf(ib).map((r) => ({ run_id: str(r.run_id), created_at: str(r.created_at) }))).map((r) => ({ runId: r.runId, at: r.at })),
     me,
     now,
   }

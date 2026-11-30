@@ -73,7 +73,7 @@ export async function fathomTranscript(id: string): Promise<string> {
   return (j.transcript ?? []).map((l) => (l.speaker ? str(l.speaker) + ': ' : '') + str(l.text)).join('\n').trim()
 }
 
-type Meta = { call_id: string; lead_email?: string | null; lead_stage?: string | null; guests?: unknown; meeting_type?: string | null }
+type Meta = { call_id: string; title?: string | null; lead_email?: string | null; lead_stage?: string | null; guests?: unknown; meeting_type?: string | null }
 
 /** Who was on a call: the guests set on Calls, else Fathom's invitees without the person who recorded it. */
 function guestsOf(c: FathomCall, m: Meta | undefined): string[] {
@@ -97,7 +97,7 @@ export async function callsOfLead(supabase: Supa, lead: Lead): Promise<{ calls: 
   }
   const meta = new Map<string, Meta>()
   if (list.length) {
-    const { data } = await supabase.from('call_meta').select('call_id,lead_email,lead_stage,guests,meeting_type').in('call_id', list.map((c) => c.id))
+    const { data } = await supabase.from('call_meta').select('call_id,title,lead_email,lead_stage,guests,meeting_type').in('call_id', list.map((c) => c.id))
     for (const m of (data ?? []) as Meta[]) meta.set(str(m.call_id), m)
   }
   const em = leadEmails(lead).map(lower)
@@ -113,7 +113,8 @@ export async function callsOfLead(supabase: Supa, lead: Lead): Promise<{ calls: 
       return {
         id: c.id,
         start: c.start,
-        title: c.title,
+        // the team's name for the call (call_meta.title, v157), else Fathom's
+        title: str(meta.get(c.id)?.title).trim() || c.title,
         stage: str(meta.get(c.id)?.lead_stage),
         type: str(meta.get(c.id)?.meeting_type),
         minutes: a && b && b > a ? Math.round((b - a) / 60000) : 0,

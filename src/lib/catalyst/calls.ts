@@ -415,6 +415,33 @@ export const outsiders = (c: FtCall | null, m: CallMeta | null | undefined) =>
 export type Match = { folder: string; how: 'lead' | 'domain' | 'contact' | 'folder' }
 
 /**
+ * The lead a call's people match (v144Match's first two steps): a lead with an outside guest's email, then a lead at a
+ * guest's company (the same work email domain). Free mail never counts, nor the anonymizer's placeholder. `email` is the
+ * guest's that matched.
+ */
+export function matchLead<L extends { emails: string[]; company: string }>(
+  c: FtCall | null,
+  m: CallMeta | null | undefined,
+  all: L[],
+): { lead: L; how: 'lead' | 'domain'; email: string } | null {
+  const ext = outsiders(c, m)
+  if (!ext.length) return null
+  const leads = all.filter((l) => l.emails.length && !PLACEHOLDER.test(l.emails[0]))
+  for (const p of ext) {
+    const e = lower(p.email)
+    const l = leads.find((x) => x.emails.map(lower).includes(e))
+    if (l) return { lead: l, how: 'lead', email: e }
+  }
+  for (const p of ext) {
+    const d = workDomain(p.email)
+    if (!d) continue
+    const l = leads.find((x) => x.emails.some((y) => workDomain(y) === d) && x.company)
+    if (l) return { lead: l, how: 'domain', email: lower(p.email) }
+  }
+  return null
+}
+
+/**
  * What files a call by its people (v144Match): a lead with a guest's email, then a lead at a guest's company (the same
  * work email domain), then a HubSpot contact's company, then a folder the team already has with the guest's company
  * name. Free mail never counts. Null when none of those.
@@ -422,19 +449,9 @@ export type Match = { folder: string; how: 'lead' | 'domain' | 'contact' | 'fold
 export function matchCall(c: FtCall | null, m: CallMeta | null | undefined, ctx: FilingCtx): Match | null {
   const ext = outsiders(c, m)
   if (!ext.length) return null
-  const leads = ctx.leads.filter((l) => l.emails.length && !PLACEHOLDER.test(l.emails[0]))
   const known = ctx.folders
-  for (const p of ext) {
-    const e = lower(p.email)
-    const l = leads.find((x) => x.emails.map(lower).includes(e))
-    if (l) return { folder: asFolder(l.company || l.name || e, known), how: 'lead' }
-  }
-  for (const p of ext) {
-    const d = workDomain(p.email)
-    if (!d) continue
-    const l = leads.find((x) => x.emails.some((y) => workDomain(y) === d) && x.company)
-    if (l) return { folder: asFolder(l.company, known), how: 'domain' }
-  }
+  const ml = matchLead(c, m, ctx.leads)
+  if (ml) return { folder: asFolder(ml.how === 'lead' ? ml.lead.company || ml.lead.name || ml.email : ml.lead.company, known), how: ml.how }
   for (const p of ext) {
     const ct = ctx.contacts.find((x) => lower(x.email) === lower(p.email))
     if (ct?.company) return { folder: asFolder(ct.company, known), how: 'contact' }
@@ -510,6 +527,37 @@ export function leadOf<L extends { emails: string[] }>(c: FtCall, m: CallMeta | 
   }
   return null
 }
+
+/**
+ * The client whose folder a call opens (v157LeadOf): the lead it is filed under (call_meta.lead_email), else the lead its
+ * people match. Null when neither is a lead the page knows, and Open client folder shows the call's folder on Calls.
+ */
+export function folderLeadOf<L extends { emails: string[]; company: string }>(c: FtCall, m: CallMeta | null | undefined, leads: L[]): L | null {
+  const e = lower(m?.lead_email)
+  if (e) {
+    const l = leads.find((x) => x.emails.map(lower).includes(e))
+    if (l) return l
+  }
+  return matchLead(c, m, leads)?.lead ?? null
+}
+
+/**
+ * A suggested name for a call (v157CallName): its call type (the team's name for it; Meeting when it has none), its
+ * client folder, or the first names of the people on it when the folder is the team's own or no client yet, and its
+ * date ("Proposal · QA Firm LLC · Nov 20, 2026"). `day` is the date as the page shows it.
+ */
+export function suggestedName(p: { type: string; folder: string; people: Guest[] }, names: TypeNames, day: string): string {
+  const type = p.type ? typeLabel(p.type, names) : 'Meeting'
+  let who = p.folder
+  if (!who || autoFolder(who)) {
+    const g = p.people.map((x) => str(x.name).trim().split(/\s+/)[0]).filter(Boolean)
+    who = g.length > 2 ? g.slice(0, 2).join(', ') + ' and others' : g.join(' and ')
+  }
+  return [type, who, day].filter(Boolean).join(' · ')
+}
+
+/** A name the team gives a call: one line, 200 characters at most; empty goes back to Fathom's. */
+export const cleanCallName = (v: unknown) => str(v).replace(/\s+/g, ' ').trim().slice(0, 200)
 
 /** "With Robin Sample, QA Teammate", outside people first, four at most. */
 export function withLine(people: Guest[]): string {

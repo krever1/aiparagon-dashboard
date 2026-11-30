@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, PenLine, Plus, Repeat } from 'lucide-react'
+import { ArrowUpRight, Info, PenLine, Plus, Repeat } from 'lucide-react'
 import { setInBrief, setScore } from '@/app/(app)/ad-strategist/actions'
 import { rereadAd } from '@/app/(app)/ad-strategist/upload-actions'
 import { Dialog } from '@/components/ui/dialog'
@@ -10,12 +10,14 @@ import { Drawer } from '@/components/ui/drawer'
 import { dateText, dayText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { type AdView, type CapEntry, FX, bandOf, partsSum, pickText, whyShort } from '@/lib/pipeline/ad-strategist'
+import { intelBefore, isSaved, trailWhen } from '@/lib/pipeline/saved'
 import { briefHref } from '@/lib/touchpoint/approvals'
 import { Pill, Ring, Tag, btn, ghost, inputCls, linkCls, primary } from './bits'
 import { OUT_TIP, legacy } from './briefs-parts'
 import { AdPreview, LiveTag, clean, clip, isWeb, plural } from './ads-cards'
 import { AdInfoButton } from './ads-info'
 import type { ACtx } from './ads-view'
+import { SaveButton, Trail, type TrailStep } from './trail'
 
 // An ad in full (nwAdOpen with v113AdDress): its preview, what to take from it, its offer, its score and fit, which
 // briefs it went into, its copy and patterns, whether the next ads brief uses it, and its details. Read this ad sends an
@@ -49,6 +51,48 @@ export function ReadAd({ id }: { id: string }) {
       {busy ? 'Reading…' : 'Read this ad'}
     </button>
   )
+}
+
+/**
+ * Where an ad came from (v158AdTrail): the Intel Tracker run just before its Ad Strategist run (the tracker chains it),
+ * the Ad Strategist run that found it, and the brief copy it went into, each with its date and a click to it. An upload
+ * says Uploaded in place of the tracker's run.
+ */
+export function adTrail(ctx: ACtx, a: AdView, onClose: () => void): TrailStep[] {
+  const { tz, data } = ctx
+  const run = a.runId
+  const up = /^upload/.test(run) || a.up || a.sw
+  const it = up ? null : intelBefore(run, data.intelRuns)
+  const c = ctx.caps[a.id]
+  const L = c?.st === 'in' ? c.list : []
+  const B = L[0]?.B ?? null
+  return [
+    up
+      ? { label: 'Uploaded', main: a.createdAt ? trailWhen(a.createdAt, tz) : 'By your team', sub: a.uploadedBy ? 'by ' + a.uploadedBy.split('@')[0] : '' }
+      : {
+          label: 'Intel Tracker run',
+          main: it ? trailWhen(it.at, tz) : 'None just before it',
+          sub: it ? 'Open the run' : 'The Ad Strategist ran on its own',
+          href: it ? '/intel-tracker?run=' + encodeURIComponent(it.runId) : undefined,
+        },
+    {
+      label: 'Ad Strategist run',
+      main: run ? ctx.runLabel(run) : 'Not known',
+      sub: run ? 'See every ad it found' : '',
+      onClick: run
+        ? () => {
+            onClose()
+            ctx.goTab('all', { st: 'all', adv: '', run })
+          }
+        : undefined,
+    },
+    {
+      label: 'Brief copy',
+      main: B ? trailWhen(B.createdAt, tz) : 'Not in a brief yet',
+      sub: B ? (L.length > 1 ? 'In ' + L.length + ' briefs · open the first' : 'Open the brief') : '',
+      href: B ? briefHref(B.runId, 'ads') : undefined,
+    },
+  ]
 }
 
 const STAGE: Record<string, string> = { tof: 'Top of funnel', mof: 'Middle of funnel', bof: 'Bottom of funnel' }
@@ -96,6 +140,7 @@ export function AdPanel({
       )}
       {!a.inBrief ? <Pill>Left out of briefs</Pill> : null}
       {a.pend ? <Pill tone="warn">Not read yet</Pill> : null}
+      <SaveButton kind="ads" id={a.id} saved={isSaved(data.saved, 'ads', a.id)} />
     </>
   )
 
@@ -111,6 +156,8 @@ export function AdPanel({
   const findings = data.findings[a.id] ?? []
 
   const url = isWeb(a.url) ? a.url : ''
+  // Meta stops showing an ad once it ends, so its Ad Library link can open empty (v158)
+  const gone = /facebook\.com\/ads\/library/i.test(url) && !a.act
   return (
     <>
       <Drawer
@@ -138,6 +185,7 @@ export function AdPanel({
           </>
         }
       >
+        <Trail label="Where this ad came from" steps={adTrail(ctx, a, onClose)} />
         <div className="mb-5">
           <AdPreview a={a} big />
         </div>
@@ -376,6 +424,12 @@ export function AdPanel({
             <dd className="text-ink">{a.up ? 'Uploaded by ' + a.uploadedBy.split('@')[0] : a.sw ? 'The Notion swipe file' : 'Meta Ad Library'}</dd>
           </dl>
         </Sec>
+        {gone ? (
+          <p className="flex items-start gap-1.5 text-[12.5px] text-ink-3" data-testid="ad-gone">
+            <Info size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
+            Meta stopped showing this ad, so the Ad Library link can open empty. Its picture and copy are kept here.
+          </p>
+        ) : null}
       </Drawer>
       {scoring ? <ScoreDialog a={a} onClose={() => setScoring(false)} /> : null}
     </>

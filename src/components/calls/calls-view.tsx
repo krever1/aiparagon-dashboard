@@ -10,8 +10,8 @@ import { LocalCallWhen, useHydrated } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import type { CallsData } from '@/lib/catalyst/calls-load'
 import {
-  type CallRow, type CallTab, type FtCall, callRow, callsByFolder, catButtons, emptyLine, filterRows, folderChoices, ftGuests, guestsOf, hoursText,
-  keptAfterDelete, leadOf, minutesOf, tagChoices, typeGuessed, typeShort,
+  type CallRow, type CallTab, type FtCall, callRow, callsByFolder, catButtons, emptyLine, filterRows, folderChoices, folderLeadOf, ftGuests, guestsOf,
+  hoursText, keptAfterDelete, leadOf, minutesOf, tagChoices, typeGuessed, typeShort,
 } from '@/lib/catalyst/calls'
 import { EditDetails } from './call-dialogs'
 import { CallsCalendar, oldestDay } from './calls-calendar'
@@ -526,6 +526,15 @@ export function CallsView({ data }: { data: CallsData }) {
             key={selected.call.id}
             row={selected}
             lead={leadOf(selected.call, selected.meta, data.leads)}
+            folderLead={folderLeadOf(selected.call, selected.meta, data.leads)}
+            onShowFolder={() => {
+              // no client lead: the calls in its folder (v157CallFolder), with this call kept open
+              const f = selected.folder
+              if (!f) return toast('This call is not in a client’s folder yet. Set one in its details.', 'warn')
+              setFolder(f)
+              setParams({ call: selected.call.id })
+              toast('Showing the calls in ' + f + '.')
+            }}
             custom={data.types}
             auto={data.auto}
             access={(() => {

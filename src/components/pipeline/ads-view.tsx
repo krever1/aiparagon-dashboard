@@ -67,7 +67,18 @@ function filtersFrom(p: Pick<URLSearchParams, 'get'>): AllF {
   const st = STS.find((s) => s === p.get('st')) ?? 'all'
   const cap = p.get('cap') === 'in' || p.get('cap') === 'out' ? (p.get('cap') as 'in' | 'out') : ''
   const sort = SORTS.find((s) => s === p.get('sort')) ?? 'score'
-  return { ...NO_FILTERS, st, cap, adv: p.get('adv') ?? '', ind: p.get('ind') ?? '', run: p.get('run') ?? '', sort, dir: sort === 'ad' ? 1 : -1, more: 20 }
+  return {
+    ...NO_FILTERS,
+    st,
+    cap,
+    adv: p.get('adv') ?? '',
+    ind: p.get('ind') ?? '',
+    run: p.get('run') ?? '',
+    saved: p.get('saved') === '1',
+    sort,
+    dir: sort === 'ad' ? 1 : -1,
+    more: 20,
+  }
 }
 
 /** The address for a tab, the open ad, the Takeaways brief and the All ads filters. The newest brief needs no name. */
@@ -81,6 +92,7 @@ function addressOf(tab: AdTab, ad: string | null, brief: string, newest: string,
     if (f.ind) u.set('ind', f.ind)
     if (f.run) u.set('run', f.run)
     if (f.cap) u.set('cap', f.cap)
+    if (f.saved) u.set('saved', '1')
     if (f.sort !== 'score') u.set('sort', f.sort)
   }
   if (ad) u.set('ad', ad)
