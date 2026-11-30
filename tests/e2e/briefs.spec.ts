@@ -43,7 +43,12 @@ test('the newest organic brief: its record, the five things, the short version a
   await expect(meta).not.toContainText('custom run')
   await expect(meta).toContainText('For Thought leadership, newsletters, email')
   await expect(meta).toContainText('Industry AI consulting for wealth management firms')
-  await expect(bar.getByText('Needs review', { exact: true })).toBeVisible()
+  // v155: nobody had decided or opened it, so opening it here marks it Under review for the team, by this person
+  await expect(bar.getByTestId('status')).toHaveText('Under review')
+  await expect(bar.getByTestId('status')).toHaveAttribute('title', new RegExp('^Opened by ' + TEAM.name + ' on [A-Z][a-z]+day, '))
+  await expect
+    .poll(async () => (await stubRows<{ key: string; value: Record<string, { by: string }> }>('ai_settings')).find((x) => x.key === 'review_seen')?.value['brief:intel_tracker:' + ORG1]?.by)
+    .toBe(TEAM.name)
   const version = bar.getByLabel('Version')
   await expect(version.locator('option')).toHaveText([
     dayText(made, 'UTC') + ' · newest',
@@ -195,6 +200,8 @@ test('approve the organic brief, from the record bar; the count and the tab foll
   await page.getByTestId('brief-bar').getByRole('button', { name: 'Approve brief' }).click()
   await expect(toast(page, 'Brief approved. Drafts use approved briefs first.')).toBeVisible()
   await expect(page.getByTestId('brief-bar').getByText('Approved', { exact: true })).toBeVisible()
+  // who and when on hover (v155)
+  await expect(page.getByTestId('brief-bar').getByTestId('status')).toHaveAttribute('title', /^Approved by qa\.teammate on [A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}/)
   await expect(page.getByRole('button', { name: 'Approve brief' })).toHaveCount(0)
   await expect(page.getByTestId('brief-decision')).toHaveText('Approved by qa.teammate just now')
   await expect(page.getByTestId('briefs-status')).toContainText('2 briefs waiting for your review')
