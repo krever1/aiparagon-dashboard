@@ -65,6 +65,8 @@ export function ApprovalsView({ data, me }: { data: ApprovalsData; me: string })
   const tz = hydrated ? undefined : 'UTC'
   const fmt: Fmt = { long: (iso) => longText(iso, tz), time: (iso) => timeText(iso, tz) }
   const markSeen = (x: Item) => {
+    // a request that failed, or a lead waiting on its next run, has no status to change
+    if (!wantsStatus(x)) return
     const k = seenKey(x)
     // the moment of the click, not the page's clock (it goes by the minute)
     const at = new Date(clickTime()).toISOString()

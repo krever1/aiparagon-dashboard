@@ -353,7 +353,8 @@ export function decisions(items: Item[], seen: Seen, now: number, f: Fmt, tagTex
         sub: sub.join(' · '),
         btn: (x.review.kind === 'link' && x.review.label) || 'Review',
         go: decisionGo(x),
-        seen: seenKey(x),
+        // a request that failed has no status, so opening it marks nothing
+        seen: wantsStatus(x) ? seenKey(x) : undefined,
       }
     })
 }
