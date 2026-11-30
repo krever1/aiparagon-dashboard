@@ -339,3 +339,16 @@ test('Build a brief without the intel still sends the saved posts', async ({ pag
   // an upload listed with its day
   await expect(d.getByRole('list', { name: 'Uploaded ads' }).getByRole('listitem').first()).toContainText(dateText(ago(5), 'UTC'))
 })
+
+test('on a phone the steps and Save fit the panel', async ({ page }) => {
+  await stubSeed(adsWith())
+  await page.setViewportSize({ width: 390, height: 844 })
+  await signIn(page, '/ad-strategist?ad=' + A(1))
+  await expect(steps(page, 'Where this ad came from')).toHaveCount(3)
+  await expect(panel(page).getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  const wide = await page.evaluate(() => {
+    const d = document.querySelector('[data-testid="ad-panel"]') as HTMLElement
+    return [document.documentElement.scrollWidth <= window.innerWidth + 1, d.scrollWidth <= d.clientWidth + 1]
+  })
+  expect(wide).toEqual([true, true])
+})
