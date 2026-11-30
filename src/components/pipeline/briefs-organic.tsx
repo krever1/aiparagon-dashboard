@@ -151,6 +151,7 @@ function OrgBrief({ ctx, o: o0 }: { ctx: BCtx; o: OrgTab }) {
       versions={versions}
       run={o.runId}
       state={o.state}
+      decision={o.decision}
       editedLine={o0.review && !editing ? <EditedLine ctx={ctx} kind={KIND} run={o0.runId} by={o0.review.by} at={o0.review.at} original={o0.review.original} /> : null}
       side={editing ? <EditSide ed={ed} /> : undefined}
       onEdit={() => ed.start(KIND, o0.runId, orgBase(o0))}

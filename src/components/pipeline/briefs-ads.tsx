@@ -226,6 +226,7 @@ function AdsBrief({ ctx, b: b0 }: { ctx: BCtx; b: AdsTab }) {
       versions={versions}
       run={b.runId}
       state={b.state}
+      decision={b.decision}
       editedLine={b0.review && !editing ? <EditedLine ctx={ctx} kind={KIND} run={b0.runId} by={b0.review.by} at={b0.review.at} original={b0.review.original} /> : null}
       side={editing ? <EditSide ed={ed} /> : undefined}
       onEdit={() => ed.start(KIND, b0.runId, adsBase(b0))}

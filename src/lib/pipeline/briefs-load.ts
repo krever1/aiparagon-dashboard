@@ -1,4 +1,5 @@
 import 'server-only'
+import { type Seen, seenOf } from '@/lib/touchpoint/seen'
 import { createClient } from '@/lib/supabase/server'
 import { type SnapItem, adFallback, clip, snapItems, tidy, tldr } from '@/lib/touchpoint/approvals'
 import { type Ad, type Cand, type Source, adOf, adSources, hookSource, idsOf, runDateOf } from './ads'
@@ -112,6 +113,8 @@ export type BriefsData = {
   profile: { id: number | null; industry: string; targetMarket: string }
   error: string | null
   now: number
+  /** who on the team has opened which brief (v155: ai_settings review_seen) */
+  seen: Seen
 }
 
 const DEC_FIELDS = 'target_id,action,feedback,author,created_at'
@@ -140,6 +143,9 @@ export async function loadBriefs(tab: Tab, asked: string | null, now = Date.now(
     supabase.from('ai_settings').select('key,value').eq('key', 'brief_structure'),
     supabase.from('company_profile').select('id,industry,target_market').limit(1),
   ])
+  // v155: who on the team has opened which brief (ai_settings review_seen), for the record bar's status
+  const sn = await supabase.from('ai_settings').select('value').eq('key', 'review_seen').maybeSingle()
+  const seen = sn.error ? {} : seenOf(sn.data?.value)
   const errors = [ib.error, ab.error, dc.error].filter(Boolean).map((e) => e!.message)
   const dec: DecRow[] = rowsOf(dc).map((r) => ({
     target_id: str(r.target_id),
@@ -214,6 +220,7 @@ export async function loadBriefs(tab: Tab, asked: string | null, now = Date.now(
     profile,
     error: errors.length ? errors.join('; ') : null,
     now,
+    seen,
   }
 
   const snapshotOf = async (runs: string[]): Promise<Record<string, unknown>> => {

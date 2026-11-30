@@ -26,6 +26,8 @@ export type ApprovalsData = {
   feed: { intel: FeedBrief[]; ads: FeedBrief[]; drafts: FeedDraft[]; campaigns: FeedCampaign[] }
   /** a read that failed, said on the page (the current dashboard showed nothing waiting instead) */
   error: string | null
+  /** when the server read it: New (its first day) is worked out from it until the page is in the browser */
+  now: number
 }
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
@@ -210,6 +212,7 @@ export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | nu
     createdAt: str(d.created_at),
   }))
 
+  const now = Date.now()
   // Today's updates: a brief's state is its newest decision (undone or edited is no decision)
   const briefState = (run: string): FeedBrief['state'] => {
     const a = decisions[run]?.[0]?.action
@@ -256,9 +259,10 @@ export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | nu
       leadIds,
       leadNames,
       legacy: LEGACY_DASHBOARD_URL,
-      now: Date.now(),
+      now,
     }),
     seen: sn0.error ? {} : seenOf(sn0.data?.value),
+    now,
     error: errors.length ? errors[0] : null,
   }
 }

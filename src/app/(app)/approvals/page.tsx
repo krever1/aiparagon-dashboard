@@ -23,5 +23,5 @@ export default function Page() {
 async function Approvals() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Fapprovals')
-  return <ApprovalsView data={await loadApprovals()} />
+  return <ApprovalsView data={await loadApprovals()} me={user.name.split('@')[0] || 'Someone'} />
 }
