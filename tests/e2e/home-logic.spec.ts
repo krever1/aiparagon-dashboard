@@ -141,7 +141,7 @@ test('Keep work moving counts every open task; the list puts overdue and today f
     [
       item({ key: 'brief:intel_tracker:run1', kind: 'brief', title: 'Organic brief', titleDay: ago(2 * D), tags: [{ text: 'Brief' }, { text: 'From Intel Tracker' }] }),
       item({ key: 'req:1', kind: 'failed', title: 'A request that failed', approve: false }),
-      item({ key: 'reply:1', kind: 'reply', icon: 'msg', title: 'Reply to Northwind', tags: [{ text: 'Reply' }, { text: 'LinkedIn' }, { day: ago(H) }], when: ago(H), review: { kind: 'reply' } }),
+      item({ key: 'reply:1', kind: 'reply', icon: 'message', title: 'Reply to Northwind', tags: [{ text: 'Reply' }, { text: 'LinkedIn' }, { day: ago(H) }], when: ago(H), review: { kind: 'reply' } }),
       item({ key: 'lead:ria@example.com', kind: 'lead', icon: 'users', title: 'Ria Review', approve: false, tags: [{ text: 'Lead' }, { text: 'Client review' }], review: { kind: 'link', href: '/lead-pipeline/ria', label: 'Open lead' } }),
     ],
     { 'brief:intel_tracker:run1': { by: 'erica', at: '2026-11-29T15:00:00Z' } },

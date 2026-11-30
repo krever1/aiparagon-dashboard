@@ -36,7 +36,8 @@ test('Back goes through the pages this tab visited, a lead’s page included, an
   await expect(page).toHaveURL(/\/approvals$/)
   await expect(back(page)).toHaveAttribute('title', 'Back to Today')
   await expect(back(page)).toHaveAccessibleName('Back to Today')
-  await expect(back(page)).toHaveText('Back')
+  await expect(back(page).getByTestId('back-word')).toHaveText('Back')
+  await expect(back(page).getByTestId('back-word')).toBeVisible()
 
   await go(page, 'catalyst', 'Lead pipeline')
   await expect(back(page)).toHaveAttribute('title', 'Back to Approvals')
@@ -98,9 +99,26 @@ test('on a phone Back shows its arrow only', async ({ page }) => {
   await page.goto('/tasks')
   await expect(back(page)).toBeVisible()
   await expect(back(page)).toHaveAccessibleName('Back to Today')
-  await expect(back(page).getByText('Back')).toBeHidden()
+  await expect(back(page).getByTestId('back-word')).toBeHidden()
+  await expect(back(page).getByTestId('back-to')).toBeHidden()
   const box = await back(page).boundingBox()
   expect(box!.width).toBeLessThan(40)
   // nothing runs off the side
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('v155: Back is filled in gold, and from 1640px wide it says where it goes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signIn(page, '/today')
+  await page.goto('/tasks')
+  await expect(back(page).getByTestId('back-word')).toHaveText('Back')
+  await expect(back(page).getByTestId('back-word')).toBeVisible()
+  await expect(back(page).getByTestId('back-to')).toBeHidden()
+  // the accent's soft gold, not the panel's white
+  expect(await back(page).evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgb(255, 255, 255)')
+  await page.setViewportSize({ width: 1700, height: 900 })
+  await expect(back(page).getByTestId('back-to')).toBeVisible()
+  await expect(back(page).getByTestId('back-to')).toHaveText('Back to Today')
+  await expect(back(page).getByTestId('back-word')).toBeHidden()
+  await expect(back(page)).toHaveAccessibleName('Back to Today')
 })
