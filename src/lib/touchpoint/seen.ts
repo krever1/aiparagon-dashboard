@@ -85,12 +85,7 @@ export const KIND_TONE: Record<Kind, 'info' | 'gold' | 'good' | 'purple' | 'warn
 }
 
 /** A brief's record bar: Approved or Changes requested, who and when on hover; else whether someone has opened it. */
-export function briefStatus(
-  dec: { action: string; author: string; created_at: string } | null,
-  seen: Seen,
-  keys: string[],
-  f: Pick<Fmt, 'long'> & Fmt,
-): Status {
+export function briefStatus(dec: { action: string; author: string; created_at: string } | null, seen: Seen, keys: string[], f: Fmt): Status {
   const who = (d: { author: string; created_at: string }) =>
     (d.author ? ' by ' + str(d.author).split('@')[0] : '') + (d.created_at ? ' on ' + f.long(d.created_at) : '')
   if (dec?.action === 'approved') return { k: 'ok', t: 'Approved', title: 'Approved' + who(dec) }

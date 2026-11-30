@@ -1,6 +1,6 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
-import { type CallMeta, type FileContact, knownFolders, normMeta } from './calls'
+import { type CallMeta, type FileContact, knownFolders, minutesOf, normMeta } from './calls'
 import { teamFoldersOf } from './calls-load'
 import { ftList } from './fathom'
 import { type InboxContact, type InboxItem, INBOX_DAYS, callItems, clientItems, crmItems, inboxItems } from './inbox'
@@ -15,6 +15,8 @@ export type InboxData = {
   items: InboxItem[]
   /** the leads the new transcripts are with, for their question */
   leads: LeadView[]
+  /** Fathom's newest calls as read here (the first page), for Today's latest updates */
+  calls?: { id: string; title: string; start: string; minutes: number }[]
 }
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
@@ -57,5 +59,9 @@ export async function loadInbox(leads: LeadView[], now: number, stages?: readonl
     folders: knownFolders(((folders.data ?? []) as Record<string, unknown>[]).map((r) => normMeta({ ...r, call_id: '' })), teamFoldersOf(settings.data?.value)),
   }
   const clients = clientItems(ft.items, metas, ctx, new Set(crm.map((x) => x.email)), asideCalls as Record<string, unknown>, now)
-  return { items: inboxItems(crm, calls, clients), leads: leads.filter((l) => ids.has(l.id)) }
+  return {
+    items: inboxItems(crm, calls, clients),
+    leads: leads.filter((l) => ids.has(l.id)),
+    calls: ft.items.map((c) => ({ id: c.id, title: metas[c.id]?.title || c.title, start: c.start, minutes: minutesOf(c) })),
+  }
 }

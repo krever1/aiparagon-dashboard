@@ -4,10 +4,13 @@ import { PageHeader, pageMetadata } from '@/components/moving-page'
 import { ListSkeleton } from '@/components/catalyst/skeletons'
 import { AsanaCard } from '@/components/tasks/asana-send'
 import { TasksView } from '@/components/tasks/tasks-view'
+import { TeamTasksCard } from '@/components/today/team-tasks'
 import { getCurrentUser } from '@/lib/auth'
 import { loadTasks } from '@/lib/catalyst/tasks-load'
 import { LEGACY_DASHBOARD_URL } from '@/lib/config'
 import { legacyUrl, pageBySlug } from '@/lib/nav'
+import { clientNames } from '@/lib/touchpoint/home'
+import { loadTeamTasks } from '@/lib/touchpoint/team-tasks-load'
 
 export const metadata = pageMetadata('tasks')
 
@@ -27,5 +30,12 @@ export default function Page() {
 async function Tasks() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Ftasks')
-  return <TasksView data={await loadTasks()} />
+  const [data, team] = await Promise.all([loadTasks(), loadTeamTasks()])
+  return (
+    <>
+      {/* v154: the team's own tasks, above the post-call to-dos */}
+      <TeamTasksCard tasks={team.tasks} clients={clientNames(data.leads)} now={Date.now()} error={team.error} />
+      <TasksView data={data} />
+    </>
+  )
 }

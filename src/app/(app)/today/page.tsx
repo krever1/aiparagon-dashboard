@@ -19,6 +19,6 @@ export default function Page() {
 async function Today() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Ftoday')
-  const data = await loadToday()
+  const data = await loadToday(user.id)
   return <TodayView data={data} name={user.name} />
 }

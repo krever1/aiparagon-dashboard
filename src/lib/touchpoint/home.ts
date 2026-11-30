@@ -163,12 +163,14 @@ export type CallOut = {
   createdAt: string
   updatedAt: string
 }
+/** A run (runs): its id is its run_id, as the current dashboard keys it. */
 export type HomeRun = { id: string; agent: string; status: string; at: string }
 /** A Catalyst document (agent_outputs of the Catalyst agents, the recaps and the client proposals). */
 export type CatDoc = { id: string; email: string; agent: string; stage: string; name: string; company: string; at: string }
 export type NewContact = { email: string; name: string; company: string; at: string }
 export type KbFile = { id: string; name: string; by: string; at: string }
-export type FeedBrief = { run: string; at: string; approved: boolean }
+/** A brief and its newest decision: approved, changes, or '' while nobody has decided (undone and edited are no decision). */
+export type FeedBrief = { run: string; at: string; state: 'approved' | 'changes' | '' }
 export type FeedDraft = { id: string; title: string; at: string; ready: boolean; href: string; out: boolean }
 export type FeedCampaign = { run: string; offer: string; at: string }
 export type FeedSignup = { id: string; who: string; page: string; at: string }
@@ -477,6 +479,9 @@ function docOf(o: CatDoc, stages: FeedInput['stages']): { doc: string; cat: Feed
   return { doc: st?.doc ?? 'Document', cat: 'docs', prod: 'Catalyst', tab: st?.key }
 }
 
+/** A brief's chip in the updates: Approved, Changes requested, else Needs approval. */
+const briefChip = (b: FeedBrief): [Tone, string] => (b.state === 'approved' ? ['good', 'Approved'] : b.state === 'changes' ? ['bad', 'Changes requested'] : ['warn', 'Needs approval'])
+
 export function feed(x: FeedInput): FeedItem[] {
   const F: FeedItem[] = []
   const add = (i: FeedItem) => {
@@ -548,7 +553,7 @@ export function feed(x: FeedInput): FeedItem[] {
       title: 'Organic brief ready',
       sub: 'What the people and topics you follow are talking about',
       go: { href: i ? '/briefs' : '/briefs?run=' + encodeURIComponent(b.run) },
-      status: b.approved ? ['good', 'Approved'] : ['warn', 'Needs approval'],
+      status: briefChip(b),
     }),
   )
   x.ads.slice(0, 2).forEach((b, i) =>
@@ -561,7 +566,7 @@ export function feed(x: FeedInput): FeedItem[] {
       title: 'Ads brief ready',
       sub: 'The competitor ads that keep running, and why',
       go: { href: i ? '/briefs?tab=ads' : '/briefs?tab=ads&run=' + encodeURIComponent(b.run) },
-      status: b.approved ? ['good', 'Approved'] : ['warn', 'Needs approval'],
+      status: briefChip(b),
     }),
   )
   for (const d of x.drafts.slice(0, 5)) {
@@ -648,6 +653,23 @@ export function prefsOf(v: unknown, now: number): HomePrefs {
   }
   const quick = Array.isArray(o.quick) ? o.quick.map(str).filter((k) => k in QUICK) : undefined
   return { base, read, ...(quick ? { quick } : {}) }
+}
+
+/** The person's state after an update was opened: its mark, the base kept, old marks dropped (v154Go). */
+export function withRead(p: HomePrefs, key: string, now: number): HomePrefs {
+  return { ...p, read: pruneRead({ ...p.read, [key]: now }, now) }
+}
+
+/** After Mark all read: everything up to now is read, so the marks go (v154AllRead). */
+export function allRead(p: HomePrefs, now: number): HomePrefs {
+  return { ...p, base: new Date(now).toISOString(), read: {} }
+}
+
+/** The quick start picked, or the usual ones again (v154QSave, v154QReset). */
+export function withQuick(p: HomePrefs, keys: QuickKey[] | null): HomePrefs {
+  const { quick: _was, ...rest } = p
+  void _was
+  return keys ? { ...rest, quick: keys } : rest
 }
 
 export const isUnread = (i: Pick<FeedItem, 'key' | 'at'>, p: HomePrefs) => Date.parse(i.at) > Date.parse(p.base) && !p.read[i.key]
@@ -769,6 +791,11 @@ export function initials(n: string): string {
     .split(/\s+/)
     .filter(Boolean)
   return (((p[0] ?? '?')[0] ?? '?') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase()
+}
+
+/** The names New task suggests for Client or workspace: each lead's company, else its name (v154TaskDialog's list). */
+export function clientNames(leads: { name: string; company: string }[]): string[] {
+  return [...new Set(leads.map((l) => (l.company || l.name).trim()).filter((n) => n && !/deltaadvisory/i.test(n)))].sort((a, b) => a.localeCompare(b))
 }
 
 /** The leads the deliverable and document windows offer, by name (v154LeadNames). */
