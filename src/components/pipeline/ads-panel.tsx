@@ -10,7 +10,7 @@ import { Drawer } from '@/components/ui/drawer'
 import { dateText, dayText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { type AdView, type CapEntry, FX, bandOf, partsSum, pickText, whyShort } from '@/lib/pipeline/ad-strategist'
-import { intelBefore, isSaved, trailWhen } from '@/lib/pipeline/saved'
+import { adTrailOf, isSaved, trailHref } from '@/lib/pipeline/saved'
 import { briefHref } from '@/lib/touchpoint/approvals'
 import { Pill, Ring, Tag, btn, ghost, inputCls, linkCls, primary } from './bits'
 import { OUT_TIP, legacy } from './briefs-parts'
@@ -54,46 +54,23 @@ export function ReadAd({ id }: { id: string }) {
 }
 
 /**
- * Where an ad came from (v158AdTrail): the Intel Tracker run just before its Ad Strategist run (the tracker chains it),
- * the Ad Strategist run that found it, and the brief copy it went into, each with its date and a click to it. An upload
- * says Uploaded in place of the tracker's run.
+ * Where an ad came from (v158AdTrail), as the panel's steps: the tracker's run and the brief are links, and the Ad
+ * Strategist run closes the panel and lists that run's ads.
  */
 export function adTrail(ctx: ACtx, a: AdView, onClose: () => void): TrailStep[] {
-  const { tz, data } = ctx
-  const run = a.runId
-  const up = /^upload/.test(run) || a.up || a.sw
-  const it = up ? null : intelBefore(run, data.intelRuns)
-  const c = ctx.caps[a.id]
-  const L = c?.st === 'in' ? c.list : []
-  const B = L[0]?.B ?? null
-  return [
-    up
-      ? { label: 'Uploaded', main: a.createdAt ? trailWhen(a.createdAt, tz) : 'By your team', sub: a.uploadedBy ? 'by ' + a.uploadedBy.split('@')[0] : '' }
-      : {
-          label: 'Intel Tracker run',
-          main: it ? trailWhen(it.at, tz) : 'None just before it',
-          sub: it ? 'Open the run' : 'The Ad Strategist ran on its own',
-          href: it ? '/intel-tracker?run=' + encodeURIComponent(it.runId) : undefined,
-        },
-    {
-      label: 'Ad Strategist run',
-      main: run ? ctx.runLabel(run) : 'Not known',
-      sub: run ? 'See every ad it found' : '',
-      onClick: run
-        ? () => {
-            onClose()
-            // every ad of the run: the other filters off (the old step kept Brief copy and Saved as they were)
-            ctx.goTab('all', { st: 'all', adv: '', cap: '', saved: false, run })
-          }
-        : undefined,
-    },
-    {
-      label: 'Brief copy',
-      main: B ? trailWhen(B.createdAt, tz) : 'Not in a brief yet',
-      sub: B ? (L.length > 1 ? 'In ' + L.length + ' briefs · open the first' : 'Open the brief') : '',
-      href: B ? briefHref(B.runId, 'ads') : undefined,
-    },
-  ]
+  return adTrailOf(a, ctx.caps[a.id], ctx.data.intelRuns, ctx.runLabel, ctx.tz).map((s) => {
+    const to = s.to
+    if (!to) return s
+    if (to.kind !== 'adrun') return { ...s, href: trailHref(to) }
+    return {
+      ...s,
+      onClick: () => {
+        onClose()
+        // every ad of the run: the other filters off (the old step kept Brief copy and Saved as they were)
+        ctx.goTab('all', { st: 'all', adv: '', cap: '', saved: false, run: to.run })
+      },
+    }
+  })
 }
 
 const STAGE: Record<string, string> = { tof: 'Top of funnel', mof: 'Middle of funnel', bof: 'Bottom of funnel' }

@@ -1,4 +1,6 @@
+import type { Cap } from './ad-strategist'
 import { runDateOf } from './ads'
+import type { CapState } from './intel'
 
 // Ads and posts kept for later, and where an ad or a post came from (v158). Pure: the pages and the tests both use it.
 
@@ -90,4 +92,74 @@ export function trailWhen(iso: string | null | undefined, timeZone?: string): st
     ', ' +
     d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone })
   )
+}
+
+/** Where a step of the trail goes: the tracker on a run (with a post open), All ads on a run, or a brief. None: it is not a click. */
+export type TrailTo = { kind: 'intel'; run: string; post?: string } | { kind: 'adrun'; run: string } | { kind: 'brief'; run: string; tab: 'ads' | 'organic' }
+export type TrailPart = { label: string; main: string; sub: string; to: TrailTo | null }
+
+/**
+ * Where an ad came from (v158AdTrail): the Intel Tracker run just before its Ad Strategist run (the tracker chains it),
+ * the Ad Strategist run that found it, and the brief copy it went into (the newest, when there are several), each with
+ * its date. An upload, or an ad from the swipe file, says Uploaded in place of the tracker's run.
+ */
+export function adTrailOf(
+  a: { runId: string; up: boolean; sw: boolean; createdAt: string; uploadedBy: string },
+  cap: Pick<Cap, 'st' | 'list'> | undefined,
+  intelRuns: RunAt[],
+  runLabel: (run: string) => string,
+  timeZone?: string,
+): TrailPart[] {
+  const run = a.runId
+  const up = /^upload/.test(run) || a.up || a.sw
+  const it = up ? null : intelBefore(run, intelRuns)
+  const L = cap?.st === 'in' ? cap.list : []
+  const B = L[0]?.B ?? null
+  return [
+    up
+      ? { label: 'Uploaded', main: trailWhen(a.createdAt, timeZone) || 'By your team', sub: a.uploadedBy ? 'by ' + a.uploadedBy.split('@')[0] : '', to: null }
+      : {
+          label: 'Intel Tracker run',
+          main: it ? trailWhen(it.at, timeZone) : 'None just before it',
+          sub: it ? 'Open the run' : 'The Ad Strategist ran on its own',
+          to: it ? { kind: 'intel', run: it.runId } : null,
+        },
+    { label: 'Ad Strategist run', main: run ? runLabel(run) : 'Not known', sub: run ? 'See every ad it found' : '', to: run ? { kind: 'adrun', run } : null },
+    {
+      label: 'Brief copy',
+      main: B ? trailWhen(B.createdAt, timeZone) : 'Not in a brief yet',
+      sub: B ? (L.length > 1 ? 'In ' + L.length + ' briefs · open the first' : 'Open the brief') : '',
+      to: B?.runId ? { kind: 'brief', run: B.runId, tab: 'ads' } : null,
+    },
+  ]
+}
+
+/**
+ * Where a post came from (v158PostTrail): its Intel Tracker run, and the copy of the organic brief it went into. A post
+ * of a run whose brief keeps no list of posts counts as in that brief, as the panel's own line and the Posts list say
+ * (the old trail said Not picked for the brief). `brief` is the run's organic brief, when it has one.
+ */
+export function postTrailOf(
+  p: { id: string; runId: string; cap: CapState },
+  brief: { runId: string; createdAt: string } | null,
+  runAt: string,
+  timeZone?: string,
+): TrailPart[] {
+  const inB = !!brief && (p.cap === 'in' || p.cap === 'run')
+  return [
+    { label: 'Intel Tracker run', main: trailWhen(runAt, timeZone) || 'This run', sub: 'Open the run', to: { kind: 'intel', run: p.runId, post: p.id } },
+    {
+      label: 'Brief copy',
+      main: inB ? trailWhen(brief.createdAt, timeZone) : p.cap === 'wait' ? 'Not known' : brief ? 'Not picked for the brief' : 'No brief for this run',
+      sub: inB ? 'Open the organic brief' : '',
+      to: inB ? { kind: 'brief', run: brief.runId, tab: 'organic' } : null,
+    },
+  ]
+}
+
+/** The address a step opens (an ad run is a filter on the Ad Strategist's All ads). */
+export function trailHref(to: TrailTo): string {
+  if (to.kind === 'intel') return '/intel-tracker?run=' + encodeURIComponent(to.run) + (to.post ? '&post=' + encodeURIComponent(to.post) : '')
+  if (to.kind === 'adrun') return '/ad-strategist?tab=all&run=' + encodeURIComponent(to.run)
+  return '/briefs?' + (to.tab === 'ads' ? 'tab=ads&' : '') + 'run=' + encodeURIComponent(to.run)
 }

@@ -10,8 +10,7 @@ import { LEGACY_DASHBOARD_URL } from '@/lib/config'
 import { legacyUrl, pageBySlug } from '@/lib/nav'
 import { FACTORS, type Five, type IntelItem, fmtN, longDay, platLabel, themeCounts, themeKey, themeLabel } from '@/lib/pipeline/intel'
 import type { PostView, ReplyView } from '@/lib/pipeline/intel-load'
-import { isSaved, trailWhen } from '@/lib/pipeline/saved'
-import { briefHref as hrefOfBrief } from '@/lib/touchpoint/approvals'
+import { isSaved, postTrailOf, trailHref } from '@/lib/pipeline/saved'
 import { Avatar, Chip, Empty, Pill, Ring, Tag, ValPill, btn, inputCls, linkCls, primary, selectCls } from './bits'
 import { InfoButton, type Limits, ScoreHow } from './intel-info'
 import type { Ctx, Filters } from './intel-view'
@@ -399,7 +398,7 @@ export function PostDrawer({ ctx, id, onClose }: { ctx: Ctx; id: string; onClose
       p={p}
       runAt={runAt}
       // its run is the one on screen: Open the run shows its posts, with this post left open (v158GoIntel)
-      trail={postTrail(p, runAt, tz, { onClick: () => ctx.goTab('posts') }, {})}
+      trail={postTrail(p, runAt, tz, { onClick: () => ctx.goTab('posts') })}
       saved={isSaved(data.saved, 'posts', p.id)}
       feeds={data.five.filter((x) => x.ids.includes(p.id))}
       reps={repliesFor(p, data.replies)}
@@ -414,28 +413,21 @@ export function PostDrawer({ ctx, id, onClose }: { ctx: Ctx; id: string; onClose
 }
 
 /**
- * Where a post came from (v158PostTrail): its Intel Tracker run, and the copy of the organic brief it went into, each
- * with its date and a click to it. `run` and `brief` say how each opens from the page the panel is on. A post of a run
- * whose brief keeps no list of posts counts as in that brief, as the panel's own line and the Posts list say.
+ * Where a post came from (v158PostTrail), as the panel's steps. `run` and `brief` say how each opens from the page the
+ * panel is on, when that is not a link to the tracker or the briefs page.
  */
 export function postTrail(
   p: PostView,
   runAt: string,
   tz: string | undefined,
-  run: Pick<TrailStep, 'href' | 'onClick'>,
-  brief: Pick<TrailStep, 'href' | 'onClick'>,
+  run?: Pick<TrailStep, 'href' | 'onClick'>,
+  brief?: Pick<TrailStep, 'href' | 'onClick'>,
 ): TrailStep[] {
-  const B = p.full?.brief ?? null
-  const inB = !!B && (p.cap === 'in' || p.cap === 'run')
-  return [
-    { label: 'Intel Tracker run', main: trailWhen(runAt, tz) || 'This run', sub: 'Open the run', ...run },
-    {
-      label: 'Brief copy',
-      main: inB ? trailWhen(B.createdAt, tz) : p.cap === 'wait' ? 'Not known' : B ? 'Not picked for the brief' : 'No brief for this run',
-      sub: inB ? 'Open the organic brief' : '',
-      ...(inB ? (brief.href || brief.onClick ? brief : { href: hrefOfBrief(B.runId, 'organic') }) : {}),
-    },
-  ]
+  return postTrailOf(p, p.full?.brief ?? null, runAt, tz).map((s) => {
+    if (!s.to) return s
+    const own = s.to.kind === 'intel' ? run : brief
+    return { ...s, ...(own ?? { href: trailHref(s.to) }) }
+  })
 }
 
 /** A post's drafted replies: by the post's id, else by its link. */
