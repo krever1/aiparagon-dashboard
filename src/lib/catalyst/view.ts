@@ -17,6 +17,8 @@ export type LeadView = {
   title: string
   fit: string
   updatedAt: string | null
+  /** when the client last changed (v156): its row, or its newest document */
+  lastAt?: string | null
   /** e1_leads.stage, when the team moved the lead (and the stage is on the board) */
   stored: string | null
   /** the furthest stage on the board with a document */
@@ -98,14 +100,25 @@ export function leadHref(id: string, tab?: string): string {
   return '/lead-pipeline/' + encodeURIComponent(id) + (tab ? '?tab=' + encodeURIComponent(tab) : '')
 }
 
-/** The Lead pipeline's views: the board, the whole list, or one stage's list (?tab= in the address). */
-export type PipelineTab = 'board' | 'all' | string
+/** The Lead pipeline's views (v156): Client Stages (the board) and All clients (?tab=all). A stage's own tab is gone: an
+ * address that asks for one opens the board, which counts each stage. */
+export type PipelineTab = 'board' | 'all'
 
-export function pipelineTab(v: unknown, stages: readonly Pick<Stage, 'key'>[]): PipelineTab {
-  return v === 'all' || stages.some((s) => s.key === v) ? (v as string) : 'board'
+export function pipelineTab(v: unknown): PipelineTab {
+  return v === 'all' ? 'all' : 'board'
 }
 
-/** The Catalyst Overview's views (?tab= in the address): the six stages, the newest leads, the documents. */
+/** Client 360 (v156): every client, the one that changed last first (its row, or its newest document). */
+export function byLastChange<L extends Pick<LeadView, 'lastAt' | 'updatedAt'>>(leads: readonly L[]): L[] {
+  return [...leads].sort((a, b) => String(b.lastAt ?? b.updatedAt ?? '').localeCompare(String(a.lastAt ?? a.updatedAt ?? '')))
+}
+
+/** "Prospect research" chip colours (v156StageChip): the stage's own colour, or a slate when it has none. */
+export function chipColor(c: string | null | undefined): string {
+  return /^#[0-9a-f]{6}$/i.test(String(c ?? '')) ? String(c) : '#5B6B85'
+}
+
+/** The Catalyst Overview's views (?tab= in the address): the meeting types, Client 360 (`leads`), the documents. */
 export type OverviewTab = 'stages' | 'leads' | 'documents'
 
 export function overviewTab(v: unknown): OverviewTab {

@@ -85,6 +85,7 @@ export function toView(
     title: String(lead.prospect_title ?? '').trim(),
     fit: String(lead.fit_rating ?? '').trim(),
     updatedAt: lead.updated_at || lead.created_at || null,
+    lastAt: lastChange(lead, outs),
     stored: stages.some((s) => s.key === lead.stage) ? String(lead.stage) : null,
     derived: derivedStage(lead, outs, stages),
     docs,
@@ -95,6 +96,17 @@ export function toView(
     anonCompany: lead.anonCompany ?? '',
     search: [name, company, lead.email].join(' ').toLowerCase(),
   }
+}
+
+/** When a client last changed (v156Last): its row, or its newest document (any agent's row saved under one of its emails). */
+export function lastChange(lead: Lead, outs: OutRow[]): string | null {
+  let t = String(lead.updated_at || lead.created_at || '')
+  const em = leadEmails(lead).map((e) => String(e || '').toLowerCase())
+  for (const o of outs) {
+    const at = String(o.created_at || '')
+    if (at > t && em.includes(String(o.run_id || '').toLowerCase())) t = at
+  }
+  return t || null
 }
 
 /** Every lead, as the board, the list and the Overview draw them. */

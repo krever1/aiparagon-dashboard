@@ -434,14 +434,23 @@ export async function fileUsed(supabase: Supa, lead: Lead, g: Gathered | null, s
 }
 
 /** Starts the stage's workflow, only that stage: Meeting Prep with v145's sections and purpose for a meeting prep stage. */
-export async function startStage(lead: Lead, outs: OutRow[], st: Stage, note: string, g: Gathered | null, config: CatalystConfig = EMPTY_CONFIG) {
+export async function startStage(
+  lead: Lead,
+  outs: OutRow[],
+  st: Stage,
+  note: string,
+  g: Gathered | null,
+  config: CatalystConfig = EMPTY_CONFIG,
+  teamInputs = '',
+) {
   const stage = st.key
   if (stage === 'research') {
     const c = g?.crm
     const l = c
       ? { ...lead, prospect_title: lead.prospect_title || c.job_title || '', company_name: lead.company_name || c.company || '', website: c.website || '' }
       : lead
-    return startN8n(RUN_HOOKS.full, researchBody(l))
+    // what the team added for this run (v159): the prospect brief's agent reads the whole request
+    return startN8n(RUN_HOOKS.full, teamInputs ? { ...researchBody(l), teamInputs } : researchBody(l))
   }
   if (st.agent === 'meeting_prep') return startN8n(RUN_HOOKS.prep, prepBody(lead, leadEmails(lead), st, note, prepExtras(config, st)))
   if (stage === 'consultation' || stage === 'assessment' || stage === 'proposal') return startN8n(RUN_HOOKS.custom, customBody(lead, stage, note, docIds(lead, outs)))
