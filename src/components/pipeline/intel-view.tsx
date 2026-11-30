@@ -19,7 +19,8 @@ import { LibraryTab, RepliesTab, TakeawaysTab } from './intel-tabs'
 
 // The Intel Tracker (v108 and the rounds after it): the run on screen with its posts, the replies the tracker drafted,
 // the five things and themes, every run, and who and what it follows. The run is the address's (?run=), read on the
-// server; the tab and the filters are the address's too (?tab= ?val= ?theme= ?cap= ?five=), kept in the browser.
+// server; the tab and the filters are the address's too (?tab= ?val= ?theme= ?cap= ?five= ?saved=), kept in the browser.
+// A link can name a post to open (?post=, the briefs page's "Open the run"); the word leaves the address once it is open.
 
 export type Tab = 'posts' | 'replies' | 'takeaways' | 'library' | 'follow'
 const TABS: readonly (readonly [Tab, string])[] = [
@@ -41,6 +42,8 @@ export type Filters = {
   cap: '' | 'in' | 'out'
   /** the five thing whose closest posts are shown (V108.src) */
   src: number | null
+  /** only the posts the team saved (v158's Saved chip) */
+  saved: boolean
   q: string
   sort: 'value' | 'eng' | 'new'
   view: 'cards' | 'list'
@@ -67,7 +70,17 @@ function filtersFrom(p: URLSearchParams): Filters {
   const val = VALS.find((v) => v === p.get('val')) ?? 'all'
   const cap = p.get('cap') === 'in' || p.get('cap') === 'out' ? (p.get('cap') as 'in' | 'out') : ''
   const five = Number(p.get('five'))
-  return { val, theme: p.get('theme') ?? '', cap, src: p.get('five') !== null && five >= 0 && five < 5 ? Math.floor(five) : null, q: '', sort: 'value', view: 'cards', more: 12 }
+  return {
+    val,
+    theme: p.get('theme') ?? '',
+    cap,
+    src: p.get('five') !== null && five >= 0 && five < 5 ? Math.floor(five) : null,
+    saved: p.get('saved') === '1',
+    q: '',
+    sort: 'value',
+    view: 'cards',
+    more: 12,
+  }
 }
 
 /** The address for a run, a tab and its filters. The newest run needs no name, so a bare address follows new runs. */
@@ -80,6 +93,7 @@ function addressOf(run: string, latest: string, tab: Tab, f: Partial<Filters>): 
     if (f.theme) u.set('theme', f.theme)
     if (f.cap) u.set('cap', f.cap)
     if (f.src !== null && f.src !== undefined) u.set('five', String(f.src))
+    if (f.saved) u.set('saved', '1')
   }
   const q = u.toString()
   return '/intel-tracker' + (q ? '?' + q : '')
@@ -92,7 +106,7 @@ export function IntelView({ data }: { data: IntelData }) {
   const tz = hydrated ? undefined : 'UTC'
   const [tab, setTab] = useState<Tab>(() => tabOf(params.get('tab')))
   const [f, setFilters] = useState<Filters>(() => filtersFrom(params))
-  const [post, setPost] = useState<string | null>(null)
+  const [post, setPost] = useState<string | null>(() => params.get('post'))
   const [five, setFive] = useState<number | null>(null)
   const [reply, setReply] = useState<ReplyView | null>(null)
   const [why, setWhy] = useState<ReplyView | null>(null)
@@ -107,7 +121,7 @@ export function IntelView({ data }: { data: IntelData }) {
     if (sp && '/intel-tracker?' + sp !== addressOf(data.run, data.latest, tab, f)) {
       setTab(tabOf(params.get('tab')))
       setFilters(filtersFrom(params))
-      setPost(null)
+      setPost(params.get('post'))
       setFive(null)
     }
   }
@@ -128,7 +142,7 @@ export function IntelView({ data }: { data: IntelData }) {
   const pickRun = (run: string, t: Tab = tab, p: Partial<Filters> = {}) => {
     setPost(null)
     setFive(null)
-    router.replace(addressOf(run, data.latest, t, { val: f.val, cap: f.cap, ...p }), { scroll: false })
+    router.replace(addressOf(run, data.latest, t, { val: f.val, cap: f.cap, saved: f.saved, ...p }), { scroll: false })
   }
   const ctx: Ctx = { data, tz, f, setF, goTab, openPost: setPost, openFive: setFive, openReply: setReply, pickRun }
 
@@ -159,9 +173,9 @@ export function IntelView({ data }: { data: IntelData }) {
   const F = data.follow.counts
   const st = data.stats
   const stats: { n: number; label: string; go: () => void; key: string }[] = [
-    { key: 'read', n: st.read, label: 'posts read', go: () => goTab('posts', { cap: '', val: 'all', src: null }) },
-    ...(st.inb !== null ? [{ key: 'inb', n: st.inb, label: 'in the brief', go: () => goTab('posts', { cap: 'in', val: 'all', src: null }) }] : []),
-    { key: 'high', n: st.high, label: 'high value', go: () => goTab('posts', { cap: '', val: 'high', src: null }) },
+    { key: 'read', n: st.read, label: 'posts read', go: () => goTab('posts', { cap: '', val: 'all', src: null, saved: false }) },
+    ...(st.inb !== null ? [{ key: 'inb', n: st.inb, label: 'in the brief', go: () => goTab('posts', { cap: 'in', val: 'all', src: null, saved: false }) }] : []),
+    { key: 'high', n: st.high, label: 'high value', go: () => goTab('posts', { cap: '', val: 'high', src: null, saved: false }) },
     { key: 'reps', n: st.reps, label: (st.reps === 1 ? 'reply' : 'replies') + ' drafted', go: () => goTab('replies') },
     { key: 'themes', n: st.themes, label: st.themes === 1 ? 'theme' : 'themes', go: () => goTab('takeaways') },
   ]

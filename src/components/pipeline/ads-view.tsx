@@ -28,7 +28,7 @@ import { AllTab, FiveDrawer, LibraryTab, TakeawaysTab, TopTab, UploadsTab } from
 // The Ad Strategist (NW_PAGES['e3.ads'] as v109, v111 and v113 left it): the top ads, every ad with which brief it went
 // into, the team's uploads, the five things of an ads brief, the runs, and who and what it follows. The tab, the open
 // ad, the brief on the Takeaways tab and the All ads filters are the address's (?tab= ?ad= ?brief= ?st= ?adv= ?ind=
-// ?run= ?cap= ?sort=); search starts afresh.
+// ?run= ?cap= ?saved= ?sort=); search starts afresh.
 
 export type AllF = AdFilters & { sort: SortKey; dir: 1 | -1; more: number }
 
@@ -264,11 +264,11 @@ export function AdsView({ data }: { data: AdsData }) {
 
   const stats: { key: string; n: number; label: string; go: () => void }[] = P.length || !data.poolError
     ? [
-        { key: 'all', n: P.length, label: 'ads tracked', go: () => goTab('all', { st: 'all', run: '', adv: '', cap: '' }) },
-        { key: 'in', n: inBrief, label: 'in a brief', go: () => goTab('all', { st: 'all', run: '', adv: '', cap: 'in' }) },
-        { key: 'live', n: P.filter((a) => a.act && !a.up).length, label: 'still running', go: () => goTab('all', { st: 'live', run: '', adv: '', cap: '' }) },
+        { key: 'all', n: P.length, label: 'ads tracked', go: () => goTab('all', { st: 'all', run: '', adv: '', cap: '', saved: false }) },
+        { key: 'in', n: inBrief, label: 'in a brief', go: () => goTab('all', { st: 'all', run: '', adv: '', cap: 'in', saved: false }) },
+        { key: 'live', n: P.filter((a) => a.act && !a.up).length, label: 'still running', go: () => goTab('all', { st: 'live', run: '', adv: '', cap: '', saved: false }) },
         { key: 'up', n: ups, label: 'uploaded by your team', go: () => goTab('uploads') },
-        { key: 'adv', n: advs, label: advs === 1 ? 'advertiser' : 'advertisers', go: () => goTab('all', { st: 'all', run: '', adv: '', cap: '' }) },
+        { key: 'adv', n: advs, label: advs === 1 ? 'advertiser' : 'advertisers', go: () => goTab('all', { st: 'all', run: '', adv: '', cap: '', saved: false }) },
       ]
     : []
 

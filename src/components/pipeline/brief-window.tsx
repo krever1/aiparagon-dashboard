@@ -14,7 +14,8 @@ import { clip } from './ads-cards'
 
 // Build an ad strategy from your uploads (apOpenBuildBrief, apRunBuildBrief): the team's read uploads to pick from, the
 // high-value Intel Tracker findings if wanted, then Engine 3 · Custom Ad Strategy writes an ads brief from them. It
-// becomes the newest brief built from uploads, which Send to Marketing Generation starts a campaign from.
+// becomes the newest brief built from uploads, which Send to Marketing Generation starts a campaign from. Since v158
+// the ads the team saved are offered too (they can make a brief with no uploads), and the saved posts go with the intel.
 
 const OFF = 'Could not reach the dashboard. Try again in a minute.'
 
@@ -48,6 +49,8 @@ export function SendButton({ brief, onSent, className = btn }: { brief?: string;
 export function BriefWindow({ onClose }: { onClose: () => void }) {
   const tz = useHydrated() ? undefined : 'UTC'
   const [ads, setAds] = useState<AdPick[] | null>(null)
+  const [saved, setSaved] = useState<AdPick[]>([])
+  const [posts, setPosts] = useState(0)
   const [loadErr, setLoadErr] = useState('')
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [intel, setIntel] = useState(true)
@@ -63,8 +66,10 @@ export function BriefWindow({ onClose }: { onClose: () => void }) {
         if (!live) return
         if (!r.ok) return setLoadErr(r.error)
         setAds(r.ads)
-        // an upload switched out of the next ads brief starts unticked (the old window ticked every one)
-        setPicked(new Set(r.ads.filter((a) => a.inBrief).map((a) => a.id)))
+        setSaved(r.saved)
+        setPosts(r.posts)
+        // an upload switched out of the next ads brief starts unticked (the old window ticked every one); a saved ad is ticked
+        setPicked(new Set([...r.ads.filter((a) => a.inBrief), ...r.saved].map((a) => a.id)))
       })
     return () => {
       live = false
@@ -81,7 +86,7 @@ export function BriefWindow({ onClose }: { onClose: () => void }) {
 
   const go = async () => {
     if (busy || !ads) return
-    const ids = ads.filter((a) => picked.has(a.id)).map((a) => a.id)
+    const ids = [...ads, ...saved].filter((a) => picked.has(a.id)).map((a) => a.id)
     if (!ids.length) return setMsg({ text: 'Pick at least one ad.', tone: 'err' })
     setBusy(true)
     setMsg({ text: 'Reading ' + ids.length + (ids.length === 1 ? ' ad' : ' ads') + ' and writing the brief. This takes about half a minute…', tone: '' })
@@ -105,7 +110,7 @@ export function BriefWindow({ onClose }: { onClose: () => void }) {
             Close
           </button>
           {done ? null : (
-            <button type="button" className={primary} disabled={busy || !ads?.length} onClick={() => void go()}>
+            <button type="button" className={primary} disabled={busy || !(ads?.length || saved.length)} onClick={() => void go()}>
               {busy ? 'Building…' : 'Build the strategy'}
             </button>
           )}
@@ -140,12 +145,36 @@ export function BriefWindow({ onClose }: { onClose: () => void }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-[14px] text-ink-3">No uploads read yet. Upload a few competitor ads first.</p>
+              <p className="text-[14px] text-ink-3">
+                {saved.length ? 'No uploads read yet. The saved ads below can make a brief on their own.' : 'No uploads read yet. Upload a few competitor ads first.'}
+              </p>
             )}
+            {saved.length ? (
+              <>
+                <p className="mt-3 mb-1.5 text-[13.5px] font-semibold text-ink">Saved ads ({saved.length})</p>
+                <ul className="grid max-h-[200px] gap-0.5 overflow-y-auto rounded-sm border border-line p-1.5" aria-label="Saved ads">
+                  {saved.map((a) => (
+                    <li key={a.id}>
+                      <label className="flex items-start gap-2 rounded-sm px-1.5 py-1 text-[13.5px] text-ink-2 hover:bg-sunk">
+                        <input type="checkbox" className="mt-1" disabled={busy || !!done} checked={picked.has(a.id)} onChange={(e) => toggle(a.id, e.target.checked)} />
+                        <span>
+                          <b className="text-ink">{a.advertiser}</b> · {clip(a.title, 80)} · saved
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
             <label className="mt-3 flex items-center gap-2 text-[14px] text-ink-2">
               <input type="checkbox" disabled={busy || !!done} checked={intel} onChange={(e) => setIntel(e.target.checked)} />
               Also use high-value intel from the last 30 days
             </label>
+            {posts ? (
+              <p className="mt-1.5 text-[13px] text-ink-3" data-testid="brief-saved-posts">
+                {posts === 1 ? 'The post your team saved goes' : 'The ' + posts + ' posts your team saved go'} with it too.
+              </p>
+            ) : null}
           </>
         )}
         {msg ? (

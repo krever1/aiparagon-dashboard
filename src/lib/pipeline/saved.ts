@@ -40,6 +40,22 @@ export function savedOf(value: unknown): SavedItems {
 
 export const isSaved = (S: SavedItems, kind: SavedKind, id: string) => !!S[kind][String(id)]
 
+/** An ad's or a post's own id, as the setting keys it. */
+export const savedIdOk = (id: unknown) => /^[A-Za-z0-9_-]{1,64}$/.test(str(id))
+
+/**
+ * What Save changes in the setting read fresh (v158Toggle's patch): the kind's marks with this one in or out, the other
+ * kind left as it is. Null when there is nothing to change (taking out one that is not there).
+ */
+export function savePatch(cur: Record<string, unknown>, kind: SavedKind, id: string, on: boolean, mark: SavedMark): Record<string, unknown> | null {
+  const was = cur[kind]
+  const m: Record<string, unknown> = was && typeof was === 'object' && !Array.isArray(was) ? { ...(was as Record<string, unknown>) } : {}
+  if (on) m[id] = mark
+  else if (id in m) delete m[id]
+  else return null
+  return { [kind]: m }
+}
+
 /** The saved ids, the newest saved first. */
 export const savedIds = (S: SavedItems, kind: SavedKind) =>
   Object.entries(S[kind])

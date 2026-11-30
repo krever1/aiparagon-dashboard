@@ -725,7 +725,7 @@ export function LibraryTab({ ctx }: { ctx: ACtx }) {
               </button>
             ) : null}
             {r.newAds > 0 ? (
-              <button type="button" className={btn} onClick={() => ctx.goTab('all', { st: 'all', adv: '', cap: '', run: r.runId })}>
+              <button type="button" className={btn} onClick={() => ctx.goTab('all', { st: 'all', adv: '', cap: '', saved: false, run: r.runId })}>
                 Its ads
               </button>
             ) : null}

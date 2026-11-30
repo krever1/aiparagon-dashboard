@@ -82,7 +82,8 @@ export function adTrail(ctx: ACtx, a: AdView, onClose: () => void): TrailStep[] 
       onClick: run
         ? () => {
             onClose()
-            ctx.goTab('all', { st: 'all', adv: '', run })
+            // every ad of the run: the other filters off (the old step kept Brief copy and Saved as they were)
+            ctx.goTab('all', { st: 'all', adv: '', cap: '', saved: false, run })
           }
         : undefined,
     },
