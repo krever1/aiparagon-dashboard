@@ -1531,8 +1531,8 @@ signed-in teammate's token, as the current dashboard's do.
   a phone); `ws-preview-logic.spec.ts` (without a browser) and `ws-preview.spec.ts` its preview panel, change log, "/" and folder suggestions (made-up Fathom calls, files
   and post-call actions for Pat; a filing stopped halfway with `__refuse`); `setup-logic.spec.ts` (without a browser) and `stages.spec.ts` Meeting Types
   and Client Stages (made-up `catalyst_meeting_types` and `catalyst_client_stages` rows and two knowledge base files);
-  `saved-logic.spec.ts` (without a browser) and `saved.spec.ts` v158's trails, Save, the Saved filters and Build a brief
-  with the saved ads and posts (the payload to Custom Ad Strategy read from the n8n stand-in's calls);
+  `saved-logic.spec.ts` (without a browser) and `saved.spec.ts` v158's trails, Save, the Saved filters, Build a brief
+  with the saved ads and posts (the payload to Custom Ad Strategy read from the n8n stand-in's calls) and a phone;
   `intel-replies.spec.ts` the Intel Tracker's replies (a made-up Connections.csv);
   `tasks-logic.spec.ts` (without a browser) and `tasks.spec.ts` Tasks (folding a call and removing a task too), on the
   rows in `tasks-fixtures.ts`; `back.spec.ts` the top bar's Back; `r2-logic.spec.ts` (without a browser) the team's
