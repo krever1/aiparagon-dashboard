@@ -95,6 +95,9 @@ test('a call: its details, the player, the summary, the transcript, Fathom’s a
   await expect(d.getByTestId('call-lead')).toContainText('Catalyst lead: Robin Sample · Sample Peak Partners · done up to Prospect brief')
   await expect(d.getByRole('link', { name: 'Open lead' })).toHaveAttribute('href', `/lead-pipeline/${ROBIN}`)
   await expect(d.getByRole('link', { name: 'Open in Fathom ↗' })).toHaveAttribute('href', 'https://fathom.video/share/robinDiscovery01')
+  // v157: ✎ renames it in place, and Open client folder opens its lead's folder (call-name.spec.ts has the rest)
+  await expect(d.getByRole('button', { name: 'Rename this call' })).toBeVisible()
+  await expect(d.getByRole('link', { name: 'Open client folder' })).toHaveAttribute('href', `/lead-pipeline/${ROBIN}?tab=files&ws=calls`)
 
   await d.getByRole('button', { name: /Play the recording here/ }).click()
   await expect(d.locator('iframe[title="Fathom recording"]')).toHaveAttribute('src', 'https://fathom.video/embed/robinDiscovery01?autoplay=1')

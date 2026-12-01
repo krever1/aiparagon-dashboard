@@ -10,12 +10,15 @@ import { LEGACY_DASHBOARD_URL } from '@/lib/config'
 import { legacyUrl, pageBySlug } from '@/lib/nav'
 import { FACTORS, type Five, type IntelItem, fmtN, longDay, platLabel, themeCounts, themeKey, themeLabel } from '@/lib/pipeline/intel'
 import type { PostView, ReplyView } from '@/lib/pipeline/intel-load'
+import { isSaved, postTrailOf, trailHref } from '@/lib/pipeline/saved'
 import { Avatar, Chip, Empty, Pill, Ring, Tag, ValPill, btn, inputCls, linkCls, primary, selectCls } from './bits'
 import { InfoButton, type Limits, ScoreHow } from './intel-info'
 import type { Ctx, Filters } from './intel-view'
+import { SaveButton, Trail, type TrailStep } from './trail'
 
 // The Posts tab (nwIntelPostsHtml): every post the run read, as cards or a list, by value, theme, the brief it went
 // into, and words; a post in full in a side panel (nwPostOpen); a five thing with the posts closest to it (nwFiveOpen).
+// Since v158 a post's panel starts with where it came from and has Save, and Saved shows the run's saved posts.
 
 const OUT_TIP = 'Opens in the current dashboard'
 const legacy = (slug: string) => legacyUrl(LEGACY_DASHBOARD_URL, pageBySlug(slug))
@@ -181,7 +184,11 @@ export function PostsTab({ ctx }: { ctx: Ctx }) {
   const L = { read: data.schedule.read, keep: data.schedule.keep }
   const themes = themeCounts(items)
   const src = f.src !== null ? (data.five[f.src] ?? null) : null
+  // the posts of this run the team saved (v158): the chip counts them whatever else is picked
+  const savedPosts = data.saved.posts
+  const nSaved = items.filter((i) => savedPosts[i.id]).length
   let list = items.slice()
+  if (f.saved) list = list.filter((i) => savedPosts[i.id])
   if (src) list = list.filter((i) => src.ids.includes(i.id))
   const cnt = { all: list.length, high: 0, medium: 0, low: 0 }
   for (const i of list) if (i.val) cnt[i.val]++
@@ -202,7 +209,7 @@ export function PostsTab({ ctx }: { ctx: Ctx }) {
   )
   const shown = list.slice(0, f.more)
   const hasScore = items.some((i) => i.score !== null)
-  const filtered = !!(f.theme || f.val !== 'all' || src || f.cap || f.q)
+  const filtered = !!(f.theme || f.val !== 'all' || src || f.cap || f.q || f.saved)
   const set = (p: Partial<Filters>) => setF({ ...p, more: 12 })
 
   if (!items.length) {
@@ -258,6 +265,9 @@ export function PostsTab({ ctx }: { ctx: Ctx }) {
             </Chip>
           ))}
         </div>
+        <Chip on={f.saved} count={nSaved} onClick={() => set({ saved: !f.saved })}>
+          <span aria-hidden="true">★</span> Saved
+        </Chip>
         <select className={selectCls} aria-label="Theme" value={f.theme} onChange={(e) => set({ theme: e.target.value })}>
           <option value="">All themes</option>
           {themes.slice(0, 12).map((t) => (
@@ -297,9 +307,9 @@ export function PostsTab({ ctx }: { ctx: Ctx }) {
         <Empty
           icon={<Search size={30} aria-hidden="true" />}
           title="Nothing matches"
-          text="Try another value or theme."
+          text={f.saved && !nSaved ? 'No saved posts in this run yet. Open a post and press Save.' : 'Try another value or theme.'}
           action={
-            <button type="button" className={btn} onClick={() => set({ val: 'all', theme: '', cap: '', q: '', src: null })}>
+            <button type="button" className={btn} onClick={() => set({ val: 'all', theme: '', cap: '', q: '', src: null, saved: false })}>
               Clear filters
             </button>
           }
@@ -382,10 +392,14 @@ export function PostDrawer({ ctx, id, onClose }: { ctx: Ctx; id: string; onClose
   const { data, tz } = ctx
   const p = data.posts.find((x) => x.id === id)
   if (!p) return null
+  const runAt = data.runs.find((r) => r.runId === p.runId)?.at ?? ''
   return (
     <PostPanel
       p={p}
-      runAt={data.runs.find((r) => r.runId === p.runId)?.at ?? ''}
+      runAt={runAt}
+      // its run is the one on screen: Open the run shows its posts, with this post left open (v158GoIntel)
+      trail={postTrail(p, runAt, tz, { href: undefined, onClick: () => ctx.goTab('posts') })}
+      saved={isSaved(data.saved, 'posts', p.id)}
       feeds={data.five.filter((x) => x.ids.includes(p.id))}
       reps={repliesFor(p, data.replies)}
       L={{ read: data.schedule.read, keep: data.schedule.keep }}
@@ -398,6 +412,24 @@ export function PostDrawer({ ctx, id, onClose }: { ctx: Ctx; id: string; onClose
   )
 }
 
+/**
+ * Where a post came from (v158PostTrail), as the panel's steps: each a link to the tracker or the briefs page. `run`
+ * and `brief` change how a step opens from the page the panel is on: an onClick runs as the link is followed (the panel
+ * closes, as v158GoIntel's did), and `href: undefined` makes the step a button for something on this page.
+ */
+export function postTrail(
+  p: PostView,
+  runAt: string,
+  tz: string | undefined,
+  run?: Pick<TrailStep, 'href' | 'onClick'>,
+  brief?: Pick<TrailStep, 'href' | 'onClick'>,
+): TrailStep[] {
+  return postTrailOf(p, p.full?.brief ?? null, runAt, tz).map((s) => {
+    if (!s.to) return s
+    return { ...s, href: trailHref(s.to), ...((s.to.kind === 'intel' ? run : brief) ?? {}) }
+  })
+}
+
 /** A post's drafted replies: by the post's id, else by its link. */
 export const repliesFor = (p: PostView, replies: ReplyView[]) =>
   replies.filter((d) => (d.itemId && d.itemId === p.id) || (d.sourceUrl && p.url && d.sourceUrl === p.url))
@@ -406,6 +438,10 @@ export type PostPanelProps = {
   p: PostView
   /** when its run finished */
   runAt: string
+  /** where it came from: its Intel Tracker run and its brief copy (v158) */
+  trail: TrailStep[]
+  /** the team saved it (ai_settings saved_items) */
+  saved: boolean
   /** the five things it feeds */
   feeds: Five[]
   reps: ReplyView[]
@@ -421,7 +457,7 @@ export type PostPanelProps = {
 }
 
 /** A post in full (nwPostOpen): its score and factors, why it is in the brief or not, its takeaways and replies. */
-export function PostPanel({ p, runAt, feeds, reps, L, tz, briefHref, onTheme, onReply, onClose }: PostPanelProps) {
+export function PostPanel({ p, runAt, trail, saved, feeds, reps, L, tz, briefHref, onTheme, onReply, onClose }: PostPanelProps) {
   const copy = async (t: string) => {
     try {
       await navigator.clipboard.writeText(t)
@@ -442,6 +478,7 @@ export function PostPanel({ p, runAt, feeds, reps, L, tz, briefHref, onTheme, on
           <ValPill val={p.val} />
           <span className="text-[12.5px] text-ink-3">{fmtN(p.eng ?? 0)} engagement</span>
           <CapTag p={p} />
+          <SaveButton kind="posts" id={p.id} saved={saved} />
         </>
       }
       footer={
@@ -459,6 +496,7 @@ export function PostPanel({ p, runAt, feeds, reps, L, tz, briefHref, onTheme, on
         </>
       }
     >
+      <Trail label="Where this post came from" steps={trail} />
       <Embed p={p} tz={tz} />
       <Sec h="Value">
         {p.score !== null ? (

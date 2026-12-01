@@ -3,7 +3,8 @@
 import { refresh } from 'next/cache'
 import { getCurrentUser } from '@/lib/auth'
 import {
-  type CallOutput, type FtCall, type FtLine, type Guest, type TypeNames, cleanNames, cleanTags, customTypes, newTypeProblem, normOutput, typeLabel,
+  type CallOutput, type FtCall, type FtLine, type Guest, type TypeNames, cleanCallName, cleanNames, cleanTags, customTypes, newTypeProblem, normOutput,
+  typeLabel,
 } from '@/lib/catalyst/calls'
 import { ftAccess, ftConnect, ftDisconnect, ftList, ftStatus, ftTranscript } from '@/lib/catalyst/fathom'
 import { callN8n } from '@/lib/n8n'
@@ -158,6 +159,21 @@ export async function saveCallDetails(id: string, input: DetailsInput): Promise<
   }
   refresh()
   return { ok: true }
+}
+
+/** ✎ on a call's title (v157RenSave): the team's name for it, kept in call_meta.title; empty goes back to Fathom's. */
+export async function renameCall(id: string, title: string): Promise<Res<{ toast: string; title: string }>> {
+  const user = await getCurrentUser()
+  if (!user) return { ok: false, error: SIGNED_OUT }
+  if (!CALL_ID.test(str(id))) return { ok: false, error: 'That is not a Fathom call.' }
+  const t = cleanCallName(title)
+  try {
+    await saveMeta(await createClient(), str(id), { title: t || null }, user.email)
+  } catch (e) {
+    return { ok: false, error: 'Could not save: ' + msgOf(e) }
+  }
+  refresh()
+  return { ok: true, title: t, toast: t ? 'Renamed to ' + t + '.' : 'Back to Fathom’s title.' }
 }
 
 export async function setCallType(id: string, type: string): Promise<Res<{ toast: string }>> {

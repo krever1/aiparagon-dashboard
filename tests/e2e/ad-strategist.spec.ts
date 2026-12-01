@@ -136,20 +136,24 @@ test('All ads: why each ad is in a brief or not, the filters, the sorts and the 
   await page.getByLabel('Industry').selectOption('Wealth management')
   await expect(rows(page)).toHaveCount(2)
   await page.getByLabel('Industry').selectOption('')
-  // the runs, newest first; uploads say so
-  await expect(page.getByLabel('Found in').locator('option')).toHaveText([
-    'Found in: every run',
+  // the runs, newest first; uploads say so (v158 names the columns and filters Ad Strategist run and Brief copy)
+  await expect(page.getByRole('columnheader', { name: /^Ad Strategist run/ })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: /^Brief copy/ })).toBeVisible()
+  await expect(page.getByRole('columnheader').filter({ hasText: /Found in|Captured in/ })).toHaveCount(0)
+  await expect(page.getByLabel('Ad Strategist run').locator('option')).toHaveText([
+    'Ad Strategist run: every run',
     'Uploads · ' + day(ago(1)),
     day(RUN1_AT),
     'Uploads · ' + day(ago(5)),
     day(ago(40)),
   ])
-  await page.getByLabel('Found in').selectOption(RUN0)
+  await page.getByLabel('Ad Strategist run').selectOption(RUN0)
   await expect(rows(page)).toHaveCount(2)
-  await page.getByLabel('Found in').selectOption('')
-  await page.getByLabel('Captured in', { exact: true }).selectOption('out')
+  await page.getByLabel('Ad Strategist run').selectOption('')
+  await expect(page.getByLabel('Brief copy', { exact: true }).locator('option')).toHaveText(['Brief copy: any', 'In a brief', 'Not used'])
+  await page.getByLabel('Brief copy', { exact: true }).selectOption('out')
   await expect(rows(page)).toHaveCount(4)
-  await page.getByLabel('Captured in', { exact: true }).selectOption('')
+  await page.getByLabel('Brief copy', { exact: true }).selectOption('')
 
   // sorts: a column sorts by it, again the other way
   const days = page.getByRole('columnheader', { name: /Days running/ })
@@ -168,7 +172,7 @@ test('All ads: why each ad is in a brief or not, the filters, the sorts and the 
   await expect(page).toHaveURL('/ad-strategist?tab=all&cap=in&sort=ad')
   await page.reload()
   await expect(rows(page)).toHaveCount(5)
-  await expect(page.getByLabel('Captured in', { exact: true })).toHaveValue('in')
+  await expect(page.getByLabel('Brief copy', { exact: true })).toHaveValue('in')
 })
 
 test('an ad in full: what to take from it, its score and fit, the briefs it went into, its copy and details', async ({ page }) => {

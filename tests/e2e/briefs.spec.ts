@@ -1,7 +1,7 @@
 import { type Page, expect, test } from '@playwright/test'
 import { spanText } from '../../src/components/pipeline/dates'
 import { dateText, dayText } from '../../src/components/ui/local-date'
-import { LEGACY, TEAM, serveLogo, signIn, stubReset, stubRows, stubSeed } from './helpers'
+import { LEGACY, TEAM, serveLogo, signIn, stubReset, stubRows, stubSeed, untilHydrated } from './helpers'
 import { ADS1, ADS2, CR, ORG1, ORG2, POST, W, briefRows } from './briefs-fixtures'
 
 // The Market Intelligence Briefs: the Organic tab (the record bar, the five things and their posts, what changed,
@@ -282,6 +282,7 @@ test('another version, an edited one: the address names it, and its own sections
   // a reload keeps it; the newest needs no run in the address
   await page.reload()
   await expect(page.getByTestId('brief-bar').getByLabel('Version')).toHaveValue(ORG2)
+  await untilHydrated(page.getByTestId('brief-bar').getByLabel('Version'))
   await page.getByTestId('brief-bar').getByLabel('Version').selectOption(ORG1)
   await expect(page).toHaveURL('/briefs')
   await expect(page.getByTestId('sec-dev')).toBeVisible()

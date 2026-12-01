@@ -251,14 +251,20 @@ export async function recentCalls(): Promise<{ ok: true; calls: CallPick[] } | {
   const user = await getCurrentUser()
   if (!user) return { ok: false, error: 'You are signed out. Sign in again.' }
   try {
-    const list = await fathomList()
+    const list = (await fathomList()).slice(0, 40)
+    // the team's name for each call (call_meta.title, v157), as Calls shows it
+    const names: Record<string, string> = {}
+    if (list.length) {
+      const { data } = await (await createClient()).from('call_meta').select('call_id,title').in('call_id', list.map((c) => c.id))
+      for (const m of (data ?? []) as { call_id: unknown; title: unknown }[]) if (m.title) names[String(m.call_id)] = String(m.title).trim()
+    }
     return {
       ok: true,
-      calls: list.slice(0, 40).map((c) => {
+      calls: list.map((c) => {
         const a = Date.parse(c.start)
         const b = Date.parse(c.end)
         const g = c.invitees.find((i) => i.email && i.email.toLowerCase() !== c.recorder) ?? null
-        return { id: c.id, title: c.title, start: c.start, minutes: a && b && b > a ? Math.round((b - a) / 60000) : 0, guest: g }
+        return { id: c.id, title: names[c.id] || c.title, start: c.start, minutes: a && b && b > a ? Math.round((b - a) / 60000) : 0, guest: g }
       }),
     }
   } catch (e) {
