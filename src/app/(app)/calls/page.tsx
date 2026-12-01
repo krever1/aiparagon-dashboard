@@ -6,6 +6,7 @@ import { ListSkeleton } from '@/components/catalyst/skeletons'
 import { getCurrentUser } from '@/lib/auth'
 import { loadCalls } from '@/lib/catalyst/calls-load'
 import { pageBySlug } from '@/lib/nav'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('calls')
 
@@ -23,5 +24,11 @@ export default function Page() {
 async function Calls() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Fcalls')
-  return <CallsView data={await loadCalls()} />
+  const data = await loadCalls()
+  return (
+    <>
+      <ReadTime />
+      <CallsView data={data} />
+    </>
+  )
 }

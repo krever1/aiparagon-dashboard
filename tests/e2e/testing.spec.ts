@@ -236,9 +236,10 @@ test('the daily numbers: connected, Sync now, and a workflow that is off', async
   await expect(line).toContainText('Synced every morning from Meta (Facebook and Instagram). Last sync 3 hours ago.')
   await line.getByRole('button', { name: 'Sync now' }).click()
   await expect(toast(page, '3 ads updated')).toBeVisible()
-  const calls = (await stubCalls()).filter((c) => c.path === '/webhook/e3-ad-results')
-  expect(calls.map((c) => c.body.action)).toEqual(['status', 'sync', 'status'])
-  expect(calls.every((c) => typeof c.body.auth === 'string' && c.body.auth.length > 0)).toBe(true)
+  // the status is asked again after the toast, so wait for it to reach the stand-in
+  const hookCalls = async () => (await stubCalls()).filter((c) => c.path === '/webhook/e3-ad-results')
+  await expect.poll(async () => (await hookCalls()).map((c) => c.body.action)).toEqual(['status', 'sync', 'status'])
+  expect((await hookCalls()).every((c) => typeof c.body.auth === 'string' && c.body.auth.length > 0)).toBe(true)
 
   await stubHook('e3-ad-results', 404, { message: 'not found' })
   await page.reload()

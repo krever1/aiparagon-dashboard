@@ -6,6 +6,7 @@ import { TestingView } from '@/components/pipeline/testing-view'
 import { getCurrentUser } from '@/lib/auth'
 import { pageBySlug } from '@/lib/nav'
 import { loadTesting } from '@/lib/pipeline/ad-testing-load'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('ad-testing')
 
@@ -24,5 +25,11 @@ export default function Page() {
 async function Testing() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Fad-testing')
-  return <TestingView data={await loadTesting()} />
+  const data = await loadTesting()
+  return (
+    <>
+      <ReadTime />
+      <TestingView data={data} />
+    </>
+  )
 }
