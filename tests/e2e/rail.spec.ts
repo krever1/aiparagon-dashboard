@@ -235,7 +235,7 @@ test('a product’s flyout: its name, line and pages; Esc, a click outside or a 
   await expect(fly).toBeVisible()
   await expect(cat).toHaveAttribute('aria-controls', (await fly.getAttribute('id'))!)
   await expect(fly).toContainText('Clients, contacts & calls')
-  await expect(fly.getByRole('link')).toHaveText(['Overview', 'Lead pipeline', 'HubSpot contacts', 'Calls'])
+  await expect(fly.getByRole('link')).toHaveText(['Overview', 'Lead pipeline', 'HubSpot contacts', 'Calls', 'Client files'])
   await expect(fly.getByRole('link', { name: 'Lead pipeline' })).toHaveAttribute('aria-current', 'page')
   // to the right of the rail, beside its icon, no tooltip over it
   const box = (await fly.boundingBox())!

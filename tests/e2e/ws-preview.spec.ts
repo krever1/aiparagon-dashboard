@@ -210,9 +210,9 @@ test('a document shows its own text safely, with its formats; View related call 
   await expect(panel(page).getByTestId('ws-activity')).toContainText('Filed under Prospect research')
   await page.keyboard.press('Escape')
 
-  // a document with no saved text says so
+  // a document with no saved text is read from Drive (v166): the assessment's Google Doc holds JSON
   await openItem(page, 'Assessment report')
-  await expect(pane(page)).toContainText('No text of this document is kept in the dashboard. Open it from its format above.')
+  await expect(pane(page)).toContainText('This document is kept as structured data. Open it from its format above.')
   await page.keyboard.press('Escape')
 
   // a transcript: its text; the source switch saved and logged

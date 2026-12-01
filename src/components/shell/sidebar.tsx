@@ -5,7 +5,7 @@ import { type ReactNode, useState } from 'react'
 import { ChevronDown, PanelLeftClose } from 'lucide-react'
 import { BrandMark } from '@/components/brand-mark'
 import { Icon } from '@/components/icon'
-import { PRODUCTS, type PageDef, type ProductDef, type ProductKey, SETTINGS, pageForPath } from '@/lib/nav'
+import { PRODUCTS, type PageDef, type ProductDef, type ProductKey, SETTINGS, listed, pageForPath } from '@/lib/nav'
 import { countOf as countIn, countWords as wordsIn, useCounts } from './nav-counts'
 
 // The sidebar as in Erica's homepage mockup (v161): deep navy, the brand at the top, Touchpoint's pages first (Today,
@@ -111,7 +111,7 @@ export function Sidebar({
           <ChevronDown size={15} strokeWidth={1.75} aria-hidden="true" className={'mt-1 text-side-ink-2 transition-transform ' + (open ? 'rotate-180' : '')} />
         </button>
         <ul id={listId} role="list" aria-label={p.name} hidden={!open} className="mb-1 ml-[20px] border-l border-white/10 pl-2.5">
-          {p.pages.map((page) => {
+          {listed(p).map((page) => {
             const here = current?.slug === page.slug
             return (
               <li key={page.slug}>
@@ -154,7 +154,7 @@ export function Sidebar({
       </div>
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
         <ul role="list" aria-label={TOUCH.name} className="grid gap-1">
-          {TOUCH.pages.map(top)}
+          {listed(TOUCH).map(top)}
         </ul>
         <div className="mx-3 mb-2 mt-6 text-[11px] font-semibold tracking-[0.13em] text-side-ink-2">YOUR WORKSPACES</div>
         {WORKSPACES.map((p) => group(p, p.line ?? p.sub))}

@@ -100,7 +100,7 @@ export type CallMeta = {
   lead_email: string
   lead_stage: string
 }
-export type Task = { id: string; text: string; owner: string; due: string; why: string; done: boolean }
+export type Task = { id: string; text: string; owner: string; due: string; why: string; done: boolean; /** when it was ticked, when the row says */ done_at?: string }
 export type CallOutput = {
   id: string
   call_id: string
@@ -120,6 +120,8 @@ export type CallOutput = {
   call_start: string
   /** when its tasks were sent to Asana, and the project (the current dashboard's Send to Asana) */
   asana: { at: string; project_name: string } | null
+  /** when the row last changed (a tick saves it), when it says */
+  updated_at?: string
 }
 
 function parsed(v: unknown): unknown {
@@ -184,7 +186,10 @@ export function normOutput(r: Record<string, unknown>): CallOutput {
     summary: arr(r.summary).map(pointText).filter(Boolean),
     tasks: arr(r.tasks).map((t, i) => {
       const o = (t ?? {}) as Record<string, unknown>
-      return { id: str(o.id) || String(i), text: str(o.text), owner: str(o.owner), due: str(o.due), why: str(o.why), done: o.done === true }
+      return {
+        id: str(o.id) || String(i), text: str(o.text), owner: str(o.owner), due: str(o.due), why: str(o.why), done: o.done === true,
+        ...(o.done_at ? { done_at: str(o.done_at) } : {}),
+      }
     }),
     deliverable: d ? { title: str(d.title), markdown: str(d.markdown) } : null,
     follow_up: f ? { subject: str(f.subject), body: str(f.body) } : null,
@@ -199,6 +204,7 @@ export function normOutput(r: Record<string, unknown>): CallOutput {
       const a = obj(r.asana)
       return a && a.at ? { at: str(a.at), project_name: str(a.project_name) } : null
     })(),
+    ...(r.updated_at ? { updated_at: str(r.updated_at) } : {}),
   }
 }
 

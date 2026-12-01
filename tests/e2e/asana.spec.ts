@@ -1,7 +1,7 @@
 import { type Page, expect, test } from '@playwright/test'
 import { fixtures } from '../stub/fixtures.mjs'
 import { leadId } from '../../src/lib/catalyst/lead-id'
-import { STUB, TEAM, serveLogo, signIn, stubHook, stubReset, stubRows, stubSeed } from './helpers'
+import { STUB, TEAM, serveLogo, signIn, stubHook, stubReset, stubRows, stubSeed, byCall } from './helpers'
 import { TASK_METAS, TASK_OUTPUTS } from './tasks-fixtures'
 
 // Send to Asana (the current dashboard's v143 for Tasks and v151 for the client workspace): the project (the one used
@@ -58,6 +58,7 @@ async function asanaApi(page: Page, opts: { forbid?: boolean; down?: boolean; re
 }
 
 test.beforeEach(async ({ page }) => {
+  await byCall(page)
   await stubReset()
   await serveLogo(page)
   await stubSeed({ call_outputs: TASK_OUTPUTS, call_meta: TASK_METAS })

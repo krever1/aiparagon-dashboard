@@ -16,6 +16,7 @@ import type { LeadTab } from '@/lib/catalyst/view'
 import {
   type GuessCtx, type WsFolder, type WsInfo, type WsItem, type WsItemMeta, type WsMeta, activityOf, byLine, firstLink, guessFolder, relatedCall, wsKindName,
 } from '@/lib/catalyst/workspace'
+import { type Loaded, loadDocument } from './doc-reader'
 import { Md } from './markdown'
 import { plural } from './bits'
 import { useTz } from '@/components/ui/time-zone'
@@ -52,6 +53,13 @@ function docText(data: Found, key: string): string {
   if (key.startsWith('a:')) return data.docs.find((d) => 'a:' + d.agent === key)?.md ?? ''
   if (key.startsWith('p:')) return data.prep[key.slice(2)]?.md ?? ''
   return ''
+}
+
+/** An older agent's document with no saved text, read from Drive (v166WsIds): its Google Doc, else its PDF. */
+function driveIds(data: Found, key: string): { doc: string; pdf: string } | null {
+  if (!key.startsWith('a:')) return null
+  const d = data.docs.find((x) => 'a:' + x.agent === key)
+  return d && !d.md && (d.readDocId || d.readPdfId) ? { doc: d.readDocId, pdf: d.readPdfId } : null
 }
 
 /**
@@ -96,6 +104,8 @@ export function WsPreview({
   const [info, setInfo] = useState<WsInfo | null>(null)
   const [infoErr, setInfoErr] = useState(false)
   const [tx, setTx] = useState<string | null | undefined>(undefined)
+  // v166: a document with no saved text, read from Drive when its preview shows (its Google Doc, else its PDF)
+  const [drive, setDrive] = useState<{ key: string; got: Loaded } | null>(null)
   const [txBusy, setTxBusy] = useState(false)
   const [desc, setDesc] = useState('')
   const [source, setSource] = useState(false)
@@ -131,6 +141,21 @@ export function WsPreview({
       live = false
     }
   }, [data.lead.id, key])
+
+  const ids = driveIds(data, key)
+  const wantDrive = !!ids && tab === 'preview'
+  const idDoc = ids?.doc ?? ''
+  const idPdf = ids?.pdf ?? ''
+  useEffect(() => {
+    if (!wantDrive || drive?.key === key) return
+    let live = true
+    loadDocument(idDoc, idPdf).then((got) => {
+      if (live) setDrive({ key, got })
+    })
+    return () => {
+      live = false
+    }
+  }, [wantDrive, drive?.key, key, idDoc, idPdf])
 
   useEffect(() => {
     if (rn) {
@@ -215,6 +240,26 @@ export function WsPreview({
   const preview = () => {
     if (i.kind === 'doc') {
       const md = docText(data, i.key)
+      if (!md && ids) {
+        // v166: read from Drive (the Google Doc, else its PDF), clipped as a saved text is
+        const got = drive?.key === i.key ? drive.got : null
+        if (!got) return <>{chips}<p role="status" className="text-[14px] text-ink-3">Reading the document from Google Drive…</p></>
+        if ('error' in got) return <>{chips}{muted('The document could not be read just now. Open it from its format above.')}</>
+        if (got.src.json) return <>{chips}{muted('This document is kept as structured data. Open it from its format above.')}</>
+        const c = clip(got.src.md, 24_000)
+        return (
+          <>
+            {chips}
+            <div className={docBox} data-testid="ws-drive-doc">
+              <Md>{c.t}</Md>
+            </div>
+            <p className="mt-2 text-[12.5px] text-ink-3">
+              {got.note}
+              {c.more ? ' Showing the first part. Open it from its format above for the whole document.' : ''}
+            </p>
+          </>
+        )
+      }
       if (!md || /^\s*[[{]/.test(md))
         return (
           <>

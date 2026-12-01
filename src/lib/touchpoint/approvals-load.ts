@@ -5,7 +5,7 @@ import { LEGACY_DASHBOARD_URL } from '@/lib/config'
 import { legacyUrl, pageBySlug } from '@/lib/nav'
 import { createClient } from '@/lib/supabase/server'
 import {
-  type AdsBrief, type Campaign, type CommentRow, type ContentDraft, type ContentRequest, type IntelBrief, type Item, type ReplyRow, adImages,
+  type AdsBrief, type Campaign, type CommentRow, type ContentDraft, type ContentRequest, type DelivRow, type IntelBrief, type Item, type ReplyRow, adImages,
   type ReviewMark, approvalItems, draftTitle, hookText, leadWaits, reviewKey, snapItems,
 } from './approvals'
 import type { FeedBrief, FeedCampaign, FeedDraft } from './home'
@@ -14,8 +14,9 @@ import { type Seen, seenOf } from './seen'
 // Approvals' data, read as the signed-in teammate (apCfLoad, v97LtLoad, e9SnapLoad and apLoad, the parts Approvals
 // uses): the newest organic and ads briefs with their decisions and snapshots, failed content requests, content drafts
 // not marked ready, the ad images of the three newest campaigns with their decisions, the replies waiting, the leads
-// on the board waiting on their stage's document or a read of it (with the marks that say it was read), and the open
-// comments. Read fresh on every visit.
+// on the board waiting on their stage's document or a read of it (with the marks that say it was read), the open
+// comments, and since v166 the deliverables: meeting recaps not marked ready and client proposals not marked reviewed.
+// Read fresh on every visit.
 
 export type ApprovalsData = {
   items: Item[]
@@ -64,7 +65,7 @@ const rowsOf = (r: { data: unknown }) => (r.data ?? []) as Row[]
 export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | null> } = {}): Promise<ApprovalsData> {
   const supabase = await createClient()
   const pipelineP = opts.pipeline ?? loadPipeline().catch(() => null)
-  const [ib, ab, dr, rq, df, lt, cm, pipeline, sn0] = await Promise.all([
+  const [ib, ab, dr, rq, df, lt, cm, pipeline, sn0, rc, pp, pm] = await Promise.all([
     supabase
       .from('agent_outputs')
       .select('run_id,created_at,content_md,data')
@@ -92,8 +93,19 @@ export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | nu
     supabase.from('dashboard_comments').select('id,target_key,author,body,created_at').not('resolved', 'is', true).order('created_at', { ascending: false }).limit(40),
     pipelineP,
     supabase.from('ai_settings').select('value').eq('key', 'review_seen').maybeSingle(),
+    // v166: the deliverables (v166DlvLoad): the newest 40 recaps, the newest 60 client proposals and the marks on them
+    supabase.from('agent_outputs').select('id,run_id,title,created_at,content_md,data').eq('agent', 'deliverable').order('created_at', { ascending: false }).limit(40),
+    supabase.from('agent_outputs').select('id,run_id,title,created_at,data').eq('agent', 'client_proposal').order('created_at', { ascending: false }).limit(60),
+    supabase
+      .from('agent_feedback')
+      .select('target_id,action,created_at')
+      .eq('agent', 'client_proposal')
+      .eq('target_type', 'e1_document')
+      .in('action', ['reviewed', 'reopened'])
+      .order('created_at', { ascending: false })
+      .limit(300),
   ])
-  const errors = [ib.error, ab.error, dr.error, rq.error, df.error, lt.error, cm.error].filter(Boolean).map((e) => e!.message)
+  const errors = [ib.error, ab.error, dr.error, rq.error, df.error, lt.error, cm.error, rc.error, pp.error, pm.error].filter(Boolean).map((e) => e!.message)
   if (!pipeline) errors.push('the leads could not be read')
   else if (pipeline.error) errors.push(pipeline.error)
 
@@ -186,12 +198,32 @@ export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | nu
   // and every lead's page by its emails (a comment on a lead's document opens there)
   const leadIds: Record<string, string> = {}
   const leadNames: Record<string, string> = {}
+  const leadCompanies: Record<string, string> = {}
   for (const l of pipeline?.leads ?? []) {
     for (const e of l.emails) {
       leadIds[e.trim().toLowerCase()] ??= l.id
       leadNames[e.trim().toLowerCase()] ??= l.name
+      if (l.company) leadCompanies[e.trim().toLowerCase()] ??= l.company
     }
   }
+  // the deliverables, newest first: a recap's status and marks, a proposal's title (data.doc.title)
+  const deliverables: DelivRow[] = [
+    ...rowsOf(rc).map((o): DelivRow => {
+      const d = json(o.data)
+      return {
+        id: str(o.id), agent: 'deliverable', email: str(o.run_id), title: str(o.title), md: str(o.content_md), status: str(d.status), docTitle: '',
+        name: str(d.prospectName), company: str(d.companyName), at: str(o.created_at),
+      }
+    }),
+    ...rowsOf(pp).map((o): DelivRow => {
+      const d = json(o.data)
+      return {
+        id: str(o.id), agent: 'client_proposal', email: str(o.run_id), title: str(o.title), md: '', status: '', docTitle: str(json(d.doc).title),
+        name: str(d.prospectName), company: str(d.companyName), at: str(o.created_at),
+      }
+    }),
+  ].sort((a, b) => b.at.localeCompare(a.at))
+  const proposalMarks: ReviewMark[] = rowsOf(pm).map((r) => ({ target: str(r.target_id), action: str(r.action), at: str(r.created_at) }))
   const marks: ReviewMark[] = rowsOf(rv).map((r) => ({ target: str(r.target_id), action: str(r.action), at: str(r.created_at) }))
   const waits = pipeline && !pipeline.error && !rv.error ? leadWaits(pipeline.leads, marks, pipeline.stages) : []
   const comments: CommentRow[] = rowsOf(cm).map((c) => ({
@@ -258,6 +290,10 @@ export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | nu
       comments,
       leadIds,
       leadNames,
+      leadCompanies,
+      // a proposal is listed only from a whole read of its marks (else every proposal would look unread)
+      deliverables: pm.error ? deliverables.filter((d) => d.agent === 'deliverable') : deliverables,
+      proposalMarks,
       legacy: LEGACY_DASHBOARD_URL,
       now,
     }),
