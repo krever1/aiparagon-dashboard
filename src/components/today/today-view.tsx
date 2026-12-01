@@ -758,10 +758,14 @@ function DeliverableDialog({ data, onClose, onPick }: { data: TodayData; onClose
             Cancel
           </button>
           {recap ? (
-            <a href={out('deliverables')} title={OUT_TIP} className={dlgBtn + ' inline-flex items-center gap-1.5 bg-action text-action-ink hover:bg-action-hover'}>
+            // Make a deliverable opens on Deliverables, with this client picked (v154DelivGo's v148Make)
+            <Link
+              href={'/deliverables?make=1&lead=' + encodeURIComponent(lead)}
+              className={dlgBtn + ' inline-flex items-center gap-1.5 bg-action text-action-ink hover:bg-action-hover'}
+            >
               Continue
-              <ArrowUpRight size={15} aria-hidden="true" />
-            </a>
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
           ) : (
             <button
               type="button"
@@ -802,7 +806,7 @@ function DeliverableDialog({ data, onClose, onPick }: { data: TodayData; onClose
       </label>
       {recap ? (
         <p className="mb-2 text-[13px] text-ink-3" data-testid="recap-note">
-          Meeting recaps are still written in the current dashboard: Continue opens Deliverables there, where Make a deliverable starts one.
+          Continue opens Make a deliverable on Deliverables, with this client picked: pick the meeting, add notes, and it writes the recap.
         </p>
       ) : null}
       <p className="text-[13px] text-ink-3">
