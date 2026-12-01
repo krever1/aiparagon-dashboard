@@ -95,7 +95,8 @@ export function Sidebar({
   }
   const badge = (slug: string) => {
     const n = countOf(slug)
-    if (n === undefined) return null
+    // nothing to count shows no badge, as in the current dashboard (v161Top); the link's title still says 0
+    if (n === undefined || n <= 0) return null
     const hot = slug === 'approvals' && n > 0
     return (
       <span

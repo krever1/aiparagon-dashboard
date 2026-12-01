@@ -218,7 +218,9 @@ test('Updates: every update by day, the search, the category, Unread, opening on
   // Mark all read: saved for this person, the rest of their saved workspace kept, and the sidebar's count follows
   await feed(page).getByRole('button', { name: 'Mark all read' }).click()
   await expect(feed(page).getByTestId('feed-unread')).toHaveText('0 unread')
-  await expect(count(page, 'updates')).toHaveText('0')
+  // nothing unread: no badge, as in the current dashboard; the link still says it
+  await expect(count(page, 'updates')).toHaveCount(0)
+  await expect(nav(page).getByRole('link', { name: 'Updates', exact: true })).toHaveAttribute('title', '0 unread')
   await expect
     .poll(async () => {
       const p = (await stubRows<{ prefs: { theme: string; rd: { v154: { base: string; read: Record<string, number> } } } }>('ap_prefs'))[0].prefs

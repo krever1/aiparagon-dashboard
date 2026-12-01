@@ -977,7 +977,7 @@ signed-in teammate's token, as the current dashboard's do.
   a run, a strategy read or a tracker run still going is amber everywhere (Running, the pulsing dots; it was blue); the
   Catalyst Overview's stage bars are in each stage's colour (gold), the Pipeline Overview's agent tiles green (grey), a
   landing page's icon in its state's colour (grey); the Strategy read's Next priority is blue (grey). Fixed on the way: on a phone an Approvals row's actions take a line of their own and wrap (Review and
-  Approve ran off the card, which hid them, so the page did not scroll and the fit test passed).
+  Approve ran off the card, which hid them, so the page did not scroll and the fit test passed). Also fixed (Dec 1, QA): a sidebar count of 0 shows no badge, as in the current dashboard (the link's title still says it); the board's stage names keep their words whole at 1280 and 1440 wide ("Assessme / nt" before, on dev too): ✎ and the count follow the name, on the next line when there is no room beside it.
 - A new contact on a call (v144NewCalls, v144AskClient, v144ClientGo; `clientItems` in `inbox.ts`, `client-question.tsx`,
   `answerClient` in the today actions): a recorded call from the last 14 days with someone from outside the team who is
   not a new HubSpot client already, not filed, with no folder or client set, not set aside (`catalyst_inbox.calls`) and
