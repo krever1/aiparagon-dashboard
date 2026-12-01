@@ -177,6 +177,11 @@ export function fixtures() {
       },
     ],
     agent_feedback: [],
+    // each teammate's own profile (made by the sign-up trigger in the project); time_zone null is Automatic (v160)
+    ap_profiles: [
+      { id: '00000000-0000-4000-8000-0000000000a1', email: 'qa.teammate@aiparagonconsulting.com', display_name: 'QA Teammate', time_zone: null },
+      { id: '00000000-0000-4000-8000-0000000000c3', email: 'erica.example@aiparagonconsulting.com', display_name: 'Erica Example', time_zone: 'America/New_York' },
+    ],
   }
 }
 

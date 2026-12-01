@@ -546,7 +546,7 @@ export type WhyFull = {
 const sentence = (s: string) => noDash(s).replace(/\s·\s/g, ', ').replace(/\.?\s*$/, '.')
 
 /** Why a post is in the brief, or was left out of it, in full (v99PostWhyFull). */
-export function whyFull(i: IntelItem, st: CapState, B: BriefSets | null | undefined, r: Rank = {}): WhyFull {
+export function whyFull(i: IntelItem, st: CapState, B: BriefSets | null | undefined, r: Rank = {}, timeZone = 'UTC'): WhyFull {
   const lines: WhyFull['lines'] = []
   const K = B ? B.keep : 0
   const off = offTopic(i)
@@ -596,7 +596,7 @@ export function whyFull(i: IntelItem, st: CapState, B: BriefSets | null | undefi
     if (B.drafts.has(u)) lines.push({ label: 'Reply drafted', text: 'it is in the Engagement queue for your approval.' })
   }
   const head = st === 'out' ? 'Why it was left out' : st === 'none' ? 'How it was picked' : 'Why it is in the brief'
-  const when = B ? longDay(B.createdAt, 'UTC') : ''
+  const when = B ? longDay(B.createdAt, timeZone) : ''
   const foot =
     st === 'none' || !B
       ? 'No brief was saved for this run.'

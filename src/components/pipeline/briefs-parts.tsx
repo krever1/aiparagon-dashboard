@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect } from 'react'
 import { ArrowUpRight, Check, CheckSquare, Megaphone, PenLine, Radar, Square } from 'lucide-react'
 import { StatusPill } from '@/components/approvals/status'
-import { dayText, useHydrated } from '@/components/ui/local-date'
+import { dayText, useHydrated, useTz } from '@/components/ui/local-date'
 import { agoText } from '@/lib/catalyst/calls'
 import { LEGACY_DASHBOARD_URL } from '@/lib/config'
 import { legacyUrl, pageBySlug } from '@/lib/nav'
@@ -266,6 +266,7 @@ export function ReviewCard({
   const key = kind + ':' + run
   const checks = useChecks(key)
   const hydrated = useHydrated()
+  const zone = useTz()
   const done = checks.filter(Boolean).length
   return (
     <Sec id="review" kicker="Human review" title="Before this brief shapes a draft">
@@ -316,7 +317,7 @@ export function ReviewCard({
         </div>
       )}
       <p className="mt-2 text-[13px] text-ink-3" data-testid="brief-decision">
-        {decLine(decision, HELPER[kind], (iso) => (hydrated ? agoText(iso) : dayText(iso, 'UTC')))}
+        {decLine(decision, HELPER[kind], (iso) => (hydrated ? agoText(iso) : dayText(iso, zone)))}
       </p>
     </Sec>
   )

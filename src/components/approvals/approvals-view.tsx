@@ -16,6 +16,7 @@ import { toast } from '@/components/ui/toast'
 import { type Item, type TabKey, PAGE, clip, kindLabel, tabFromWord, viewOf, wordOf } from '@/lib/touchpoint/approvals'
 import type { ApprovalsData } from '@/lib/touchpoint/approvals-load'
 import { type Fmt, KIND_TONE, type Seen, type Status, seenKey, statusOf, tidyItem, wantsStatus } from '@/lib/touchpoint/seen'
+import { useTz } from '@/components/ui/time-zone'
 
 // Approvals (nwApprovalsHtml): one list of everything waiting for a person. Select several and approve them together,
 // open a reply to change it first, skip what can wait (in this browser), and undo from the message that confirms.
@@ -62,7 +63,7 @@ export function ApprovalsView({ data, me }: { data: ApprovalsData; me: string })
   const seen: Seen = { ...data.seen, ...opened }
   const hydrated = useHydrated()
   const now = useNow(data.now)
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const fmt: Fmt = { long: (iso) => longText(iso, tz), time: (iso) => timeText(iso, tz) }
   const markSeen = (x: Item) => {
     // a request that failed, or a lead waiting on its next run, has no status to change

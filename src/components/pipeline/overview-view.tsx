@@ -9,7 +9,7 @@ import { Card, Empty, NeedsYou, OUT_TIP, Runs, linkBtn, out } from '@/components
 import { TourButton } from '@/components/today/tour'
 import { useNow } from '@/components/ui/clock'
 import { Dialog } from '@/components/ui/dialog'
-import { dayText, useHydrated } from '@/components/ui/local-date'
+import { dayText } from '@/components/ui/local-date'
 import type { IconName } from '@/lib/nav'
 import { safeUrl } from '@/lib/touchpoint/approvals'
 import type { OverviewData } from '@/lib/pipeline/overview-load'
@@ -18,6 +18,8 @@ import { draftHref } from '@/lib/pipeline/content'
 import { hello, needLine, plural, todayText, waiting, whenText } from '@/lib/touchpoint/today'
 import { Pill, Tag } from './bits'
 import { hideCard, resetCards, setOrder, showCard, useCards } from './widget-store'
+import { useTz } from '@/components/ui/time-zone'
+import { hourIn } from '@/lib/tz'
 
 // The Pipeline Overview (NW_PAGES['e3.overview'], nwOverviewHtml as v107 to v115 left it): the hello line, what needs
 // you, quick starts, the six agents, this week's lead from the organic brief, the newest campaign, what the agents know
@@ -39,15 +41,14 @@ function Out({ slug, className, children }: { slug: string; className: string; c
 }
 
 export function OverviewView({ data, name }: { data: OverviewData; name: string }) {
-  const hydrated = useHydrated()
   const skips = useSkips()
   const cards = useCards()
   const [cust, setCust] = useState(false)
   const [how, setHow] = useState(false)
   const now = useNow(data.now)
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const d = new Date(now)
-  const hour = hydrated ? d.getHours() : d.getUTCHours()
+  const hour = hourIn(now, tz)
 
   const items = waiting(data.approvals.items, skips)
   const replies = data.approvals.items.filter((x) => x.kind === 'reply' && !x.stale).length

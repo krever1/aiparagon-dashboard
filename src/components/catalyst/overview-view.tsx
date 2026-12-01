@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Plus } from 'lucide-react'
-import { useHydrated } from '@/components/ui/local-date'
 import type { MeetingType } from '@/lib/catalyst/setup'
 import type { Stage } from '@/lib/catalyst/stages'
 import {
@@ -12,6 +11,7 @@ import {
 } from '@/lib/catalyst/view'
 import { Banner, ErrorNotice, StripTile, Tabs, initials, plural } from './bits'
 import { TypeSetup } from './setup-dialogs'
+import { useTz } from '@/components/ui/time-zone'
 
 /**
  * Catalyst's Overview: the meetings a client goes through and the prep for each, Client 360 (every client, the stage
@@ -184,12 +184,12 @@ export function OverviewView({ data }: { data: PipelineData }) {
 
 /** "Monday, November 30, 2026" in the viewer's own time zone (UTC while the server draws it). */
 function FullDay({ iso }: { iso: string }) {
-  const hydrated = useHydrated()
+  const zone = useTz()
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
   return (
     <time dateTime={iso}>
-      {d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: hydrated ? undefined : 'UTC' })}
+      {d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: zone })}
     </time>
   )
 }

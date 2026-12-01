@@ -6,7 +6,7 @@ import { Check, Layers, Megaphone, Radar, Sparkles } from 'lucide-react'
 import { decideBrief } from '@/app/(app)/briefs/actions'
 import { Dialog } from '@/components/ui/dialog'
 import { postSeen } from '@/components/approvals/status'
-import { longText, timeText, useHydrated } from '@/components/ui/local-date'
+import { longText, timeText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { TABS, type Tab, waitingLine } from '@/lib/pipeline/briefs'
 import type { BriefsData } from '@/lib/pipeline/briefs-load'
@@ -17,6 +17,7 @@ import { ComboView } from './briefs-combined'
 import { useEditor } from './briefs-edit'
 import { OrgTabView } from './briefs-organic'
 import type { BCtx, DecideKind } from './briefs-parts'
+import { useTz } from '@/components/ui/time-zone'
 
 // The Market Intelligence Briefs page (NW_PAGES['e3.briefs'] as v109 to v127 left it): how many briefs wait, the
 // Organic, Ads and Combined tabs, each brief's record bar, its sections in the team's layout, the rail, and the review
@@ -36,8 +37,7 @@ const openTime = () => Date.now()
 
 export function BriefsView({ data, me }: { data: BriefsData; me: string }) {
   const router = useRouter()
-  const hydrated = useHydrated()
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const [busy, setBusy] = useState<string | null>(null)
   const [ask, setAsk] = useState<{ kind: DecideKind; id: string; title: string } | null>(null)
   // v155: who has opened which brief (the team's, and what was opened here since); opening one with no decision tells

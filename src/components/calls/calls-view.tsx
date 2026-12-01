@@ -20,6 +20,8 @@ import { TypeNamesProvider } from './names'
 import { CallDetail, SEGS, type Seg, type Transcript } from './call-detail'
 import { FathomKeyDialog, FathomSetup } from './fathom-key'
 import type { WriteRequest } from './post-call'
+import { useTz } from '@/components/ui/time-zone'
+import { partsIn } from '@/lib/tz'
 
 // Calls (apRenderCalls and the rounds after it): the team's Fathom recordings, read live through n8n. The tab, the type
 // button, the open call and its section are the address's (?tab= ?type= ?call= ?seg=), so a link opens the same view.
@@ -38,6 +40,7 @@ export function CallsView({ data }: { data: CallsData }) {
   const router = useRouter()
   const sp = useSearchParams()
   const hydrated = useHydrated()
+  const zone = useTz()
   const tab: CallTab = sp.get('tab') === 'ext' ? 'ext' : sp.get('tab') === 'int' ? 'int' : 'all'
   // the Calendar tab (v144): every call loaded, by day
   const calTab = sp.get('tab') === 'cal'
@@ -260,7 +263,7 @@ export function CallsView({ data }: { data: CallsData }) {
         got.push(c)
       }
       cur = r.next
-      const o = oldestDay(got.map((c) => ({ call: c })))
+      const o = oldestDay(got.map((c) => ({ call: c })), zone)
       if (o && o <= until) break
     }
     if (got.length) setOlder((x) => [...x, ...got])
@@ -299,12 +302,12 @@ export function CallsView({ data }: { data: CallsData }) {
   // ---------- connected ----------
   const clientN = rows.filter((r) => r.client).length
   const monthOf = (iso: string) => {
-    const d = new Date(iso)
-    const n = new Date(now)
-    return hydrated ? d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() : d.getUTCFullYear() === n.getUTCFullYear() && d.getUTCMonth() === n.getUTCMonth()
+    const d = partsIn(Date.parse(iso), zone)
+    const n = partsIn(now, zone)
+    return d.y === n.y && d.m === n.m
   }
   const thisMonth = rows.filter((r) => r.call.start && monthOf(r.call.start)).length
-  const monthName = new Date(now).toLocaleString('en-US', { month: 'long', timeZone: hydrated ? undefined : 'UTC' })
+  const monthName = new Date(now).toLocaleString('en-US', { month: 'long', timeZone: zone })
   const mins = rows.reduce((a, r) => a + minutesOf(r.call), 0)
   const cats = catButtons(rows, tab, data.names)
   const empty = emptyLine(rows, tab, filters)

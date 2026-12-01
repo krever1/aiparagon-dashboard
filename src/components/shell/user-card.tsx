@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { getCurrentUser } from '@/lib/auth'
 import { SignOutButton } from './sign-out'
+import { TimeZoneButton } from './time-zone-window'
 
 function initials(name: string) {
   return name
@@ -11,7 +12,7 @@ function initials(name: string) {
     .join('')
 }
 
-/** Who is signed in, with Your account and Sign out. Reads the session, so it streams in behind <Suspense>. */
+/** Who is signed in, with Your account, Time zone (v160) and Sign out. Reads the session, so it streams in behind <Suspense>. */
 export async function UserCard() {
   const user = await getCurrentUser()
   if (!user) return null
@@ -26,6 +27,7 @@ export async function UserCard() {
           <small className="block truncate text-[12px] text-ink-3">{user.email}</small>
         </span>
       </Link>
+      <TimeZoneButton className="grid h-9 w-9 place-items-center rounded-sm text-ink-2 hover:bg-sunk hover:text-ink" />
       <SignOutButton />
     </div>
   )

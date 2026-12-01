@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { dayText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { type ReplyRow, WHY, clip, platformLabel, safeUrl, whyText } from '@/lib/touchpoint/approvals'
+import { useTz } from '@/components/ui/time-zone'
 
 // A reply the Intel Tracker drafted, in its window (nwReplyOpen), and why it is rejected (v127Why). Approvals and the
 // Intel Tracker both open them.
@@ -36,6 +37,7 @@ export function ReplyWindow({
   const quote = r.action === 'quote_post'
   const [text, setText] = useState(r.draft)
   const [busy, setBusy] = useState(false)
+  const zone = useTz()
   const box = useRef<HTMLTextAreaElement>(null)
   const url = safeUrl(r.sourceUrl)
 
@@ -59,7 +61,7 @@ export function ReplyWindow({
     <Dialog
       open
       onClose={onClose}
-      kicker={[quote ? 'Quote post' : 'Reply', platformLabel(r.platform), dayText(r.createdAt)].filter(Boolean).join(' · ')}
+      kicker={[quote ? 'Quote post' : 'Reply', platformLabel(r.platform), dayText(r.createdAt, zone)].filter(Boolean).join(' · ')}
       title={replyTitle(r)}
       width={640}
       footer={

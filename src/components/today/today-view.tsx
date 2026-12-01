@@ -14,7 +14,7 @@ import { CallQuestion } from '@/components/catalyst/call-question'
 import { type Ask, StageQuestion, moveOnly, stillWriting } from '@/components/catalyst/stage-question'
 import { useNow } from '@/components/ui/clock'
 import { Dialog } from '@/components/ui/dialog'
-import { dayText, longText, timeText, usDayText, useHydrated } from '@/components/ui/local-date'
+import { dayText, longText, timeText, usDayText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { type CallItem, type ClientItem, type CrmItem, type InboxItem, itemText } from '@/lib/catalyst/inbox'
 import { stageOfKey } from '@/lib/catalyst/stages'
@@ -33,6 +33,8 @@ import { CrmQuestion } from './crm-question'
 import { Card, OUT_TIP, linkBtn, out } from './cards'
 import { TaskDialog } from './team-tasks'
 import { TourButton } from './tour'
+import { useTz } from '@/components/ui/time-zone'
+import { hourIn } from '@/lib/tz'
 
 // Today, as Erica's homepage (v154Html): the greeting, four numbers, Catalyst's new clients and transcripts when there
 // are any, one list of what needs attention (overdue tasks, agent issues, the decisions, then the rest of the week),
@@ -79,13 +81,12 @@ type Open = { kind: 'task'; task: TeamTask | null } | { kind: 'deliverable' } | 
 
 export function TodayView({ data, name }: { data: TodayData; name: string }) {
   const router = useRouter()
-  const hydrated = useHydrated()
   const skips = useSkips()
   // the server's clock in UTC while the page hydrates, then the viewer's own
   const t = useNow(data.now)
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const d = new Date(t)
-  const hour = hydrated ? d.getHours() : d.getUTCHours()
+  const hour = hourIn(t, tz)
   const today = ymdOf(t, tz)
 
   useEffect(() => {

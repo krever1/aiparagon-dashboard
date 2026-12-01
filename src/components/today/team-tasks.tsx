@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { deleteTeamTask, doneTeamTask, saveTeamTask } from '@/app/(app)/today/task-actions'
 import { useNow } from '@/components/ui/clock'
 import { Dialog } from '@/components/ui/dialog'
-import { useHydrated } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { TASK_CLIENT_MAX, TASK_NOTES_MAX, TASK_TITLE_MAX, type TeamTask, plusDays, taskProblem, teamTaskLine, ymdOf } from '@/lib/touchpoint/home'
 import { plural } from '@/lib/touchpoint/today'
+import { useTz } from '@/components/ui/time-zone'
 
 // The team's own tasks (v154TaskDialog, v154TkHtml): New task and a task's own window, on Today and on Tasks, and the
 // Team tasks card above the post-call to-dos. Saved for the whole team (ai_settings team_tasks).
@@ -153,9 +153,9 @@ export function TaskDialog({ task, clients, today, onClose }: { task: TeamTask |
  * ones folded under their count.
  */
 export function TeamTasksCard({ tasks, clients, now, error }: { tasks: TeamTask[]; clients: string[]; now: number; error: string | null }) {
-  const hydrated = useHydrated()
+  const zone = useTz()
   const t = useNow(now)
-  const today = ymdOf(t, hydrated ? undefined : 'UTC')
+  const today = ymdOf(t, zone)
   // a tick shows at once; the page's data follows
   const [ticks, setTicks] = useState<{ tasks: TeamTask[]; by: Record<string, boolean> }>({ tasks, by: {} })
   const by = ticks.tasks === tasks ? ticks.by : {}

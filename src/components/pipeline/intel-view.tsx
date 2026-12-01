@@ -6,7 +6,7 @@ import { BarChart3, ChevronRight, FileText, MessageSquare, Play, Radar } from 'l
 import { undoItems } from '@/app/(app)/approvals/actions'
 import { ReplyWindow, WhyWindow } from '@/components/approvals/reply-window'
 import { ErrorNotice, Tabs } from '@/components/catalyst/bits'
-import { Ago, dayText, useHydrated } from '@/components/ui/local-date'
+import { Ago, dayText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import type { IntelData, ReplyView } from '@/lib/pipeline/intel-load'
 import { whenText } from '@/lib/touchpoint/today'
@@ -16,6 +16,7 @@ import { FollowingTab } from './intel-following'
 import { FiveDrawer, PostDrawer, PostsTab } from './intel-posts'
 import { RunDialog } from './intel-run'
 import { LibraryTab, RepliesTab, TakeawaysTab } from './intel-tabs'
+import { useTz } from '@/components/ui/time-zone'
 
 // The Intel Tracker (v108 and the rounds after it): the run on screen with its posts, the replies the tracker drafted,
 // the five things and themes, every run, and who and what it follows. The run is the address's (?run=), read on the
@@ -102,8 +103,7 @@ function addressOf(run: string, latest: string, tab: Tab, f: Partial<Filters>): 
 export function IntelView({ data }: { data: IntelData }) {
   const params = useSearchParams()
   const router = useRouter()
-  const hydrated = useHydrated()
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const [tab, setTab] = useState<Tab>(() => tabOf(params.get('tab')))
   const [f, setFilters] = useState<Filters>(() => filtersFrom(params))
   const [post, setPost] = useState<string | null>(() => params.get('post'))

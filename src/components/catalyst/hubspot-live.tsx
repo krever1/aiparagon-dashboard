@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { type HubspotLiveResult, hubspotLive } from '@/app/(app)/lead-pipeline/actions'
 import { useNow } from '@/components/ui/clock'
+import { useTz } from '@/components/ui/time-zone'
 import { safeUrl } from '@/lib/catalyst/view'
 
 // A lead's HubSpot tab, read live (v144HsLoad, v144HsHtml): when the tab opens it asks HubSpot for the contact and shows
@@ -22,12 +23,13 @@ const LIFE: Record<string, string> = {
 const kept = new Map<string, { r: HubspotLiveResult; t: number }>()
 
 /** "Nov 3", with the year when it is not this year (v144HsDate). */
-export function hsDate(v: string, now: number): string {
+export function hsDate(v: string, now: number, timeZone?: string): string {
   if (!v) return ''
   const n = /^\d+$/.test(v) ? Number(v) : Date.parse(v)
   if (!n) return ''
   const d = new Date(n)
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' as const }) })
+  const year = (x: Date) => x.toLocaleDateString('en-US', { year: 'numeric', timeZone })
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone, ...(year(d) === year(new Date(now)) ? {} : { year: 'numeric' as const }) })
 }
 /** "Organic search" from ORGANIC_SEARCH (v144HsWord). */
 export const hsWord = (v: string) =>
@@ -44,6 +46,7 @@ const agoMin = (iso: string, now: number) => {
 export function HubspotLive({ email }: { email: string }) {
   const e = email.trim().toLowerCase()
   const now = useNow(0)
+  const zone = useTz()
   // a read per Refresh: the first uses a read kept from the last minute
   const [nonce, setNonce] = useState(0)
   const [got, setGot] = useState<{ k: string; r: HubspotLiveResult } | null>(null)
@@ -115,12 +118,12 @@ export function HubspotLive({ email }: { email: string }) {
     ['source', hsWord(c.hs_analytics_source)],
     ['notes', c.num_notes],
     ['deals', c.num_associated_deals],
-    ['last contacted', hsDate(c.notes_last_contacted, t)],
-    ['next activity', hsDate(c.notes_next_activity_date, t)],
-    ['last email sent', hsDate(c.hs_email_last_send_date, t)],
-    ['last reply', hsDate(c.hs_email_last_reply_date, t)],
-    ['in HubSpot since', hsDate(c.createdate, t)],
-    ['changed in HubSpot', hsDate(c.lastmodifieddate, t)],
+    ['last contacted', hsDate(c.notes_last_contacted, t, zone)],
+    ['next activity', hsDate(c.notes_next_activity_date, t, zone)],
+    ['last email sent', hsDate(c.hs_email_last_send_date, t, zone)],
+    ['last reply', hsDate(c.hs_email_last_reply_date, t, zone)],
+    ['in HubSpot since', hsDate(c.createdate, t, zone)],
+    ['changed in HubSpot', hsDate(c.lastmodifieddate, t, zone)],
   ]
   const kv = (k: string, v: React.ReactNode) => (
     <div key={k} className="rounded-sm bg-sunk px-3 py-1.5">

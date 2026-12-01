@@ -21,13 +21,15 @@ const KEYS = {
   lead_files: 'id',
   catalyst_sources: 'id',
   ap_prefs: 'user_id',
+  ap_profiles: 'id',
 }
 
 /**
- * Rows each person reads and writes only for themselves, as the project's row rules have them (ap_prefs: the column that
- * says whose row it is). Anything else is the team's, both ways.
+ * Rows each person reads and writes only for themselves, as the project's row rules have them (ap_prefs, and ap_profiles
+ * for what this app reads and writes of it, the time zone: the column that says whose row it is). Anything else is the
+ * team's, both ways.
  */
-const OWN = { ap_prefs: 'user_id' }
+const OWN = { ap_prefs: 'user_id', ap_profiles: 'id' }
 
 /** Other unique columns, as in the project (an ad's link is kept once: ad_records_url_unique; a page's slug once). */
 const UNIQUE = { ad_records: ['ad_library_url'], landing_pages: ['slug'] }

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { ArrowUpRight, Check, ChevronRight, FileText, PenLine, Rocket } from 'lucide-react'
 import { Drawer } from '@/components/ui/drawer'
-import { dayText, useHydrated } from '@/components/ui/local-date'
+import { dayText, useHydrated, useTz } from '@/components/ui/local-date'
 import { agoText } from '@/lib/catalyst/calls'
 import { PILL, comboCards, decLine } from '@/lib/pipeline/briefs'
 import type { Creative } from '@/lib/pipeline/briefs-load'
@@ -129,6 +129,7 @@ const lines = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => tidy(st
 /** A creative brief: what it took from the team's source and the market, and the draft it goes with (nwBrCreativeOpen). */
 function CreativeDrawer({ ctx, c, onClose }: { ctx: BCtx; c: Creative; onClose: () => void }) {
   const hydrated = useHydrated()
+  const zone = useTz()
   const b = c.brief
   const [tone, word] = PILL[c.state]
   const parts: [string, string[]][] = [
@@ -207,7 +208,7 @@ function CreativeDrawer({ ctx, c, onClose }: { ctx: BCtx; c: Creative; onClose: 
         </section>
       ) : null}
       <p className="mt-5 text-[13px] text-ink-3" data-testid="creative-decision">
-        {decLine(c.decision, 'The draft is written alongside this brief. Review both before anything is published.', (iso) => (hydrated ? agoText(iso) : dayText(iso, 'UTC')))}
+        {decLine(c.decision, 'The draft is written alongside this brief. Review both before anything is published.', (iso) => (hydrated ? agoText(iso) : dayText(iso, zone)))}
       </p>
     </Drawer>
   )

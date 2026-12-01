@@ -11,6 +11,7 @@ import {
   stageValues,
 } from '@/lib/pipeline/ad-testing-import'
 import { btn, primary } from './bits'
+import { useTz } from '@/components/ui/time-zone'
 
 // Import a CSV (v106ImpOpen in the current dashboard): a file of ads or posts with their numbers, or a CRM export with
 // one row per lead counted by ad. The file is read here in the browser; which column holds what is guessed and can be
@@ -55,6 +56,7 @@ export function ImportDialog({ now, onClose, onTemplate }: { now: number; onClos
   const [ex, setEx] = useState<Existing[] | null>(null)
   const [busy, setBusy] = useState('')
   const [fail, setFail] = useState('')
+  const zone = useTz()
 
   // every result already logged, to match against
   useEffect(() => {
@@ -163,13 +165,13 @@ export function ImportDialog({ now, onClose, onTemplate }: { now: number; onClos
   const lead = mode === 'leads'
   const ad = rows.some((r) => r.kind === 'ad')
   const cols = lead ? ['Ad or campaign', 'Leads', 'Qualified', 'Booked calls'] : ad ? ['Ad', 'Date', 'Spend', 'Clicks', 'Leads', 'Qualified', 'Booked calls'] : ['Post', 'Date', 'Impressions', 'Reactions', 'Comments', 'Clicks']
-  const name = (r: ImportRow) => r.title + (r.match ? (r.matchDay ? ' · logged ' + dayText(r.matchDay, true) : ' · logged') : '')
+  const name = (r: ImportRow) => r.title + (r.match ? (r.matchDay ? ' · logged ' + dayText(r.matchDay, true, zone) : ' · logged') : '')
   const cells = (r: ImportRow): string[] =>
     lead
       ? [name(r), String(r.leads ?? 0), String(r.qualified ?? 0), String(r.bookings ?? 0)]
       : r.kind === 'ad'
-        ? [name(r), r.posted_on ? dayText(r.posted_on, true) : '–', money(r.spend), int(r.clicks), int(r.leads), int(r.qualified), int(r.bookings)]
-        : [name(r), r.posted_on ? dayText(r.posted_on, true) : '–', int(r.impressions), int(r.reactions), int(r.comments), int(r.clicks)]
+        ? [name(r), r.posted_on ? dayText(r.posted_on, true, zone) : '–', money(r.spend), int(r.clicks), int(r.leads), int(r.qualified), int(r.bookings)]
+        : [name(r), r.posted_on ? dayText(r.posted_on, true, zone) : '–', int(r.impressions), int(r.reactions), int(r.comments), int(r.clicks)]
 
   return (
     <Dialog

@@ -7,7 +7,7 @@ import { callText } from '@/app/(app)/lead-pipeline/actions'
 import { type FileManyResult, type WsResult, wsDelete, wsFileMany, wsInfo, wsSet } from '@/app/(app)/lead-pipeline/ws-actions'
 import { Dialog } from '@/components/ui/dialog'
 import { Drawer } from '@/components/ui/drawer'
-import { useHydrated, usDateText } from '@/components/ui/local-date'
+import { usDateText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { type TypeNames, typeLabel } from '@/lib/catalyst/calls'
 import type { LeadPageData } from '@/lib/catalyst/lead-page'
@@ -18,6 +18,7 @@ import {
 } from '@/lib/catalyst/workspace'
 import { Md } from './markdown'
 import { plural } from './bits'
+import { useTz } from '@/components/ui/time-zone'
 
 // v153: the client workspace's preview panel (a click on an item's name) and the folder suggestions for calls (the
 // Calls view's Review suggestions), as the current dashboard's v153 has them.
@@ -86,8 +87,7 @@ export function WsPreview({
   onSaved: (ws: WsMeta) => void
   onTab: (t: LeadTab) => void
 }) {
-  const h = useHydrated()
-  const tz = h ? undefined : 'UTC'
+  const tz = useTz()
   const key = item.key
   const [tab, setTab] = useState<'preview' | 'details' | 'activity'>('preview')
   const [rn, setRn] = useState(false)
@@ -582,7 +582,7 @@ export function WsSuggest({
   onClose: () => void
   onDone: (ws: WsMeta | null) => void
 }) {
-  const h = useHydrated()
+  const zone = useTz()
   const [rows, setRows] = useState(() =>
     list.map((i) => {
       const g = guessFolder(i, ctx)
@@ -650,7 +650,7 @@ export function WsSuggest({
             <div className="min-w-0">
               <b className="block font-semibold [overflow-wrap:anywhere]">{r.i.name}</b>
               <div className="text-[12.5px] text-ink-3">
-                {[usDateText(r.i.at, h ? undefined : 'UTC'), r.i.mins ? r.i.mins + ' min' : '', r.i.who, r.i.src].filter(Boolean).join(' · ')}
+                {[usDateText(r.i.at, zone), r.i.mins ? r.i.mins + ' min' : '', r.i.who, r.i.src].filter(Boolean).join(' · ')}
               </div>
               <label className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px]">
                 <span>Suggested folder</span>

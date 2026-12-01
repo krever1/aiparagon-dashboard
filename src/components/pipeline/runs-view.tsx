@@ -20,6 +20,7 @@ import { CopyBody } from './copy-cards'
 import { dismissCampaign, useDismissed } from './campaign-store'
 import { RunDialog } from './intel-run'
 import { UploadWindow } from './upload-window'
+import { useTz } from '@/components/ui/time-zone'
 
 // Runs & uploads (view e3history: apRenderHistory, apHistBody, the Intel runs added by its wrapper): one list, newest
 // first, of the ads the team uploaded, the ads briefs built from them, the ad copy written from them, the campaigns
@@ -42,7 +43,7 @@ const addressOf = (tab: Tab) => '/runs' + (tab === 'all' ? '' : '?tab=' + tab)
 export function RunsView({ data }: { data: RunsData }) {
   const params = useSearchParams()
   const hydrated = useHydrated()
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const [tab, setTab] = useState<Tab>(() => histTabOf(params.get('tab')))
   const [q, setQ] = useState('')
   const [page, setPage] = useState(0)

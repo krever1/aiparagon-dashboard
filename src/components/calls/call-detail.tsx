@@ -16,6 +16,7 @@ import { NewTypeDialog, TypeOptions } from './call-dialogs'
 import { useTypeNames } from './names'
 import { MiniMd } from './mini-md'
 import { PostCall, type WriteRequest } from './post-call'
+import { useTz } from '@/components/ui/time-zone'
 
 export type Seg = 'summary' | 'post' | 'transcript' | 'actions' | 'people'
 export const SEGS: Seg[] = ['summary', 'post', 'transcript', 'actions', 'people']
@@ -176,12 +177,13 @@ function RenameBox({ row, onDone }: { row: CallRow; onDone: () => void }) {
   const [v, setV] = useState(row.meta?.title || c.title)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const zone = useTz()
   const box = useRef<HTMLInputElement>(null)
   useEffect(() => {
     box.current?.focus()
     box.current?.select()
   }, [])
-  const sug = suggestedName({ type: row.type, folder: row.folder, people: peopleOf(c, row.meta) }, names, usDateText(c.start))
+  const sug = suggestedName({ type: row.type, folder: row.folder, people: peopleOf(c, row.meta) }, names, usDateText(c.start, zone))
   const save = async () => {
     if (busy) return
     setBusy(true)
@@ -299,6 +301,7 @@ export function CallDetail({
   const [crmBusy, setCrmBusy] = useState(false)
   const [copyLabel, setCopyLabel] = useState('⧉ Copy transcript')
   const [renaming, setRenaming] = useState(false)
+  const zone = useTz()
 
   useEffect(() => {
     if (seg === 'transcript' && !transcript) void loadTranscript(c.id)
@@ -578,7 +581,7 @@ export function CallDetail({
             custom={custom}
             writing={writing}
             onWrite={onWrite}
-            slackText={slackText({ title: row.title, day: usDateText(c.start), type: row.type, out: o, link, names })}
+            slackText={slackText({ title: row.title, day: usDateText(c.start, zone), type: row.type, out: o, link, names })}
             onRunAssessment={onRunAssessment}
           />
         )}
