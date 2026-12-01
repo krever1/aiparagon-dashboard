@@ -20,7 +20,14 @@ const KEYS = {
   agent_feedback: 'id',
   lead_files: 'id',
   catalyst_sources: 'id',
+  ap_prefs: 'user_id',
 }
+
+/**
+ * Rows each person reads and writes only for themselves, as the project's row rules have them (ap_prefs: the column that
+ * says whose row it is). Anything else is the team's, both ways.
+ */
+const OWN = { ap_prefs: 'user_id' }
 
 /** Other unique columns, as in the project (an ad's link is kept once: ad_records_url_unique; a page's slug once). */
 const UNIQUE = { ad_records: ['ad_library_url'], landing_pages: ['slug'] }
@@ -225,7 +232,10 @@ export function createRest(initial, claimsOf) {
     const params = [...url.searchParams.entries()]
     const prefer = String(req.headers.prefer || '')
     const wantsObject = String(req.headers.accept || '').includes('application/vnd.pgrst.object+json')
-    const rows = table(name)
+    const all = table(name)
+    // a person's own rows only, where the project keeps them so (OWN)
+    const mine = (r) => !OWN[name] || String(r[OWN[name]]) === String(claims.sub)
+    const rows = OWN[name] ? all.filter(mine) : all
 
     if (req.method === 'GET' || req.method === 'HEAD') {
       let found = rows.filter((r) => matches(r, params))
@@ -272,6 +282,7 @@ export function createRest(initial, claimsOf) {
 
     if (req.method === 'POST') {
       const list = Array.isArray(body) ? body : [body]
+      if (OWN[name] && list.some((r) => !mine(r || {}))) return send(res, 403, { code: '42501', message: `new row violates row-level security policy for table "${name}"` })
       const key = url.searchParams.get('on_conflict') || KEYS[name] || 'id'
       const merge = /resolution=merge-duplicates/.test(prefer)
       const ignore = /resolution=ignore-duplicates/.test(prefer)
@@ -291,7 +302,7 @@ export function createRest(initial, claimsOf) {
           written.push(existing)
         } else {
           const fresh = DEFAULTS[name] ? { ...DEFAULTS[name](), ...row } : row
-          rows.push(fresh)
+          all.push(fresh)
           written.push(fresh)
         }
       }
@@ -303,7 +314,7 @@ export function createRest(initial, claimsOf) {
     if (req.method === 'DELETE') {
       const keep = []
       const gone = []
-      for (const r of rows) (matches(r, params) && (!DELETABLE[name] || DELETABLE[name](r)) ? gone : keep).push(r)
+      for (const r of all) (mine(r) && matches(r, params) && (!DELETABLE[name] || DELETABLE[name](r)) ? gone : keep).push(r)
       tables[name] = keep
       if (!representation) return send(res, 204)
       return send(res, 200, project(clone(gone), url.searchParams.get('select')))

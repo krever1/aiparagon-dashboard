@@ -9,10 +9,13 @@ import { ItemIcon } from '@/components/approvals/item-icon'
 import { ReplyWindow, WhyWindow } from '@/components/approvals/reply-window'
 import { addSkips, removeSkips, useSkips } from '@/components/approvals/skips'
 import { ErrorNotice } from '@/components/catalyst/bits'
-import { LocalDay, useHydrated } from '@/components/ui/local-date'
+import { StatusPill, TONE, postSeen } from '@/components/approvals/status'
+import { useNow } from '@/components/ui/clock'
+import { LocalDay, longText, timeText, useHydrated } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { type Item, type TabKey, PAGE, clip, kindLabel, tabFromWord, viewOf, wordOf } from '@/lib/touchpoint/approvals'
 import type { ApprovalsData } from '@/lib/touchpoint/approvals-load'
+import { type Fmt, KIND_TONE, type Seen, type Status, seenKey, statusOf, tidyItem, wantsStatus } from '@/lib/touchpoint/seen'
 
 // Approvals (nwApprovalsHtml): one list of everything waiting for a person. Select several and approve them together,
 // open a reply to change it first, skip what can wait (in this browser), and undo from the message that confirms.
@@ -33,6 +36,9 @@ function doneText(done: string[]): string {
   return n === 1 ? 'Approved' : 'Approved ' + n
 }
 
+/** The moment of a click (not the page's clock, which goes by the minute). */
+const clickTime = () => Date.now()
+
 /** The tab in the address (?tab=replies), without a new history entry. */
 function writeTab(t: TabKey) {
   const u = new URL(window.location.href)
@@ -42,7 +48,7 @@ function writeTab(t: TabKey) {
   window.history.replaceState(null, '', u.pathname + u.search)
 }
 
-export function ApprovalsView({ data }: { data: ApprovalsData }) {
+export function ApprovalsView({ data, me }: { data: ApprovalsData; me: string }) {
   const sp = useSearchParams()
   const skips = useSkips()
   const asked = tabFromWord(sp.get('tab'))
@@ -51,6 +57,22 @@ export function ApprovalsView({ data }: { data: ApprovalsData }) {
   const [sel, setSel] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const [replyKey, setReplyKey] = useState<string | null>(null)
+  // v155: who on the team has opened what (the team's, and what was opened here since), for the statuses
+  const [opened, setOpened] = useState<Seen>({})
+  const seen: Seen = { ...data.seen, ...opened }
+  const hydrated = useHydrated()
+  const now = useNow(data.now)
+  const tz = hydrated ? undefined : 'UTC'
+  const fmt: Fmt = { long: (iso) => longText(iso, tz), time: (iso) => timeText(iso, tz) }
+  const markSeen = (x: Item) => {
+    // a request that failed, or a lead waiting on its next run, has no status to change
+    if (!wantsStatus(x)) return
+    const k = seenKey(x)
+    // the moment of the click, not the page's clock (it goes by the minute)
+    const at = new Date(clickTime()).toISOString()
+    setOpened((o) => ({ ...o, [k]: { by: me || 'Someone', at } }))
+    postSeen(k)
+  }
   // Today's Next up opens a reply here (?review=reply:<id>), once; a link that asks again opens it again (Next.js keeps
   // this page alive between visits, so its state outlives the first one)
   const [reviewed, setReviewed] = useState(false)
@@ -76,7 +98,6 @@ export function ApprovalsView({ data }: { data: ApprovalsData }) {
 
   // a tab left with nothing in it shows All, and All becomes the choice (as V107D.filter does), so a later skip or
   // undo does not jump back to it. Only once this browser's skips are read: before that, Skipped always looks empty.
-  const hydrated = useHydrated()
   useEffect(() => {
     if (hydrated && view.tab !== asked) writeTab(view.tab)
   }, [hydrated, view.tab, asked])
@@ -155,7 +176,10 @@ export function ApprovalsView({ data }: { data: ApprovalsData }) {
       onSkip={() => skip([x.key])}
       onUnskip={() => unskip([x.key])}
       onReview={() => setReplyKey(x.key)}
+      onSeen={() => markSeen(x)}
       onApprove={() => approve([x.key])}
+      status={wantsStatus(x) ? statusOf(seen, seenKey(x), x.when, now, fmt) : null}
+      fmt={fmt}
     />
   )
 
@@ -311,7 +335,6 @@ function Box({ on }: { on: boolean }) {
 }
 
 function Row({
-  item: x,
   selectable,
   on,
   skipped,
@@ -320,7 +343,11 @@ function Row({
   onSkip,
   onUnskip,
   onReview,
+  onSeen,
   onApprove,
+  status,
+  fmt,
+  item: raw,
 }: {
   item: Item
   selectable: boolean
@@ -331,9 +358,16 @@ function Row({
   onSkip: () => void
   onUnskip: () => void
   onReview: () => void
+  onSeen: () => void
   onApprove: () => void
+  status: Status | null
+  fmt: Fmt
 }) {
+  // v155: the title without its day, the tags without the item's own day (the day is a chip on the right)
+  const x = tidyItem(raw)
   const review = x.review
+  // v155: opening it marks it Under review for the team (not a skipped row)
+  const seenClick = skipped ? undefined : onSeen
   return (
     <div
       data-testid="approval"
@@ -360,12 +394,6 @@ function Row({
       <div className="min-w-0 flex-[1_1_240px]">
         <b className="block text-[14.5px] font-semibold text-ink">
           {x.title}
-          {x.titleDay ? (
-            <>
-              {' · '}
-              <LocalDay iso={x.titleDay} />
-            </>
-          ) : null}
         </b>
         {x.text ? (
           <span className="block truncate text-[13.5px] text-ink-2" title={clip(x.text, 400)}>
@@ -377,14 +405,18 @@ function Row({
             {x.tags.map((t, i) => (
               <span
                 key={i}
-                className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${
+                data-kind={i === 0 && 'text' in t && !t.tone ? x.kind : undefined}
+                className={`rounded-full px-2 py-0.5 text-[12px] ${
                   'tone' in t && t.tone === 'bad'
-                    ? 'bg-bad-soft text-bad'
+                    ? 'bg-bad-soft text-bad font-medium'
                     : 'tone' in t && t.tone === 'warn'
-                      ? 'bg-warn-soft text-warn'
+                      ? 'bg-warn-soft text-warn font-medium'
                       : 'tone' in t && t.tone === 'good'
-                        ? 'bg-good-soft text-good'
-                        : 'bg-sunk text-ink-2'
+                        ? 'bg-good-soft text-good font-medium'
+                        : i === 0 && 'text' in t
+                          ? // v155: the kind first, in its own colour (brief blue, ad gold, draft green, reply purple, lead amber)
+                            TONE[KIND_TONE[x.kind]] + ' font-semibold'
+                          : 'bg-sunk text-ink-2 font-medium'
                 }`}
               >
                 {'day' in t ? (
@@ -401,6 +433,17 @@ function Row({
         ) : null}
       </div>
       <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
+        {x.when && !Number.isNaN(Date.parse(x.when)) ? (
+          // v155: the day as a chip on the right, the whole date and time on hover
+          <span
+            className="inline-flex items-center whitespace-nowrap rounded-[7px] bg-info-soft px-[9px] py-[3px] text-[12px] font-semibold text-info"
+            title={fmt.long(x.when) + ', ' + fmt.time(x.when)}
+            data-testid="date-chip"
+          >
+            {fmt.long(x.when)}
+          </span>
+        ) : null}
+        {status ? <StatusPill status={status} /> : null}
         {skipped ? (
           <button type="button" className={ghost} onClick={onUnskip}>
             Bring back
@@ -411,17 +454,24 @@ function Row({
           </button>
         )}
         {review.kind === 'reply' ? (
-          <button type="button" className={btn} onClick={onReview}>
+          <button
+            type="button"
+            className={btn}
+            onClick={() => {
+              seenClick?.()
+              onReview()
+            }}
+          >
             <Eye size={16} aria-hidden="true" />
             Review
           </button>
         ) : review.out ? (
-          <a href={review.href} className={btn} title="Opens in the current dashboard">
+          <a href={review.href} className={btn} title="Opens in the current dashboard" onClick={seenClick}>
             {review.label ? <ArrowRight size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
             {review.label ?? 'Review'}
           </a>
         ) : (
-          <Link href={review.href} className={btn}>
+          <Link href={review.href} className={btn} onClick={seenClick}>
             {review.label ? <ArrowRight size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
             {review.label ?? 'Review'}
           </Link>

@@ -94,6 +94,22 @@ export function Workspace({
   const [edit, setEdit] = useState<WsItem | null>(null)
   const [newFolder, setNewFolder] = useState(false)
   const [upload, setUpload] = useState(false)
+  // Today's Add a client document opens the upload here (?tab=files&upload=1), once; a link that asks again opens it
+  // again (Next.js keeps this page alive between visits)
+  const askedUpload = useSearchParams().get('upload') === '1'
+  const [seenUpload, setSeenUpload] = useState(false)
+  if (askedUpload !== seenUpload) {
+    setSeenUpload(askedUpload)
+    if (askedUpload) setUpload(true)
+  }
+  const closeUpload = () => {
+    setUpload(false)
+    const u = new URL(window.location.href)
+    if (u.searchParams.has('upload')) {
+      u.searchParams.delete('upload')
+      window.history.replaceState(null, '', u.pathname + u.search)
+    }
+  }
   // Select (v151): picking items to send, the ones picked, and the items in the Send to Notion and Send to Asana windows
   const [pick, setPick] = useState(false)
   const [sel, setSel] = useState<Record<string, boolean>>({})
@@ -591,7 +607,7 @@ export function Workspace({
           leadId={lead.id}
           folders={folders}
           def={folder !== 'all' && folder !== 'star' && folder !== 'org' ? folder : cur}
-          onClose={() => setUpload(false)}
+          onClose={closeUpload}
         />
       ) : null}
     </section>

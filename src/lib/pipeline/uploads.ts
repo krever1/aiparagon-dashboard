@@ -360,8 +360,8 @@ export type HistRow = {
   intel?: { runId: string; custom: boolean | null; bullets: { title: string; text: string }[]; names: string[] }
 }
 
-/** A calendar day ("2026-11-03") as "3 Nov 2026"; it names a day, so no time zone moves it. */
-const dayWords = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+/** A calendar day ("2026-11-03") as "Nov 3, 2026"; it names a day, so no time zone moves it. */
+const dayWords = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
 /** A title as the page shows it (V100_TIDY): dashes as dots, dates spelled out, and a date at its end left to the date beside it. */
 export function tidyTitle(t: string): string {

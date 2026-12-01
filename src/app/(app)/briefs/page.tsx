@@ -30,5 +30,5 @@ async function Briefs({ searchParams }: { searchParams: PageProps<'/briefs'>['se
   const run = typeof sp.run === 'string' && /^[\w.:-]{1,120}$/.test(sp.run) ? sp.run : null
   const data = await loadBriefs(tab, run)
   // one view for every tab and brief: a brief being edited stays open while another tab is looked at (V111.ed)
-  return <BriefsView data={data} />
+  return <BriefsView data={data} me={user.name.split('@')[0] || 'Someone'} />
 }

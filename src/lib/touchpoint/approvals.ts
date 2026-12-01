@@ -53,6 +53,9 @@ export type Item = {
   /** a reply more than a week old: left out of the counts and of All */
   stale?: boolean
   reply?: ReplyRow
+  /** the key the current dashboard marks it opened under (v155's review_seen), when it is not `key`: a lead's email as
+   * the lead keeps it */
+  seen?: string
 }
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
@@ -444,6 +447,7 @@ export function approvalItems(x: ApprovalInput): Item[] {
     if (l.ready) {
       out.push({
         key: 'lead:' + l.email.toLowerCase() + ':' + st.key,
+        ...(l.email !== l.email.toLowerCase() ? { seen: 'lead:' + l.email + ':' + st.key } : {}),
         kind: 'lead',
         icon: 'users',
         title,
@@ -457,6 +461,7 @@ export function approvalItems(x: ApprovalInput): Item[] {
     } else {
       out.push({
         key: 'lead:' + l.email.toLowerCase(),
+        ...(l.email !== l.email.toLowerCase() ? { seen: 'lead:' + l.email } : {}),
         kind: 'lead',
         icon: 'users',
         title,

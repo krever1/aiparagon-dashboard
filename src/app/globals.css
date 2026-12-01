@@ -24,6 +24,9 @@
   --color-bad-soft: #fbe6e5;
   --color-info: #2f4a8a;
   --color-info-soft: #e7ecf7;
+  /* v155: a reply's kind, and Under review */
+  --color-purple: #5b3b87;
+  --color-purple-soft: #efe7f7;
   --color-art: #131a35;
   --color-art-gold: #d9b66c;
 

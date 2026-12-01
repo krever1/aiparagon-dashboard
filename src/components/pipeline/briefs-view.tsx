@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation'
 import { Check, Layers, Megaphone, Radar, Sparkles } from 'lucide-react'
 import { decideBrief } from '@/app/(app)/briefs/actions'
 import { Dialog } from '@/components/ui/dialog'
-import { useHydrated } from '@/components/ui/local-date'
+import { postSeen } from '@/components/approvals/status'
+import { longText, timeText, useHydrated } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { TABS, type Tab, waitingLine } from '@/lib/pipeline/briefs'
 import type { BriefsData } from '@/lib/pipeline/briefs-load'
+import { type Seen, shouldMark } from '@/lib/touchpoint/seen'
 import { ghost, inputCls, primary } from './bits'
 import { AdsTabView } from './briefs-ads'
 import { ComboView } from './briefs-combined'
@@ -29,12 +31,25 @@ const addressOf = (tab: Tab, run: string, latest: string) => {
   return '/briefs' + (q ? '?' + q : '')
 }
 
-export function BriefsView({ data }: { data: BriefsData }) {
+/** The moment a brief is opened (not the page's clock, which goes by the minute). */
+const openTime = () => Date.now()
+
+export function BriefsView({ data, me }: { data: BriefsData; me: string }) {
   const router = useRouter()
   const hydrated = useHydrated()
   const tz = hydrated ? undefined : 'UTC'
   const [busy, setBusy] = useState<string | null>(null)
   const [ask, setAsk] = useState<{ kind: DecideKind; id: string; title: string } | null>(null)
+  // v155: who has opened which brief (the team's, and what was opened here since); opening one with no decision tells
+  // the team (once in six hours per person), so it reads Under review on Approvals and Today
+  const [opened, setOpened] = useState<Seen>({})
+  const seen: Seen = { ...data.seen, ...opened }
+  const markSeen = (key: string) => {
+    const now = openTime()
+    if (!shouldMark(seen, key, me, now)) return
+    setOpened((o) => ({ ...o, [key]: { by: me, at: new Date(now).toISOString() } }))
+    postSeen(key)
+  }
   // the brief being edited, kept while the tab or Edit and Preview change
   const ed = useEditor()
   // Structure is the tab's own: another tab opens on its brief again (nwBrGoTab)
@@ -77,6 +92,9 @@ export function BriefsView({ data }: { data: BriefsData }) {
     view,
     setView,
     ed,
+    seen,
+    markSeen,
+    fmt: { long: (iso) => longText(iso, tz), time: (iso) => timeText(iso, tz) },
   }
   const line = waitingLine(data.waiting, data.anyBrief)
 

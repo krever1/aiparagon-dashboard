@@ -100,17 +100,17 @@ export function ordinal(n: number): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** "9 Nov 2026" (v98D with the year), in `timeZone` (the viewer's own when none); a plain date is read as that day. */
+/** "Nov 9, 2026" (v98D with the year, the US way as v155 asks), in `timeZone` (the viewer's own when none); a plain date is read as that day. */
 export function longDay(v: unknown, timeZone?: string): string {
   const s = str(v)
   if (!s) return ''
   const plain = /^\d{4}-\d{2}-\d{2}$/.test(s)
   const t = new Date(plain ? s + 'T12:00:00Z' : s)
   if (Number.isNaN(t.getTime())) return ''
-  if (plain) return t.getUTCDate() + ' ' + MONTHS[t.getUTCMonth()] + ' ' + t.getUTCFullYear()
-  const p = new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(t)
+  if (plain) return MONTHS[t.getUTCMonth()] + ' ' + t.getUTCDate() + ', ' + t.getUTCFullYear()
+  const p = new Intl.DateTimeFormat('en-US', { timeZone, day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(t)
   const g = (k: string) => Number(p.find((x) => x.type === k)?.value)
-  return g('day') + ' ' + MONTHS[g('month') - 1] + ' ' + g('year')
+  return MONTHS[g('month') - 1] + ' ' + g('day') + ', ' + g('year')
 }
 
 /** Dashes become " · " (v98NoDash). */

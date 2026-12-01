@@ -98,7 +98,7 @@ export async function makePage(input: { id: string; tz?: string }): Promise<{ ok
   if (!pkg) return { ok: false, error: 'Could not make the page: that funnel is gone' }
   let tz = str(input?.tz)
   try {
-    new Intl.DateTimeFormat('en-GB', { timeZone: tz || undefined })
+    new Intl.DateTimeFormat('en-US', { timeZone: tz || undefined })
   } catch {
     tz = ''
   }

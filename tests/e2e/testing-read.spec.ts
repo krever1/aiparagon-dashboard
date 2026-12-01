@@ -30,8 +30,8 @@ test('the newest read: what it says, its sources as chips, where each opens, and
   // the daily read says so, not "asked by Daily read"
   await expect(c.getByTestId('read-line')).toHaveText('Strategy read · ' + day(created('sr-1')) + ' · Daily read')
   await expect(c.getByRole('heading', { level: 2 })).toHaveText('Lead with the onboarding audit')
-  await expect(c).toContainText('Posts about onboarding got the most saves Post result, and the audit campaign is still running Campaign 6 Nov.')
-  await expect(c.getByTestId('ref-chip').filter({ hasText: 'Campaign 6 Nov' }).first()).toHaveAttribute('title', 'Campaign · 6 Nov 2026 · Onboarding Audit')
+  await expect(c).toContainText('Posts about onboarding got the most saves Post result, and the audit campaign is still running Campaign Nov 6.')
+  await expect(c.getByTestId('ref-chip').filter({ hasText: 'Campaign Nov 6' }).first()).toHaveAttribute('title', 'Campaign · Nov 6, 2026 · Onboarding Audit')
   await expect(c).toContainText('It fits the offer Ad brief.')
   // a code the read does not name is left out
   await expect(c).toContainText('No proof from a client yet.')
@@ -50,13 +50,13 @@ test('the newest read: what it says, its sources as chips, where each opens, and
   await recs.nth(0).getByText('Why', { exact: true }).click()
   await expect(recs.nth(0)).toContainText('It got the most saves Post result.')
   await expect(recs.nth(0)).toContainText('The angle: Show the three steps.')
-  await expect(recs.nth(0).getByRole('link', { name: 'Organic brief · 9 Nov 2026' })).toHaveAttribute('href', '/briefs?run=agent1_run_9')
+  await expect(recs.nth(0).getByRole('link', { name: 'Organic brief · Nov 9, 2026' })).toHaveAttribute('href', '/briefs?run=agent1_run_9')
   await recs.nth(1).getByText('Why', { exact: true }).click()
-  await expect(recs.nth(1).getByRole('link', { name: 'Campaign · 6 Nov 2026 · Onboarding Audit' })).toHaveAttribute('href', LEGACY + '/marketing-generation')
+  await expect(recs.nth(1).getByRole('link', { name: 'Campaign · Nov 6, 2026 · Onboarding Audit' })).toHaveAttribute('href', LEGACY + '/marketing-generation')
 
   await c.getByText('More from this read').click()
   const more = c.getByTestId('read-more')
-  await expect(more).toContainText('Keep the audit hook Campaign 6 Nov.')
+  await expect(more).toContainText('Keep the audit hook Campaign Nov 6.')
   await expect(more).toContainText('Stop the long intro.')
   await expect(more).toContainText('Two posts a week and one ad.')
   await expect(more).toContainText('To sharpen the next read')
