@@ -1,7 +1,7 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { leadId } from './lead-id'
-import { type Lead, type LeadRow, type OutRow, buildLeads, docCount, docIds, docOf, derivedStage, leadEmails } from './leads'
+import { type Lead, type LeadRow, type OutRow, buildLeads, docCount, docIds, docOf, derivedStage, lastChange, leadEmails } from './leads'
 import { type RunEntry, runOf, runsFromSetting } from './plan'
 import { type CatalystConfig, EMPTY_CONFIG, configFrom, meetingTypes, stageRecs, teamStages } from './setup'
 import { STAGES, type Stage, type StageNames, namesFromSetting } from './stages'
@@ -85,6 +85,7 @@ export function toView(
     title: String(lead.prospect_title ?? '').trim(),
     fit: String(lead.fit_rating ?? '').trim(),
     updatedAt: lead.updated_at || lead.created_at || null,
+    lastAt: lastChange(lead, outs),
     stored: stages.some((s) => s.key === lead.stage) ? String(lead.stage) : null,
     derived: derivedStage(lead, outs, stages),
     docs,

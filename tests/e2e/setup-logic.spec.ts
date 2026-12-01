@@ -103,8 +103,11 @@ test('where a lead sits: on the board, else the first stage; documents of the te
   expect(countByStage([v], S)['cs-strat01']).toBe(1)
   expect(nextStageKey(S, 'consultation')).toBe('cs-strat01')
   expect(nextStageKey(S, 'cs-plain01')).toBe('cs-plain01')
-  expect(pipelineTab('cs-strat01', S)).toBe('cs-strat01')
-  expect(pipelineTab('onboarding', S)).toBe('board')
+  // the Lead pipeline has two views (v156): a stage's own tab, from before, opens the board
+  expect(pipelineTab('cs-strat01')).toBe('board')
+  expect(pipelineTab('onboarding')).toBe('board')
+  expect(pipelineTab('all')).toBe('all')
+  expect(pipelineTab(null)).toBe('board')
   expect(leadTab('cs-strat01')).toBe('cs-strat01')
   // a run of a stage that is no longer on the board is not running
   const runs = runsFromSetting({ 'a@example.com': { s: 'onboarding', t0: new Date().toISOString(), seen: 0 }, 'b@example.com': { s: 'cs-strat01', t0: new Date().toISOString(), seen: 0 } })
