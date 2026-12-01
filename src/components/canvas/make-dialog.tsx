@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { CircleAlert, Plus, Sparkles } from 'lucide-react'
 import { type MakeChoices, type MakeLead, makeChoices, writeRecap } from '@/app/(app)/deliverables/actions'
@@ -97,6 +97,8 @@ export function MakeDialog({ pre, onClose }: { pre: MakePre; onClose: () => void
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const [client, setClient] = useState<ClientItem | null>(null)
+  // one request per click: a second click before the first answers sends nothing (the button is off only once drawn)
+  const sending = useRef(false)
 
   useEffect(() => {
     let live = true
@@ -172,12 +174,13 @@ export function MakeDialog({ pre, onClose }: { pre: MakePre; onClose: () => void
   }
 
   const go = async () => {
-    if (need || busy) return
+    if (need || busy || sending.current) return
     const n = note.trim()
     if (!picked && n.length < NOTE_MIN) {
       setMsg({ text: 'Pick the recorded call, or write what was said in the meeting (a few lines at least).', bad: true })
       return
     }
+    sending.current = true
     setBusy(true)
     setMsg({ text: !l && s ? 'Adding ' + s.name + ' to the Lead pipeline and starting…' : picked ? 'Reading the call and starting…' : 'Starting…' })
     const r = await writeRecap({
@@ -187,6 +190,7 @@ export function MakeDialog({ pre, onClose }: { pre: MakePre; onClose: () => void
       sig: src === 'inquiry' ? sig : '',
       note: n,
     }).catch(() => ({ ok: false as const, error: 'It could not start: the dashboard could not be reached. Try again in a minute.' }))
+    sending.current = false
     if (!r.ok) {
       setBusy(false)
       setMsg({ text: r.error, bad: true })

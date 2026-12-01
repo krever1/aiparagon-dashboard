@@ -217,9 +217,11 @@ test('Make a deliverable from a lead: its calls, what it reads, the recap reques
   ])
   await expect(reads).toContainText('Anything the meeting did not settle is marked TO CONFIRM.')
   await d.getByLabel('What was said, or anything to add (optional with a recorded call)').fill('Robin agreed to start with the intake paperwork in January.')
-  await d.getByRole('button', { name: 'Write the recap' }).click()
+  // a double click sends one request
+  await d.getByRole('button', { name: 'Write the recap' }).dblclick()
   await expect(toasts(page)).toContainText('Writing the meeting recap for Robin Sample. It lands on Deliverables as a draft in a minute or two.')
   await expect(d).toBeHidden()
+  expect(await prepCalls()).toHaveLength(1)
 
   // the request: Catalyst · Meeting Prep, kind recap, the call, the notes then the transcript
   const [call] = await prepCalls()

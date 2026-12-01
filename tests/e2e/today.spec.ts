@@ -219,7 +219,10 @@ test('opening a decision marks it Under review for the team (v155: review_seen)'
   // the brief's record bar says so too
   await expect(page.getByTestId('brief-bar').getByTestId('status')).toHaveText('Under review')
   await page.goto('/today')
-  await page.getByRole('button', { name: 'View all 18 items' }).click()
+  // a fresh page: a click before React has hydrated it is lost (the full run caught it there)
+  const again = page.getByRole('button', { name: 'View all 18 items' })
+  await untilHydrated(again)
+  await again.click()
   await expect(rowsOf(page).filter({ hasText: 'Organic brief' }).getByTestId('status')).toHaveText('Under review')
 })
 

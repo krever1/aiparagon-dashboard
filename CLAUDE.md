@@ -112,7 +112,8 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   recaps for clients; Open file, the PDF, Open client folder), Make a deliverable (a meeting recap and next steps from a
   lead, a recorded call or an inquiry, through Catalyst · Meeting Prep), a recap being written followed for the team,
   and the recap reader (edit, copy, Save as PDF, mark ready, back to draft). Today's and Updates' links to Deliverables
-  open here now. See Canvas below.
+  open here now. See Canvas below. Fixed on the way: `today.spec.ts`'s Under review test clicked View all on a fresh
+  Today before React had hydrated it, so under a full run's load the click was lost; it waits now (`untilHydrated`).
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -1092,7 +1093,7 @@ signed-in teammate's token, as the current dashboard's do.
   Deliverables from Today (it opened over Today), and Today's and Updates' recap updates open the recap (they opened the
   list); a sign-up added as a lead keeps an empty name when it gave none (the old one saved its email as the name); the
   dialog reads the calls, the inquiries and the CRM on the server when it opens, and the server checks every pick again
-  before it writes.
+  before it writes; a double click on Write the recap sends one request.
 
 ## Pipeline
 - Notes for the later parts, from the map of the current pages: the old Company profile loaders write while they read
