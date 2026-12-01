@@ -6,6 +6,7 @@ import { RunsView } from '@/components/pipeline/runs-view'
 import { getCurrentUser } from '@/lib/auth'
 import { pageBySlug } from '@/lib/nav'
 import { loadRuns } from '@/lib/pipeline/runs-load'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('runs')
 
@@ -24,5 +25,11 @@ export default function Page() {
 async function Runs() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Fruns')
-  return <RunsView data={await loadRuns()} />
+  const data = await loadRuns()
+  return (
+    <>
+      <ReadTime />
+      <RunsView data={data} />
+    </>
+  )
 }

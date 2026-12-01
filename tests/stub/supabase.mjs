@@ -21,6 +21,7 @@
 // has none); hubspot-file-sync answers synced. e3-autofill fills New draft from what it is sent (Engine 3 · Auto-fill).
 // notion-proxy (databases, add) answers from the databases it shares and keeps what it added (GET/POST /__notion);
 // catalyst-hubspot-contact answers what HubSpot has for a contact (hubspotLive in fixtures.mjs).
+// catalyst-meeting-prep with kind recap (Make a deliverable) checks its lead, stage and notes as the workflow does.
 // asana-proxy (status, projects, users, tasks, create) answers as Integrations · Asana Proxy would: connected with a
 // workspace, projects and people, or not connected yet; it keeps the tasks it made and can stop after so many (once, so
 // Send the rest goes on): GET/POST /__asana.
@@ -515,6 +516,15 @@ http
             if (!ty.take) why.takeaway = 'The brief says buyers want a first step they can take this week.'
           }
           return send(res, 200, { ok: true, page: 'ct', format: body.format, start: body.start, filled, why, based_on: 'Buyers ask where to begin before what to buy', used, flags: [], model: 'stub' })
+        }
+        // Catalyst · Meeting Prep's recap (Canvas · Make a deliverable): as the workflow, 400 without a lead or a stage,
+        // for the placeholder email, or with no notes to write from; else started
+        if (name === 'catalyst-meeting-prep' && body.kind === 'recap') {
+          const lead = String(body.leadEmail || '').toLowerCase()
+          if (!lead || !body.stage) return send(res, 400, { ok: false, message: 'stub: a recap needs a lead and a stage' })
+          if (lead === 'contact@deltaadvisory.com') return send(res, 400, { ok: false, message: 'stub: not for the placeholder email' })
+          if (!String(body.transcript || '').trim()) return send(res, 400, { ok: false, message: 'stub: no notes, no recap' })
+          return send(res, 200, { ok: true, started: true, kind: 'recap' })
         }
         if (['870a1ffa-cbc6-4085-894a-6f3bc90a40f2', 'e1-custom-run-erica', 'catalyst-meeting-prep'].includes(name)) {
           return send(res, 200, { ok: true, started: true })

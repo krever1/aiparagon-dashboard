@@ -11,6 +11,7 @@ import { LEGACY_DASHBOARD_URL } from '@/lib/config'
 import { legacyUrl, pageBySlug } from '@/lib/nav'
 import { clientNames } from '@/lib/touchpoint/home'
 import { loadTeamTasks } from '@/lib/touchpoint/team-tasks-load'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('tasks')
 
@@ -33,6 +34,7 @@ async function Tasks() {
   const [data, team] = await Promise.all([loadTasks(), loadTeamTasks()])
   return (
     <>
+      <ReadTime />
       {/* v154: the team's own tasks, above the post-call to-dos */}
       <TeamTasksCard tasks={team.tasks} clients={clientNames(data.leads)} now={team.now} error={team.error} />
       <TasksView data={data} />

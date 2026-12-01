@@ -6,6 +6,7 @@ import { LandingView } from '@/components/pipeline/landing-view'
 import { getCurrentUser } from '@/lib/auth'
 import { pageBySlug } from '@/lib/nav'
 import { loadLanding } from '@/lib/pipeline/landing-load'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('landing-pages')
 
@@ -24,5 +25,11 @@ export default function Page() {
 async function Landing() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Flanding-pages')
-  return <LandingView data={await loadLanding()} />
+  const data = await loadLanding()
+  return (
+    <>
+      <ReadTime />
+      <LandingView data={data} />
+    </>
+  )
 }

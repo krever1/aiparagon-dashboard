@@ -5,6 +5,7 @@ import { pageMetadata } from '@/components/moving-page'
 import { TodayView } from '@/components/today/today-view'
 import { getCurrentUser } from '@/lib/auth'
 import { loadToday } from '@/lib/touchpoint/today-load'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('today')
 
@@ -20,5 +21,10 @@ async function Today() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Ftoday')
   const data = await loadToday(user.id)
-  return <TodayView data={data} name={user.name} />
+  return (
+    <>
+      <ReadTime />
+      <TodayView data={data} name={user.name} />
+    </>
+  )
 }

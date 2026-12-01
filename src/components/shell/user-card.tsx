@@ -1,5 +1,7 @@
 import Link from 'next/link'
+import { cache } from 'react'
 import { getCurrentUser } from '@/lib/auth'
+import { RailAvatar } from './rail-user'
 import { SignOutButton } from './sign-out'
 import { TimeZoneButton } from './time-zone-window'
 
@@ -14,9 +16,12 @@ function initials(name: string) {
     .join('')
 }
 
+/** The user card and the rail's avatar ask once per request. */
+const me = cache(getCurrentUser)
+
 /** Who is signed in, with Your account, Time zone (v160) and Sign out. Reads the session, so it streams in behind <Suspense>. */
 export async function UserCard() {
-  const user = await getCurrentUser()
+  const user = await me()
   if (!user) return null
   return (
     <div className="mt-2 flex items-center gap-1 border-t border-white/10 pt-3" data-testid="user-card">
@@ -37,4 +42,15 @@ export async function UserCard() {
 
 export function UserCardFallback() {
   return <div className="mt-2 h-[52px] border-t border-white/10" aria-hidden="true" />
+}
+
+/** The person at the foot of the icon rail (v163): their initials, opening the same choices as the user card. */
+export async function RailUser() {
+  const user = await me()
+  if (!user) return null
+  return <RailAvatar name={user.name} email={user.email} initials={initials(user.name)} />
+}
+
+export function RailUserFallback() {
+  return <div className="h-10 w-11" aria-hidden="true" />
 }
