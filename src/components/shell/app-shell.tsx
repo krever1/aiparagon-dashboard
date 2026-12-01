@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
+import { type ReactNode, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Menu, X } from 'lucide-react'
 import { Icon } from '@/components/icon'
@@ -8,36 +8,87 @@ import { Toaster } from '@/components/ui/toast'
 import { pageForPath, productOf } from '@/lib/nav'
 import { previousPlace, recordPlace, subscribePlaces, takeBack } from './back-store'
 import { FeedbackButton, FeedbackLayer } from './feedback'
+import { Rail, setRailCollapsed } from './rail'
 import { Sidebar } from './sidebar'
 
 /**
- * The frame every signed-in page sits in: the sidebar (a drawer on a phone) and the top bar, which says where you
- * are (product, then page). Both read the address inside <Suspense>: a page whose address is only known at request
- * time (a lead's page) still gets a static shell, with the sidebar closed until the address is known. Every other
- * page's address is known when it is built, so it never shows the fallback.
+ * The frame every signed-in page sits in: the sidebar and the top bar, which says where you are (product, then page)
+ * and when the page last read its data (the Live line). The sidebar has three bands (v163): below 900px a drawer; from
+ * 900 to 1199px the icon rail, whose Expand sidebar opens the full sidebar over the page, as the drawer does; from
+ * 1200px the full sidebar, which Collapse sidebar turns into the rail (kept in this browser). Which shows is CSS
+ * (`.ap-shell` in globals.css, with html[data-rail]), so the server's page is right before the browser takes over. Both
+ * read the address inside <Suspense>: a page whose address is only known at request time (a lead's page) still gets a
+ * static shell, with nothing open until the address is known.
  */
-export function AppShell({ userCard, children }: { userCard: ReactNode; children: ReactNode }) {
+export function AppShell({ userCard, railUser, live, children }: { userCard: ReactNode; railUser: ReactNode; live: ReactNode; children: ReactNode }) {
   const [drawer, setDrawer] = useState(false)
+  const opener = useRef<HTMLElement | null>(null)
+  const closeBtn = useRef<HTMLButtonElement>(null)
 
-  const sidebar = (onNavigate?: () => void) => (
-    <Suspense fallback={<Sidebar userCard={userCard} pathname={null} onNavigate={onNavigate} />}>
-      <RoutedSidebar userCard={userCard} onNavigate={onNavigate} />
-    </Suspense>
-  )
+  const openDrawer = () => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setDrawer(true)
+  }
+  /** closes it; the keyboard goes back to the button that opened it, unless a page was picked in it */
+  const closeDrawer = useCallback((back: unknown = false) => {
+    setDrawer(false)
+    if (back === true) opener.current?.focus()
+    opener.current = null
+  }, [])
+
+  // the drawer (or the sidebar over the page) takes the keyboard; Esc closes it, and it closes from 1200px wide
+  useEffect(() => {
+    if (!drawer) return
+    closeBtn.current?.focus()
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeDrawer(true)
+    }
+    const wide = window.matchMedia('(min-width: 1200px)')
+    const size = () => {
+      if (wide.matches) closeDrawer(false)
+    }
+    document.addEventListener('keydown', key)
+    wide.addEventListener('change', size)
+    return () => {
+      document.removeEventListener('keydown', key)
+      wide.removeEventListener('change', size)
+    }
+  }, [drawer, closeDrawer])
+
+  // Expand sidebar: from 1200px the collapse is undone; in the rail's band the full sidebar opens over the page
+  const expand = () => {
+    if (window.matchMedia('(min-width: 1200px)').matches) {
+      setRailCollapsed(false)
+      document.querySelector<HTMLElement>('[data-collapse]')?.focus()
+    } else openDrawer()
+  }
+  const collapse = () => {
+    setRailCollapsed(true)
+    document.querySelector<HTMLElement>('[data-expand]')?.focus()
+  }
 
   return (
-    <div className="min-h-screen min-[900px]:grid min-[900px]:grid-cols-[252px_minmax(0,1fr)]">
-      {/* sidebar: in the page from 900px, a drawer below */}
-      <div className="sticky top-0 hidden h-screen min-[900px]:block">{sidebar()}</div>
+    <div className="ap-shell">
+      {/* the full sidebar in the page, from 1200px wide (unless collapsed) */}
+      <div className="ap-side-full sticky top-0 h-screen">
+        <SidebarSlot userCard={userCard} onCollapse={collapse} />
+      </div>
+      {/* the icon rail, from 900 to 1199px wide, and from 1200px when collapsed */}
+      <div className="ap-side-rail sticky top-0 z-40 h-screen">
+        <Suspense fallback={<Rail pathname={null} user={railUser} onExpand={expand} />}>
+          <RoutedRail user={railUser} onExpand={expand} />
+        </Suspense>
+      </div>
       {drawer ? (
-        <div className="fixed inset-0 z-40 min-[900px]:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Close the menu" className="absolute inset-0 bg-[rgba(14,18,34,.36)]" onClick={() => setDrawer(false)} />
+        <div className="fixed inset-0 z-40 min-[1200px]:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <button type="button" aria-label="Close the menu" className="absolute inset-0 bg-[rgba(14,18,34,.36)]" onClick={() => closeDrawer(true)} />
           <div className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] shadow-pop">
-            {sidebar(() => setDrawer(false))}
+            <SidebarSlot userCard={userCard} onNavigate={closeDrawer} />
             <button
+              ref={closeBtn}
               type="button"
               aria-label="Close the menu"
-              onClick={() => setDrawer(false)}
+              onClick={() => closeDrawer(true)}
               className="absolute right-2 top-3 grid h-9 w-9 place-items-center rounded-[7px] text-side-ink hover:bg-white/[0.07] hover:text-white"
             >
               <X size={18} aria-hidden="true" />
@@ -51,7 +102,7 @@ export function AppShell({ userCard, children }: { userCard: ReactNode; children
           <button
             type="button"
             aria-label="Open the menu"
-            onClick={() => setDrawer(true)}
+            onClick={openDrawer}
             className="grid h-9 w-9 place-items-center rounded-sm text-ink-2 hover:bg-panel min-[900px]:hidden"
           >
             <Menu size={20} aria-hidden="true" />
@@ -63,7 +114,10 @@ export function AppShell({ userCard, children }: { userCard: ReactNode; children
           <Suspense fallback={null}>
             <Crumb />
           </Suspense>
-          <FeedbackButton />
+          <div className="ml-auto flex shrink-0 items-center gap-3">
+            {live}
+            <FeedbackButton />
+          </div>
         </header>
         <main id="main" className="w-full max-w-[1280px] px-4 py-6 sm:px-8 sm:py-8">
           {children}
@@ -77,8 +131,21 @@ export function AppShell({ userCard, children }: { userCard: ReactNode; children
   )
 }
 
-function RoutedSidebar({ userCard, onNavigate }: { userCard: ReactNode; onNavigate?: () => void }) {
-  return <Sidebar userCard={userCard} pathname={usePathname()} onNavigate={onNavigate} />
+/** The sidebar, in the page or in the drawer, reading the address inside <Suspense>. */
+function SidebarSlot({ userCard, onNavigate, onCollapse }: { userCard: ReactNode; onNavigate?: () => void; onCollapse?: () => void }) {
+  return (
+    <Suspense fallback={<Sidebar userCard={userCard} pathname={null} onNavigate={onNavigate} onCollapse={onCollapse} />}>
+      <RoutedSidebar userCard={userCard} onNavigate={onNavigate} onCollapse={onCollapse} />
+    </Suspense>
+  )
+}
+
+function RoutedSidebar({ userCard, onNavigate, onCollapse }: { userCard: ReactNode; onNavigate?: () => void; onCollapse?: () => void }) {
+  return <Sidebar userCard={userCard} pathname={usePathname()} onNavigate={onNavigate} onCollapse={onCollapse} />
+}
+
+function RoutedRail({ user, onExpand }: { user: ReactNode; onExpand: () => void }) {
+  return <Rail pathname={usePathname()} user={user} onExpand={onExpand} />
 }
 
 /** The top bar's "Catalyst › Lead pipeline". */

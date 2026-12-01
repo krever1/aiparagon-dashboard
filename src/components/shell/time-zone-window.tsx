@@ -30,6 +30,11 @@ export function TimeZoneButton({ className }: { className?: string }) {
   )
 }
 
+/** The window on its own, for the rail's avatar (v163), which opens it from its flyout. */
+export function TimeZoneWindowSaved({ onClose }: { onClose: () => void }) {
+  return <TimeZoneWindow raw={useSavedZoneRaw()} onClose={onClose} />
+}
+
 function TimeZoneWindow({ raw, onClose }: { raw: string | null; onClose: () => void }) {
   const router = useRouter()
   const setZone = useSetZone()

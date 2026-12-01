@@ -6,6 +6,7 @@ import { UpdatesView } from '@/components/today/updates-view'
 import { getCurrentUser } from '@/lib/auth'
 import { pageBySlug } from '@/lib/nav'
 import { loadToday } from '@/lib/touchpoint/today-load'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('updates')
 
@@ -25,5 +26,10 @@ async function Updates() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Fupdates')
   const data = await loadToday(user.id)
-  return <UpdatesView data={data} />
+  return (
+    <>
+      <ReadTime />
+      <UpdatesView data={data} />
+    </>
+  )
 }
