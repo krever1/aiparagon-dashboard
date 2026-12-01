@@ -1,6 +1,6 @@
 # AI Paragon internal dashboard (Next.js)
 
-Brief for Claude sessions in this repo. Last reviewed 2026-11-26.
+Brief for Claude sessions in this repo. Last reviewed 2026-12-01.
 
 ## What this is
 The AI Paragon Consulting Group team workspace: Touchpoint (home and tasks), Catalyst (clients and meetings),
@@ -105,8 +105,13 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 - Erica's three pending items from her Loom of Nov 29 and her homepage mockup (Dec 1, branch `nx/sidebar-tz-color`; the
   current dashboard's v160 to v162): each person's own time zone (Time zone in the user card, kept in their own
   ap_profiles row, every date drawn in it, the server too), the dark sidebar from her mockup with Updates as a page of
-  its own (`/updates`) and the sidebar's counts, and more colour on chips and tags (one tone map, her palette). Needs
-  migration `ap_profiles_time_zone` before release (see Gotchas). See Shell, Touchpoint and the palette below.
+  its own (`/updates`) and the sidebar's counts, and more colour on chips and tags (one tone map, her palette). Merged
+  into `dev` (PR #46) and released to production on Dec 1 (PR #47, `dev` into `main`, with everything else then on
+  `dev`). Migration `ap_profiles_time_zone` was applied on Dec 1. See Shell, Touchpoint and the palette below.
+- The icon rail and the Live line (Dec 1, branch `nx/rail-live`; the current dashboard's v163, from Erica's homepage
+  mockup, and its top bar line from v155 and v160): from 900 to 1199px wide the sidebar is an icon rail, from 1200px it
+  can be collapsed to the rail (kept in this browser), and the top bar says when the page last read its data ("Live ·
+  updated 4:07 PM PST"). See Shell below.
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Canvas, Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -123,53 +128,55 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 
 | Product | Pages | Status |
 |---|---|---|
-| Touchpoint | Today, with Take the tour | here (Touchpoint part 3 and the finishing PR, not released) |
-| Touchpoint | Today as the homepage: four numbers, Needs your attention, Latest updates (read and unread), Quick start (Customize), Pipeline changes, Recent agent runs, New task | here (v154, not released) |
-| Touchpoint | Tasks: Team tasks (tick, Open, done ones folded) | here (v154, not released) |
-| Touchpoint | Approvals: the date as a chip, each kind in its colour, New, Needs review, Under review (also on Today and a brief's record bar) | here (v155, not released) |
-| Touchpoint | Approvals: briefs, the Intel Tracker's replies, ad images, content drafts, failed requests, leads, comments | here (Touchpoint part 2 and the finishing PR, not released) |
-| Touchpoint | Approvals: a lead's stage document Ready for review, Mark reviewed | here (feedback round 1, not released) |
-| Touchpoint | Tasks (the post-call to-dos) | here (Touchpoint part 1) |
-| Touchpoint | Tasks: fold a call, remove a task with Undo | here (feedback round 1, not released) |
-| Touchpoint | Tasks: Select and Send to Notion, Folders and types | here (feedback round 2, not released) |
-| Touchpoint | Tasks: Send to Asana, the Asana card (Connect, Disconnect; the open Asana tasks stay in the current dashboard) | here (Send to Asana, not released) |
-| Touchpoint | Today: a new contact on a call; Approvals: feedback notes | here (feedback round 2, not released) |
-| Shell | Back in the top bar | here (feedback round 1, not released) |
-| Shell | Back in gold, "Back to <page>" from 1640px wide; dates the US way across the app | here (v155, not released) |
-| Shell | Feedback pins (the top bar's Feedback, All feedback) | here (feedback round 2, not released) |
-| Shell | Each person's own time zone (Time zone in the user card; every date and time drawn in it) | here (v160, not released) |
-| Shell | The dark sidebar from Erica's mockup: Touchpoint's pages with their counts, Your workspaces, Settings at the foot | here (v161, not released) |
-| Shell | More colour, less grey: one tone map (status, product, stage, call type) on every ported page, Erica's palette | here (v162, not released) |
-| Touchpoint | Updates (every update of the last 30 days, the search, read and unread shared with Today) | here (v161, not released) |
-| Catalyst | Calls: the Calendar tab, Folders and types, filing by people; a lead's HubSpot tab read live | here (feedback round 2, not released) |
-| Catalyst | Calls: ✎ rename a call in place (a suggested name), Open client folder | here (v157, not released) |
+| Touchpoint | Today, with Take the tour | here (Touchpoint part 3 and the finishing PR, in production) |
+| Touchpoint | Today as the homepage: four numbers, Needs your attention, Latest updates (read and unread), Quick start (Customize), Pipeline changes, Recent agent runs, New task | here (v154, in production) |
+| Touchpoint | Tasks: Team tasks (tick, Open, done ones folded) | here (v154, in production) |
+| Touchpoint | Approvals: the date as a chip, each kind in its colour, New, Needs review, Under review (also on Today and a brief's record bar) | here (v155, in production) |
+| Touchpoint | Approvals: briefs, the Intel Tracker's replies, ad images, content drafts, failed requests, leads, comments | here (Touchpoint part 2 and the finishing PR, in production) |
+| Touchpoint | Approvals: a lead's stage document Ready for review, Mark reviewed | here (feedback round 1, in production) |
+| Touchpoint | Tasks (the post-call to-dos) | here (Touchpoint part 1, in production) |
+| Touchpoint | Tasks: fold a call, remove a task with Undo | here (feedback round 1, in production) |
+| Touchpoint | Tasks: Select and Send to Notion, Folders and types | here (feedback round 2, in production) |
+| Touchpoint | Tasks: Send to Asana, the Asana card (Connect, Disconnect; the open Asana tasks stay in the current dashboard) | here (Send to Asana, in production) |
+| Touchpoint | Today: a new contact on a call; Approvals: feedback notes | here (feedback round 2, in production) |
+| Shell | Back in the top bar | here (feedback round 1, in production) |
+| Shell | Back in gold, "Back to <page>" from 1640px wide; dates the US way across the app | here (v155, in production) |
+| Shell | Feedback pins (the top bar's Feedback, All feedback) | here (feedback round 2, in production) |
+| Shell | Each person's own time zone (Time zone in the user card; every date and time drawn in it) | here (v160, in production) |
+| Shell | The dark sidebar from Erica's mockup: Touchpoint's pages with their counts, Your workspaces, Settings at the foot | here (v161, in production) |
+| Shell | More colour, less grey: one tone map (status, product, stage, call type) on every ported page, Erica's palette | here (v162, in production) |
+| Shell | The icon rail from 900 to 1199px wide (flyouts, counts, the person), Collapse sidebar from 1200px | here (v163, not released) |
+| Shell | The top bar's "Live · updated 4:07 PM PST": when the page last read its data, in the person's zone | here (v163, not released) |
+| Touchpoint | Updates (every update of the last 30 days, the search, read and unread shared with Today) | here (v161, in production) |
+| Catalyst | Calls: the Calendar tab, Folders and types, filing by people; a lead's HubSpot tab read live | here (feedback round 2, in production) |
+| Catalyst | Calls: ✎ rename a call in place (a suggested name), Open client folder | here (v157, in production) |
 | Catalyst | Overview, Lead pipeline (board, list, a lead's page), New run | here (in production) |
 | Catalyst | HubSpot contacts, Calls, a lead's Calls tab | here (in production) |
 | Catalyst | A lead's client proposal, What should change?, meeting prep charts, file uploads | here (in production) |
-| Catalyst | Run, or Run again, on every report of a lead's page | here (feedback round 1, not released) |
-| Catalyst | Meeting Types and Client Stages (Edit stages, each stage's and meeting type's setup, the team's own, a lead's stage checklist) | here (feedback round 3, not released) |
-| Catalyst | A lead's Files tab as the client workspace (folders, star, move, edit, delete, a file or a pasted transcript as a run's source) | here (feedback round 3, not released) |
-| Catalyst | The client workspace's Select and Send to Notion, In Notion and In Asana on each row | here (feedback round 4, not released) |
-| Catalyst | The client workspace's Send to Asana | here (Send to Asana, not released) |
-| Catalyst | The client workspace's preview panel (Preview, Details, Activity, the change log), "/" to search, folder suggestions for calls | here (v153, not released) |
-| Catalyst | Client 360 on the Overview, the Lead pipeline's two tabs, ✎ to rename a stage on the board, Edit stages' handle, every stage move logged (v154) | here (v156, not released) |
-| Catalyst | Inputs, the output template document and When it runs on a stage's and a meeting type's setup; the run question and New run ask for the inputs | here (v159, not released) |
+| Catalyst | Run, or Run again, on every report of a lead's page | here (feedback round 1, in production) |
+| Catalyst | Meeting Types and Client Stages (Edit stages, each stage's and meeting type's setup, the team's own, a lead's stage checklist) | here (feedback round 3, in production) |
+| Catalyst | A lead's Files tab as the client workspace (folders, star, move, edit, delete, a file or a pasted transcript as a run's source) | here (feedback round 3, in production) |
+| Catalyst | The client workspace's Select and Send to Notion, In Notion and In Asana on each row | here (feedback round 4, in production) |
+| Catalyst | The client workspace's Send to Asana | here (Send to Asana, in production) |
+| Catalyst | The client workspace's preview panel (Preview, Details, Activity, the change log), "/" to search, folder suggestions for calls | here (v153, in production) |
+| Catalyst | Client 360 on the Overview, the Lead pipeline's two tabs, ✎ to rename a stage on the board, Edit stages' handle, every stage move logged (v154) | here (v156, in production) |
+| Catalyst | Inputs, the output template document and When it runs on a stage's and a meeting type's setup; the run question and New run ask for the inputs | here (v159, in production) |
 | Canvas | Deliverables | current dashboard |
-| Pipeline | Intel Tracker | here (Pipeline part 1a, not released) |
-| Pipeline | Intel Tracker replies: who each account is, Draft replies, Why this post, Import LinkedIn connections | here (feedback round 3, not released) |
-| Pipeline | Overview, Market Intelligence Briefs | here (Pipeline part 1b, not released) |
-| Pipeline | Ad Strategist | here (Pipeline part 2a, not released) |
-| Pipeline | Runs & uploads; the upload, build-a-brief and ad copy windows; Read this ad | here (Pipeline part 2b, not released) |
-| Pipeline | The briefs' editor (Edit, Preview, Put back the agent's version) and Structure view | here (Pipeline part 2c, not released) |
-| Pipeline | Where an ad or a post came from, Save and the Saved filters, Build a brief with the saved ads and posts | here (v158, not released) |
-| Pipeline | Landing pages, with the preview of a page that is not live | here (Pipeline part 3a, not released) |
-| Pipeline | Ad Testing: Results, Leaderboard, Log a result, the Meta and LinkedIn sync line | here (Pipeline part 3b, not released) |
-| Pipeline | Ad Testing: the Strategy read (New read, Remember) and Import a CSV | here (Pipeline part 3c, not released) |
-| Pipeline | Content Transformation: Drafts (the review, Mark ready, What should change?, the library) and Ideas | here (Pipeline part 4a, not released) |
-| Pipeline | Content Transformation's New draft: the kinds, Paste, Read link, New idea, the details, the side, Generate | here (Pipeline part 4b, not released) |
-| Pipeline | Content Transformation's New draft: Upload (a file read here), Fathom call, Calls' Use as content source, Fill it in for me | here (Pipeline part 4c, not released) |
-| Pipeline | Content Transformation's New draft: the plan (the parts, the team's default) | here (Pipeline part 4d, not released) |
-| Pipeline | Content Transformation's New draft: What the briefs found (step 2) | here (Pipeline part 4e, not released) |
+| Pipeline | Intel Tracker | here (Pipeline part 1a, in production) |
+| Pipeline | Intel Tracker replies: who each account is, Draft replies, Why this post, Import LinkedIn connections | here (feedback round 3, in production) |
+| Pipeline | Overview, Market Intelligence Briefs | here (Pipeline part 1b, in production) |
+| Pipeline | Ad Strategist | here (Pipeline part 2a, in production) |
+| Pipeline | Runs & uploads; the upload, build-a-brief and ad copy windows; Read this ad | here (Pipeline part 2b, in production) |
+| Pipeline | The briefs' editor (Edit, Preview, Put back the agent's version) and Structure view | here (Pipeline part 2c, in production) |
+| Pipeline | Where an ad or a post came from, Save and the Saved filters, Build a brief with the saved ads and posts | here (v158, in production) |
+| Pipeline | Landing pages, with the preview of a page that is not live | here (Pipeline part 3a, in production) |
+| Pipeline | Ad Testing: Results, Leaderboard, Log a result, the Meta and LinkedIn sync line | here (Pipeline part 3b, in production) |
+| Pipeline | Ad Testing: the Strategy read (New read, Remember) and Import a CSV | here (Pipeline part 3c, in production) |
+| Pipeline | Content Transformation: Drafts (the review, Mark ready, What should change?, the library) and Ideas | here (Pipeline part 4a, in production) |
+| Pipeline | Content Transformation's New draft: the kinds, Paste, Read link, New idea, the details, the side, Generate | here (Pipeline part 4b, in production) |
+| Pipeline | Content Transformation's New draft: Upload (a file read here), Fathom call, Calls' Use as content source, Fill it in for me | here (Pipeline part 4c, in production) |
+| Pipeline | Content Transformation's New draft: the plan (the parts, the team's default) | here (Pipeline part 4d, in production) |
+| Pipeline | Content Transformation's New draft: What the briefs found (step 2) | here (Pipeline part 4e, in production) |
 | Pipeline | Content Transformation's New draft: video and audio | current dashboard |
 | Pipeline | Marketing Generation | current dashboard |
 | Atlas | Knowledge base, Files, Company profile, Templates | current dashboard |
@@ -232,8 +239,10 @@ signed-in teammate's token, as the current dashboard's do.
   signed out again), then `setPassword` (`updateUser`; at least 8 characters, typed twice). An expired or used link
   (`#error=...`) says so; opened with no link, the page says where links come from, or shows the form to a teammate
   already signed in. `src/components/auth-layout.tsx` is the sign-in pages' frame.
-- `src/components/shell`: the sidebar, the top bar (Back, product, then page) and the user card. Below 900px wide the
-  sidebar is a drawer (the same sidebar).
+- `src/components/shell`: the sidebar, the icon rail, the top bar (Back, product, then page, then the Live line and
+  Feedback) and the user card. Three bands (v163; `.ap-shell`, `.ap-side-full` and `.ap-side-rail` in globals.css):
+  below 900px wide the sidebar is a drawer (the same sidebar); from 900 to 1199px the icon rail; from 1200px the full
+  sidebar, or the rail when the person collapsed it. Which shows is CSS, so the server's page is already right.
 - The sidebar (v161, Erica's homepage mockup; `sidebar.tsx`, `nav-counts.ts`, GET /api/nav): deep navy (`--color-navy`
   and the `side-*` tokens in globals.css, every word 4.5:1 or more on it, the small lines too), the brand at the top (the
   logo on a gold edge, AI PARAGON, YOUR CONNECTED WORKSPACE), Touchpoint's pages first as links (Today, Approvals,
@@ -249,6 +258,53 @@ signed-in teammate's token, as the current dashboard's do.
   sidebar asks GET /api/nav (the same reads as Today, `navCountsOf` in `updates.ts`) 0.8 s after the page settles, at
   most once a minute, and every 5 minutes while the tab is visible. Approvals' count comes as keys, so the browser takes
   its own skips off. Sign out clears them.
+- The icon rail (v163, Erica's homepage mockup; `rail.tsx`, `rail-user.tsx`, `src/lib/rail.ts`): a 68px navy column
+  (the sidebar's tokens): the brand tile, Expand sidebar, Touchpoint's four pages as icons (Today, Approvals, Tasks,
+  Updates), a thin line where YOUR WORKSPACES was, the four products' icons, then at the foot Settings and the person
+  (their initials). The page you are on (or its product's icon) has the gold bar at the rail's left edge and the light
+  gold. Counts are a bubble on the icon's top-right corner, none for 0, Approvals' gold (#cfb075 with navy words), the
+  others slate (#3b5b70 with white), both 4.5:1 or more; the icon's name says the count ("Approvals, 7 waiting", "Tasks,
+  0 open"), from the same `useCounts` as the sidebar (`nav-counts.ts`). Every icon has a tooltip to its right (its name
+  with the count; a product's line under it; the person's email), on hover and on focus, and the light gold focus ring;
+  ↑ ↓ Home End go from icon to icon in the order drawn. A product's icon (and Settings, and the person) is a disclosure
+  (`aria-expanded`, `aria-controls`; its line is its description) opening a flyout to its right, kept on screen: the
+  product's name and line, then its pages as links (the current one marked); Enter opens it and stays on the icon, Tab
+  goes in, → opens it with the keyboard on its first page, ↑ ↓ go row to row, ← or Esc close it, as do a click outside
+  and picking a page, and the keyboard goes back to the icon (after a click outside, only when the click landed on
+  nothing that takes the keyboard). One open at a time; a new page, a resize or scrolling the rail closes it. The
+  person's flyout: their name and email, Time zone (the user card's window; closing it puts the keyboard back on the
+  person), Your account and Sign out; on Your account the person has the gold bar. From 900 to 1199px Expand sidebar
+  opens the full sidebar over the page: the drawer (the same dialog, Menu, hidden from 1200px), the page dimmed and not
+  moving, Esc or a click outside closing it, the keyboard going in and back to the button that opened it, and growing
+  past 1200px closes it. From 1200px the full sidebar has Collapse sidebar beside the brand (whose line is 8.5px so it
+  fits, as in the current dashboard), which turns it into the rail, kept in localStorage `ap.next.rail` ('1'); the
+  root layout's inline script (`RAIL_SCRIPT`) puts `data-rail` on `<html>` before the first paint, so a collapsed
+  sidebar never flashes open (`<html>` has `suppressHydrationWarning`). The rail's Expand sidebar then undoes it.
+- The top bar's Live line (the current dashboard's v155 and v160 `apSetStatus`; here v163; `live.tsx`, `live-store.ts`,
+  `live-now.tsx`, `read-time.tsx`, `src/lib/live.ts`): a green dot, then "Live · updated 4:07 PM PST" from 1440px wide,
+  "Live · 4:07 PM PST" below, hidden on a phone (under 640px). It is when the page on screen last read its data, not a
+  clock, in the person's zone with the zone's short name (Automatic too: "GMT+9"). Its hover: "The data on this page
+  was last read at 4:07 PM PST. Times are in Pacific Time (America/Los_Angeles). Change it with Time zone in the user
+  card."; Automatic says "…(Asia/Tokyo), this computer’s zone. Change it …", as the current dashboard does. The time is
+  each address's own: what its page said with `<ReadTime />` (the server's time of the read the page is showing),
+  else when the address was arrived at in this tab (a page not moved yet), else, on the first page, the time the server
+  drew it (`LiveNow`, a `<Suspense>` hole of the (app) layout, so the server's page already has it: in UTC, or the
+  saved zone, as the dates are). A page Next keeps alive shows its own time again when it comes back. The `<time>` has
+  the read's ISO time in `datetime`. Sign out clears them.
+- How a page gives the Live line its read time: a ported page renders `<ReadTime />` (`src/components/shell/read-time.tsx`,
+  a Server Component) in its data component, beside its view, after its read: `return <><ReadTime /><XView data={data}
+  /></>`. It takes the server's time (`readClock`, after `connection()`) when that part draws, so every
+  `router.refresh()` (the check-back timers, Today's and Updates' 10-minute reads, Calls' new-call check, a saved time
+  zone) moves the line on, and its client half (`ReadTimeMark`) says it for the page's address. A page without it counts
+  from when it arrived. Every ported page has one; a page ported later (Canvas next) adds it.
+- Changed on purpose in v163 (reported to Kser): the rail band is 900 to 1199px (the current dashboard's drawer stops at
+  861px, so its rail starts there); the drawer now closes on Esc and takes the keyboard (to its close button, and back
+  to the button that opened it after), with no change to how it looks; a count of 0 still says it in the icon's name
+  ("Tasks, 0 open"), as the sidebar's title does; the Live line is not a button (the current dashboard's pill read every
+  table again on a click; here each page reads again on its own timers) and has no Sample data or error state (a page
+  whose read fails says so in its own card); its time is the page's own read, so it can differ from page to page (the
+  current dashboard has one load for every page); its hover names the user card's Time zone (the current dashboard
+  says "Change it in Your account").
 - Each person's own time zone (v160; `src/lib/tz.ts` pure rules, `tz-load.ts`, `src/components/ui/time-zone.tsx`,
   `src/components/shell/time-zone-window.tsx`, `saveTimeZone` in `src/app/(app)/account/actions.ts`): Time zone (the
   globe beside Sign out in the user card) opens a small window: Automatic (this computer: its zone), the US zones first
@@ -865,8 +921,8 @@ signed-in teammate's token, as the current dashboard's do.
     (`dateTimeText`), "Nov 20 to 21" (`spanText`), 12-hour times. No en-GB is left in `src`.
   - Back (`app-shell.tsx`) is filled in gold, and from 1640px wide says where it goes ("Back to Today"; `back-to`,
     `back-word` in the tests).
-  - Not ported: the current dashboard's top bar "Live · updated 4:07 PM" (v160 adds the zone's short name there). This
-    app's top bar has no live indicator.
+  - The current dashboard's top bar "Live · updated 4:07 PM PST" (v155, v160) came over in v163: see the Live line
+    under How it is put together.
 - Today, Erica's homepage since v154 (`home.ts` pure rules, `today-load.ts`, `prefs.ts`, `src/components/today/today-view.tsx`
   and `team-tasks.tsx`, `src/app/(app)/today`, `src/app/api/today/route.ts`; v154Html as v155 left it, with the older
   parts below):
@@ -1791,6 +1847,15 @@ signed-in teammate's token, as the current dashboard's do.
   know, no profile row); `updates.spec.ts` the dark sidebar (its counts against Today's tiles, the contrast of every word
   on the navy measured in the page, the focus ring, a page that does not say its counts, a skip on Approvals) and the
   Updates page (read and unread shared with Today, the search, the category, Mark all read in ap_prefs, a phone);
+  `rail.spec.ts` the icon rail (v163: the bands at 390, 899, 900, 1024, 1100, 1150, 1199, 1200 and 1280 wide, where the
+  page starts and no sideways scroll on the busier pages, the icons in the order drawn with their names and counts
+  against Today's tiles, the gold bar, the bubbles' colour, place and contrast and no 0, the tooltips, the focus ring,
+  the arrow keys, the flyouts by mouse and keyboard (Esc, a click outside, ←, →, a page picked, one at a time), the
+  person's flyout, Expand sidebar over the page, Collapse sidebar kept and set before the app's script runs (its
+  scripts blocked), and the phone's drawer as before) and `live.spec.ts` the top bar's Live line (the browser in Tokyo:
+  a saved zone and Automatic, its words at 1440, 1280 and 1024, hidden on a phone, the hover, the server's HTML already
+  in the zone, no hydration errors, Today's 10-minute read moving it on under the page's clock, a new zone at once, a
+  page not moved yet counting from its arrival and a page kept alive keeping its own);
   `tone-logic.spec.ts` (without a browser: what each colour means, the palette's contrast from globals.css) and
   `colour.spec.ts` the colours on Today, Updates, Approvals, Calls, the Lead pipeline and Content Transformation, every
   coloured chip on them measured at 4.5:1 or more; `intel-logic.spec.ts` (without a browser) and `intel.spec.ts`
@@ -2072,9 +2137,10 @@ signed-in teammate's token, as the current dashboard's do.
   page alive, panel and all, so Back would find it open).
 - A column header's accessible name takes in its info button's label ("Brief copy" holds "Captured in brief
   version"), so a test that checks a header's words reads its text (`filter({ hasText })`), not its name.
-- Each person's time zone is `ap_profiles.time_zone`, a column migration `ap_profiles_time_zone` adds (`alter table
-  public.ap_profiles add column if not exists time_zone text check (time_zone is null or length(time_zone) between 1
-  and 64);`). Until it runs, the read fails quietly (Automatic) and saving says "Could not save your time zone: …".
+- Each person's time zone is `ap_profiles.time_zone`, added by migration `ap_profiles_time_zone` (applied on Dec 1:
+  `alter table public.ap_profiles add column if not exists time_zone text check (time_zone is null or length(time_zone)
+  between 1 and 64);`). A database without the column reads as Automatic, quietly, and saving says "Could not save your
+  time zone: …".
 - Anything that shows a date or a time takes `useTz()` (a component) or the zone passed down, never `hydrated ?
   undefined : 'UTC'` and never the Date's own local methods (`getHours`, `getDate`): with a zone saved, the browser's
   own zone is the wrong one. `useTz()` reads a promise from the (app) layout with `use()`, so it suspends while the
@@ -2086,6 +2152,16 @@ signed-in teammate's token, as the current dashboard's do.
 - The sidebar asks GET /api/nav on every page that does not say its counts, which reads what Today reads (Fathom's first
   page too). A test that checks every read a page makes answers that route itself (`page.route('**/api/nav', …)`), as
   catalyst.spec's does, and leaves ap_profiles out (the layout reads it on every page).
+- The full sidebar and the icon rail are both in the page, one hidden by CSS (v163). `getByRole` skips the hidden one,
+  so `getByRole('navigation', { name: 'Main' })` is the full sidebar from 1200px and the rail from 900 to 1199px, but
+  `getByTestId` does not: the rail has test ids of its own (`rail`, `rail-count-*`, `rail-avatar`, `rail-bar`,
+  `rail-tip`) and leaves the sidebar's (`nav-count-*`, `user-card`) alone. A test at 900 to 1199px wide sees the rail,
+  not the sidebar. The rail's flyouts and tooltips are `position: fixed`, so its sticky box has `z-40`, above the top
+  bar (z-30) and the page; something new in the sidebar that should also be in the rail goes in `rail.tsx` (the
+  products and their pages come from `nav.ts` on their own).
+- The Live line's time comes from each page's `<ReadTime />` (see How it is put together): a page ported without it
+  shows when it arrived, which looks right but never moves on with the page's own reads. Its tests compare the
+  `<time>`'s `datetime`, not the minute shown: the server's clock is the real one, whatever the page's clock says.
 - A chip that means something takes a tone from `src/components/ui/tone.tsx` (and `data-tone`, which colour.spec
   reads); a stage's name is a `StageChip`. colour.spec measures every `[data-tone]`, `[data-stage-color]` and status pill
   on the pages it opens, so a new tone colour that reads under 4.5:1 fails it.
