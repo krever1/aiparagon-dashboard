@@ -76,7 +76,8 @@ export function DeliverablesView({ data }: { data: DeliverablesData }) {
 
   const R = data.rows
   const n1 = R.filter((r) => r.src === 'e1').length
-  const n3 = R.length - n1 + live.length
+  // every number counts finished reports, as the status line does; a recap being written is said apart (v164)
+  const n3 = R.length - n1
   const list = [...runRows(live, tab, q), ...shownRows(R, tab, q)]
   const pick = (t: DlTab) => {
     setMore(PER)
@@ -108,7 +109,7 @@ export function DeliverablesView({ data }: { data: DeliverablesData }) {
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2" data-testid="dl-strip">
-        <StripTile n={R.length + live.length} label="reports" active={tab === 'all'} onClick={() => pick('all')} />
+        <StripTile n={R.length} label="reports" active={tab === 'all'} onClick={() => pick('all')} />
         <StripTile n={n3} label="for clients" active={tab === 'clients'} onClick={() => pick('clients')} />
         <StripTile n={n1} label="from Catalyst" active={tab === 'catalyst'} onClick={() => pick('catalyst')} />
       </div>
@@ -119,7 +120,7 @@ export function DeliverablesView({ data }: { data: DeliverablesData }) {
         <Tabs
           label="Show"
           tabs={[
-            { key: 'all' as DlTab, label: 'All', count: R.length + live.length },
+            { key: 'all' as DlTab, label: 'All', count: R.length },
             { key: 'clients' as DlTab, label: 'For clients', count: n3 },
             { key: 'catalyst' as DlTab, label: 'Catalyst', count: n1 },
           ]}

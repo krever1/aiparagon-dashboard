@@ -111,13 +111,15 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 - The icon rail and the Live line (Dec 1, branch `nx/rail-live`; the current dashboard's v163, from Erica's homepage
   mockup, and its top bar line from v155 and v160): from 900 to 1199px wide the sidebar is an icon rail, from 1200px it
   can be collapsed to the rail (kept in this browser), and the top bar says when the page last read its data ("Live ·
-  updated 4:07 PM PST"). See Shell below.
+  updated 4:07 PM PST"). Merged into `dev` (PR #49) and released to production on Dec 1 (PR #51, `dev` into `main`).
+  See Shell below.
 - Canvas (Dec 1, branch `nx/canvas-deliverables`; the current dashboard's v115, v132, v148 and v157; Kser asked for it
   as the last Next.js gap from Erica's notes of Nov 29): Deliverables with the reports only (Catalyst's documents and the
   recaps for clients; Open file, the PDF, Open client folder), Make a deliverable (a meeting recap and next steps from a
   lead, a recorded call or an inquiry, through Catalyst · Meeting Prep), a recap being written followed for the team,
   and the recap reader (edit, copy, Save as PDF, mark ready, back to draft). Today's and Updates' links to Deliverables
-  open here now. See Canvas below. Fixed on the way: `today.spec.ts`'s Under review test clicked View all on a fresh
+  open here now. Merged into `dev` (PR #50) and released to production on Dec 1 (PR #51). See Canvas below. Fixed on
+  the way: `today.spec.ts`'s Under review test clicked View all on a fresh
   Today before React had hydrated it, so under a full run's load the click was lost; it waits now (`untilHydrated`).
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
@@ -152,8 +154,8 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Shell | Each person's own time zone (Time zone in the user card; every date and time drawn in it) | here (v160, in production) |
 | Shell | The dark sidebar from Erica's mockup: Touchpoint's pages with their counts, Your workspaces, Settings at the foot | here (v161, in production) |
 | Shell | More colour, less grey: one tone map (status, product, stage, call type) on every ported page, Erica's palette | here (v162, in production) |
-| Shell | The icon rail from 900 to 1199px wide (flyouts, counts, the person), Collapse sidebar from 1200px | here (v163, not released) |
-| Shell | The top bar's "Live · updated 4:07 PM PST": when the page last read its data, in the person's zone | here (v163, not released) |
+| Shell | The icon rail from 900 to 1199px wide (flyouts, counts, the person), Collapse sidebar from 1200px | here (v163, in production) |
+| Shell | The top bar's "Live · updated 4:07 PM PST": when the page last read its data, in the person's zone | here (v163, in production) |
 | Touchpoint | Updates (every update of the last 30 days, the search, read and unread shared with Today) | here (v161, in production) |
 | Catalyst | Calls: the Calendar tab, Folders and types, filing by people; a lead's HubSpot tab read live | here (feedback round 2, in production) |
 | Catalyst | Calls: ✎ rename a call in place (a suggested name), Open client folder | here (v157, in production) |
@@ -168,7 +170,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Catalyst | The client workspace's preview panel (Preview, Details, Activity, the change log), "/" to search, folder suggestions for calls | here (v153, in production) |
 | Catalyst | Client 360 on the Overview, the Lead pipeline's two tabs, ✎ to rename a stage on the board, Edit stages' handle, every stage move logged (v154) | here (v156, in production) |
 | Catalyst | Inputs, the output template document and When it runs on a stage's and a meeting type's setup; the run question and New run ask for the inputs | here (v159, in production) |
-| Canvas | Deliverables (reports only, Open file, PDF, Open client folder), Make a deliverable (a meeting recap), the recap reader | here (Canvas, not released) |
+| Canvas | Deliverables (reports only, Open file, PDF, Open client folder), Make a deliverable (a meeting recap), the recap reader | here (Canvas, in production) |
 | Pipeline | Intel Tracker | here (Pipeline part 1a, in production) |
 | Pipeline | Intel Tracker replies: who each account is, Draft replies, Why this post, Import LinkedIn connections | here (feedback round 3, in production) |
 | Pipeline | Overview, Market Intelligence Briefs | here (Pipeline part 1b, in production) |
@@ -303,7 +305,7 @@ signed-in teammate's token, as the current dashboard's do.
   /></>`. It takes the server's time (`readClock`, after `connection()`) when that part draws, so every
   `router.refresh()` (the check-back timers, Today's and Updates' 10-minute reads, Calls' new-call check, a saved time
   zone) moves the line on, and its client half (`ReadTimeMark`) says it for the page's address. A page without it counts
-  from when it arrived. Every ported page has one; a page ported later (Canvas next) adds it.
+  from when it arrived. Every ported page has one; a page ported later adds it, as Deliverables did.
 - Changed on purpose in v163 (reported to Kser): the rail band is 900 to 1199px (the current dashboard's drawer stops at
   861px, so its rail starts there); the drawer now closes on Esc and takes the keyboard (to its close button, and back
   to the button that opened it after), with no change to how it looks; a count of 0 still says it in the icon's name
@@ -1094,7 +1096,9 @@ signed-in teammate's token, as the current dashboard's do.
     three numbers (reports, for clients, from Catalyst) and the tabs All, For clients and Catalyst (`?tab=clients`,
     `?tab=catalyst`; the current dashboard's words `canvas` and `e1` work, its old Calls tab is All), the search (the
     deliverable, its category and its client), 40 at a time with Show more, and "Reports only. Call write-ups are on
-    Calls, filed in each client’s folder." with Calls linked.
+    Calls, filed in each client’s folder." with Calls linked. The numbers and the tab counts are finished reports only, as
+    the status line counts them; a recap being written is said apart, in "N recaps being written" and its own Writing…
+    row (v164, Dec 1, the same in both apps: they counted it as a report, so "11 reports" sat beside a 12).
 - Make a deliverable (v148; `make-dialog.tsx`, `makeChoices` and `writeRecap` in `src/app/(app)/deliverables/actions.ts`):
   the header's button, or `?make=1` once (Today's Write a meeting recap; `&lead=<lead>` picks the client, Run a
   deliverable's recap). The dialog reads when it opens: the leads by name (never the anonymizer's placeholder), Fathom's
