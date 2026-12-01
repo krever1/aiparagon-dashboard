@@ -518,7 +518,8 @@ export function feed(x: FeedInput): FeedItem[] {
       icon: 'file',
       title: d.doc + ' ready for ' + w.name,
       sub: [w.company, 'Written by Catalyst'].filter(Boolean).join(' · '),
-      go: d.canvas ? { href: x.legacy('deliverables'), out: true } : leadGo(w.lead, d.tab),
+      // a meeting recap opens in Deliverables' reader (Canvas is here since Dec 1)
+      go: d.canvas ? { href: '/deliverables?recap=' + encodeURIComponent(o.id) } : leadGo(w.lead, d.tab),
       // v162: waiting for a person to read it is amber, as every "needs review" is
       status: ['warn', 'To review'],
       ...(d.cat === 'docs' && d.tab && x.stages.some((s) => s.key === d.tab) ? { stage: d.tab } : {}),
@@ -696,7 +697,7 @@ export const QUICK: Record<QuickKey, { icon: QuickIcon; label: string; sub: stri
   deliverable: { icon: 'file', label: 'Run a deliverable', sub: 'Catalyst · Client documents', go: { open: 'deliverable' } },
   campaign: { icon: 'rocket', label: 'Make an ad campaign', sub: 'Pipeline · Marketing Generation', go: { legacy: 'marketing-generation' } },
   doc: { icon: 'upload', label: 'Add a client document', sub: 'Catalyst · Client files', go: { open: 'doc' } },
-  recap: { icon: 'msg', label: 'Write a meeting recap', sub: 'Canvas · Deliverables', go: { legacy: 'deliverables' } },
+  recap: { icon: 'msg', label: 'Write a meeting recap', sub: 'Canvas · Deliverables', go: { href: '/deliverables?make=1' } },
   task: { icon: 'check', label: 'New task', sub: 'Touchpoint · Tasks', go: { open: 'task' } },
   post: { icon: 'repeat', label: 'Turn content into a post', sub: 'Pipeline · Content Transformation', go: { href: '/content-transformation?src=upload' } },
   landing: { icon: 'layers', label: 'Put a landing page live', sub: 'Pipeline · Landing pages', go: { href: '/landing-pages?new=1' } },

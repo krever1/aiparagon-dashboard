@@ -219,7 +219,10 @@ test('opening a decision marks it Under review for the team (v155: review_seen)'
   // the brief's record bar says so too
   await expect(page.getByTestId('brief-bar').getByTestId('status')).toHaveText('Under review')
   await page.goto('/today')
-  await page.getByRole('button', { name: 'View all 18 items' }).click()
+  // a fresh page: a click before React has hydrated it is lost (the full run caught it there)
+  const again = page.getByRole('button', { name: 'View all 18 items' })
+  await untilHydrated(again)
+  await again.click()
   await expect(rowsOf(page).filter({ hasText: 'Organic brief' }).getByTestId('status')).toHaveText('Under review')
 })
 
@@ -410,7 +413,8 @@ test('Run a deliverable and Add a client document start from Today', async ({ pa
   await expect(docSel.locator('option').last()).toHaveText('Meeting recap and next steps · Canvas')
   await docSel.selectOption({ label: 'Meeting recap and next steps · Canvas' })
   await expect(d.getByTestId('recap-note')).toBeVisible()
-  await expect(d.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', LEGACY + '/deliverables')
+  // Make a deliverable opens on Deliverables here, with the client picked (Canvas moved on Dec 1)
+  await expect(d.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', /^\/deliverables\?make=1&lead=nia-new-[0-9a-f]{10}$/)
   await client.selectOption({ label: 'Ria Review · Review Example LLC' })
   await docSel.selectOption({ index: 2 })
   await d.getByRole('button', { name: 'Continue' }).click()

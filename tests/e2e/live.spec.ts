@@ -115,12 +115,12 @@ test('each page has its own time: a page kept alive shows its read again; a page
   await signIn(page, '/calls')
   const calls = await readAt(page)
   expect(Math.abs(calls - Date.now())).toBeLessThan(60_000)
-  // Canvas is still in the current dashboard: its page says nothing, so the line counts from when it arrived
+  // Atlas is still in the current dashboard: its page says nothing, so the line counts from when it arrived
   const side = page.getByRole('navigation', { name: 'Main' })
-  await untilHydrated(side.locator('button[data-product="canvas"]'))
-  await side.locator('button[data-product="canvas"]').click()
-  await side.getByRole('link', { name: 'Deliverables' }).click()
-  await expect(page).toHaveURL(/\/deliverables$/)
+  await untilHydrated(side.locator('button[data-product="atlas"]'))
+  await side.locator('button[data-product="atlas"]').click()
+  await side.getByRole('link', { name: 'Knowledge base' }).click()
+  await expect(page).toHaveURL(/\/knowledge-base$/)
   await expect.poll(async () => Math.abs((await readAt(page)) - fake)).toBeLessThan(5 * 60_000)
   await expect(live(page)).toHaveText('Live · ' + liveTime(await readAt(page), LA), { useInnerText: true })
   // back on Calls, its own read (kept, or read again), never the arrival
