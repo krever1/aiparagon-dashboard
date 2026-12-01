@@ -118,7 +118,8 @@ export function callItems(
       kind: 'call',
       key: 'call:' + c.id,
       id: c.id,
-      title: c.title,
+      // the team's name for the call, else Fathom's (as Calls shows it)
+      title: m?.title || c.title,
       start: c.start,
       minutes: a && b && b > a ? Math.round((b - a) / 60000) : 0,
       leadId: lead.id,

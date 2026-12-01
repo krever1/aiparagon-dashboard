@@ -81,7 +81,7 @@ test('names: a newer format by its own name, kinds and their words, hooks or sub
   expect(madeFrom(one(DR.post))).toBe('Article → Thought leadership')
   expect(madeFrom(one(DR.idea))).toBe('New idea → Newsletter')
   expect(madeFrom(one(DR.deck))).toBe('Document or report → Presentation deck')
-  expect(draftLine(one(DR.idea), '11 Nov')).toBe('Newsletter · 11 Nov · from an idea')
+  expect(draftLine(one(DR.idea), 'Nov 11')).toBe('Newsletter · Nov 11 · from an idea')
 })
 
 test('where a draft belongs: one made from the briefs is Marketing Generation’s, by its own source or its request’s', () => {
@@ -169,7 +169,7 @@ test('the source line, the body as paragraphs or cards, and what Copy and Downlo
 test('how a draft was made: what it pulled out, which brief led, the briefs’ days, the house settings', () => {
   const d = one(DR.post)
   const req = reqs().find((r) => r.id === RQ.post)
-  const m = madeOf(d, req, (k, run) => (k === 'org' && run === 'intel_run_c' ? '10 Nov' : ''))
+  const m = madeOf(d, req, (k, run) => (k === 'org' && run === 'intel_run_c' ? 'Nov 10' : ''))
   expect(m.heading).toBe('Your article, packaged with the market briefs')
   expect(m.lead).toBe('The organic brief led the packaging, the ad brief supported it. Every claim comes from your source.')
   expect(m.you).toEqual({
@@ -177,7 +177,7 @@ test('how a draft was made: what it pulled out, which brief led, the briefs’ d
     text: 'Pulled out: 3 ideas · 2 stories · 1 framework · 1 quote',
     items: ['Our three-step intake cuts a week from onboarding', 'A client story: the filing that waited ten days'],
   })
-  expect(m.org).toEqual({ led: true, day: '10 Nov', text: 'Approved at the time.', items: ['Lead with the week buyers lose', 'Name the cost before the fix'] })
+  expect(m.org).toEqual({ led: true, day: 'Nov 10', text: 'Approved at the time.', items: ['Lead with the week buyers lose', 'Name the cost before the fix'] })
   // a brief not found reads as an earlier one
   expect(m.ads).toMatchObject({ led: false, day: 'Earlier brief', text: 'Not approved yet at the time, so it was the newest instead.' })
   expect(m.house).toBe('2 house rules · template “LinkedIn post” · 1 knowledge base document · 2 asks from earlier drafts')

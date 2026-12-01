@@ -73,7 +73,7 @@ export async function fathomTranscript(id: string): Promise<string> {
   return (j.transcript ?? []).map((l) => (l.speaker ? str(l.speaker) + ': ' : '') + str(l.text)).join('\n').trim()
 }
 
-type Meta = { call_id: string; lead_email?: string | null; lead_stage?: string | null; guests?: unknown; meeting_type?: string | null }
+type Meta = { call_id: string; title?: string | null; lead_email?: string | null; lead_stage?: string | null; guests?: unknown; meeting_type?: string | null }
 
 /** Who was on a call: the guests set on Calls, else Fathom's invitees without the person who recorded it. */
 function guestsOf(c: FathomCall, m: Meta | undefined): string[] {
@@ -97,7 +97,7 @@ export async function callsOfLead(supabase: Supa, lead: Lead): Promise<{ calls: 
   }
   const meta = new Map<string, Meta>()
   if (list.length) {
-    const { data } = await supabase.from('call_meta').select('call_id,lead_email,lead_stage,guests,meeting_type').in('call_id', list.map((c) => c.id))
+    const { data } = await supabase.from('call_meta').select('call_id,title,lead_email,lead_stage,guests,meeting_type').in('call_id', list.map((c) => c.id))
     for (const m of (data ?? []) as Meta[]) meta.set(str(m.call_id), m)
   }
   const em = leadEmails(lead).map(lower)
@@ -113,7 +113,8 @@ export async function callsOfLead(supabase: Supa, lead: Lead): Promise<{ calls: 
       return {
         id: c.id,
         start: c.start,
-        title: c.title,
+        // the team's name for the call (call_meta.title, v157), else Fathom's
+        title: str(meta.get(c.id)?.title).trim() || c.title,
         stage: str(meta.get(c.id)?.lead_stage),
         type: str(meta.get(c.id)?.meeting_type),
         minutes: a && b && b > a ? Math.round((b - a) / 60000) : 0,
@@ -434,14 +435,23 @@ export async function fileUsed(supabase: Supa, lead: Lead, g: Gathered | null, s
 }
 
 /** Starts the stage's workflow, only that stage: Meeting Prep with v145's sections and purpose for a meeting prep stage. */
-export async function startStage(lead: Lead, outs: OutRow[], st: Stage, note: string, g: Gathered | null, config: CatalystConfig = EMPTY_CONFIG) {
+export async function startStage(
+  lead: Lead,
+  outs: OutRow[],
+  st: Stage,
+  note: string,
+  g: Gathered | null,
+  config: CatalystConfig = EMPTY_CONFIG,
+  teamInputs = '',
+) {
   const stage = st.key
   if (stage === 'research') {
     const c = g?.crm
     const l = c
       ? { ...lead, prospect_title: lead.prospect_title || c.job_title || '', company_name: lead.company_name || c.company || '', website: c.website || '' }
       : lead
-    return startN8n(RUN_HOOKS.full, researchBody(l))
+    // what the team added for this run (v159): the prospect brief's agent reads the whole request
+    return startN8n(RUN_HOOKS.full, teamInputs ? { ...researchBody(l), teamInputs } : researchBody(l))
   }
   if (st.agent === 'meeting_prep') return startN8n(RUN_HOOKS.prep, prepBody(lead, leadEmails(lead), st, note, prepExtras(config, st)))
   if (stage === 'consultation' || stage === 'assessment' || stage === 'proposal') return startN8n(RUN_HOOKS.custom, customBody(lead, stage, note, docIds(lead, outs)))

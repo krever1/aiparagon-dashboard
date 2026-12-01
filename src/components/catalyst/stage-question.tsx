@@ -6,10 +6,12 @@ import { type ReadsResult, goStage, stageReads } from '@/app/(app)/lead-pipeline
 import { Dialog } from '@/components/ui/dialog'
 import { LocalDay, LocalUsDay } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
+import { runInputs } from '@/lib/catalyst/inputs'
 import { planFor } from '@/lib/catalyst/plan'
-import type { StageRec } from '@/lib/catalyst/setup'
+import type { MeetingType, StageRec } from '@/lib/catalyst/setup'
 import type { Stage } from '@/lib/catalyst/stages'
 import { type LeadView, viewStage } from '@/lib/catalyst/view'
+import { InputsAsk, useInputsAsk } from './inputs-ask'
 import { StageNeeds } from './setup-dialogs'
 
 /** A question to put to the team before anything runs: move this lead to a stage, run a stage's document, or both. */
@@ -27,12 +29,16 @@ export function stillWriting(lead: LeadView): boolean {
 }
 
 /**
- * A stage that runs nothing (v145's v136Ask): moving a lead there is just a move, with no question; asked to run it,
- * it says so. Returns true when it handled the ask.
+ * A move with no question (v136Ask as v145 and v159 wrapped it). A stage that runs nothing: moving a lead there is just
+ * a move; asked to run it, it says so. A stage that runs by hand (its setup's When it runs): moving a lead there only
+ * moves it, and it runs when someone presses Run. Returns true when it handled the ask.
  */
-export function moveOnly(lead: LeadView, st: Stage | undefined, move: boolean): boolean {
-  if (!st?.norun) return false
-  if (!move || viewStage(lead) === st.key) {
+export function moveOnly(lead: LeadView, st: Stage | undefined, move: boolean, rec?: Pick<StageRec, 'trigger'> | null): boolean {
+  if (!st) return false
+  const moving = move && viewStage(lead) !== st.key
+  const byHand = moving && rec?.trigger === 'hand'
+  if (!st.norun && !byHand) return false
+  if (!moving) {
     toast(st.name + ' runs nothing yet. Pick a meeting type in its setup.', 'warn')
     return true
   }
@@ -45,9 +51,24 @@ export function moveOnly(lead: LeadView, st: Stage | undefined, move: boolean): 
 /**
  * The question before a run (v136Ask, with v137's Reads list): what the stage writes and works from, what the run would
  * read, the meeting notes, and Cancel / Just move it / Move and run it (or Run it, Run it again). Nothing is written
- * before an answer.
+ * before an answer. When the stage or its meeting type names inputs (v159), it asks "What do you want to add?": each
+ * can be ticked, pasted in or read from a file, a Required one not ticked holds the run back, and what is added goes
+ * with the run before the notes.
  */
-export function StageQuestion({ ask, stages, rec, onClose }: { ask: Ask; stages: Stage[]; rec?: StageRec | null; onClose: () => void }) {
+export function StageQuestion({
+  ask,
+  stages,
+  rec,
+  types = [],
+  onClose,
+}: {
+  ask: Ask
+  stages: Stage[]
+  rec?: StageRec | null
+  /** the meeting types: the stage's own type's inputs are asked for after the stage's */
+  types?: MeetingType[]
+  onClose: () => void
+}) {
   const { lead } = ask
   const st = stages.find((s) => s.key === ask.stage)!
   const cur = viewStage(lead)
@@ -58,6 +79,9 @@ export function StageQuestion({ ask, stages, rec, onClose }: { ask: Ask; stages:
   const [notes, setNotes] = useState('')
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
+  // what the run asks for: the stage's inputs, then its meeting type's (nothing when it cannot run)
+  const inputs = plan.blocked ? [] : runInputs(rec?.inputx ?? [], (st.mt ? types.find((t) => t.key === st.mt) : null)?.inputx ?? [])
+  const add = useInputsAsk(inputs)
 
   useEffect(() => {
     let live = true
@@ -86,7 +110,7 @@ export function StageQuestion({ ask, stages, rec, onClose }: { ask: Ask; stages:
     setMsg({ text: !run ? 'Moving…' : ask.stage === 'research' ? 'Starting…' : 'Reading the call transcripts and emails, then starting…' })
     let r: Awaited<ReturnType<typeof goStage>>
     try {
-      r = await goStage({ leadId: lead.id, stage: ask.stage, move: moving, run, notes })
+      r = await goStage({ leadId: lead.id, stage: ask.stage, move: moving, run, notes, added: run ? add.added : [] })
     } catch {
       r = { ok: false, error: 'Could not reach the dashboard. Try again in a minute.' }
     }
@@ -120,7 +144,7 @@ export function StageQuestion({ ask, stages, rec, onClose }: { ask: Ask; stages:
             </button>
           ) : null}
           {!plan.blocked ? (
-            <button type="button" disabled={busy} onClick={() => go(true)} className={primary}>
+            <button type="button" disabled={busy || !!add.hold} title={add.hold || undefined} onClick={() => go(true)} className={primary}>
               <Check size={16} aria-hidden="true" />
               {moving ? 'Move and run it' : done ? 'Run it again' : 'Run it'}
             </button>
@@ -128,7 +152,7 @@ export function StageQuestion({ ask, stages, rec, onClose }: { ask: Ask; stages:
         </>
       }
     >
-      <StageNeeds rec={rec} />
+      <StageNeeds rec={rec} asked={inputs.length > 0} />
       <ul aria-label="Meeting stages" className="mb-4 flex flex-wrap gap-1.5">
         {stages.map((s) => {
           const on = s.key === ask.stage
@@ -148,6 +172,7 @@ export function StageQuestion({ ask, stages, rec, onClose }: { ask: Ask; stages:
           )
         })}
       </ul>
+      <InputsAsk list={inputs} research={ask.stage === 'research'} st={add.st} setSt={add.setSt} missing={add.missing} />
       <p className="text-[15px] leading-relaxed text-ink">
         {moving ? `In ${st.name}, Catalyst writes ` : 'Catalyst writes '}
         {st.what}. Only that runs, and nothing goes to the client.

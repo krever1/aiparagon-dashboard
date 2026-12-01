@@ -2,11 +2,14 @@ import 'server-only'
 import { loadPipeline } from '@/lib/catalyst/load'
 import { type PipelineData, hasDoc, inApprovals, viewStage } from '@/lib/catalyst/view'
 import { LEGACY_DASHBOARD_URL } from '@/lib/config'
+import { legacyUrl, pageBySlug } from '@/lib/nav'
 import { createClient } from '@/lib/supabase/server'
 import {
   type AdsBrief, type Campaign, type CommentRow, type ContentDraft, type ContentRequest, type IntelBrief, type Item, type ReplyRow, adImages,
-  type ReviewMark, approvalItems, hookText, leadWaits, reviewKey, snapItems,
+  type ReviewMark, approvalItems, draftTitle, hookText, leadWaits, reviewKey, snapItems,
 } from './approvals'
+import type { FeedBrief, FeedCampaign, FeedDraft } from './home'
+import { type Seen, seenOf } from './seen'
 
 // Approvals' data, read as the signed-in teammate (apCfLoad, v97LtLoad, e9SnapLoad and apLoad, the parts Approvals
 // uses): the newest organic and ads briefs with their decisions and snapshots, failed content requests, content drafts
@@ -16,8 +19,15 @@ import {
 
 export type ApprovalsData = {
   items: Item[]
+  /** who on the team has opened what (v155: ai_settings review_seen), for the statuses */
+  seen: Seen
+  /** what Today's latest updates take from the same reads (v154Feed): the two newest briefs of each kind with their
+   * newest decision, the five newest drafts and the three newest campaigns */
+  feed: { intel: FeedBrief[]; ads: FeedBrief[]; drafts: FeedDraft[]; campaigns: FeedCampaign[] }
   /** a read that failed, said on the page (the current dashboard showed nothing waiting instead) */
   error: string | null
+  /** when the server read it: New (its first day) is worked out from it until the page is in the browser */
+  now: number
 }
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
@@ -54,15 +64,15 @@ const rowsOf = (r: { data: unknown }) => (r.data ?? []) as Row[]
 export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | null> } = {}): Promise<ApprovalsData> {
   const supabase = await createClient()
   const pipelineP = opts.pipeline ?? loadPipeline().catch(() => null)
-  const [ib, ab, dr, rq, df, lt, cm, pipeline] = await Promise.all([
+  const [ib, ab, dr, rq, df, lt, cm, pipeline, sn0] = await Promise.all([
     supabase
       .from('agent_outputs')
       .select('run_id,created_at,content_md,data')
       .eq('agent', 'intel_tracker')
       .eq('output_type', 'intel_brief')
       .order('created_at', { ascending: false })
-      .limit(1),
-    supabase.from('creative_briefs').select('run_id,created_at,winning_hooks,core_pain_points').order('created_at', { ascending: false }).limit(1),
+      .limit(2),
+    supabase.from('creative_briefs').select('run_id,created_at,winning_hooks,core_pain_points').order('created_at', { ascending: false }).limit(2),
     supabase
       .from('engagement_drafts')
       .select('id,competitor_name,platform,action,draft,source_url,created_at')
@@ -81,6 +91,7 @@ export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | nu
     // the newest 40 open comments (the current dashboard read the newest 40 and kept the open ones)
     supabase.from('dashboard_comments').select('id,target_key,author,body,created_at').not('resolved', 'is', true).order('created_at', { ascending: false }).limit(40),
     pipelineP,
+    supabase.from('ai_settings').select('value').eq('key', 'review_seen').maybeSingle(),
   ])
   const errors = [ib.error, ab.error, dr.error, rq.error, df.error, lt.error, cm.error].filter(Boolean).map((e) => e!.message)
   if (!pipeline) errors.push('the leads could not be read')
@@ -116,6 +127,8 @@ export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | nu
   // what the first reads point to, read together: the briefs' decisions and snapshots, the drafts marked ready, the
   // campaigns' hooks and their images' decisions
   const runs = [intel?.run_id, ads?.run_id].filter((r): r is string => !!r)
+  // the decisions of the two newest briefs of each kind too, for Today's updates
+  const feedRuns = [...new Set([...rowsOf(ib), ...rowsOf(ab)].map((r) => str(r.run_id)).filter(Boolean))]
   const none = Promise.resolve({ data: [] as Row[], error: null })
   // the review keys of the leads whose stage document is written (only those can be marked reviewed)
   const reviewIds = [
@@ -126,8 +139,8 @@ export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | nu
     ),
   ]
   const [fb, sn, rd, pk, ad, rv] = await Promise.all([
-    runs.length
-      ? supabase.from('agent_feedback').select('target_id,action,created_at').eq('target_type', 'brief_approval').in('target_id', runs).order('created_at', { ascending: false }).limit(100)
+    feedRuns.length
+      ? supabase.from('agent_feedback').select('target_id,action,created_at').eq('target_type', 'brief_approval').in('target_id', feedRuns).order('created_at', { ascending: false }).limit(200)
       : none,
     runs.length
       ? supabase.from('agent_outputs').select('run_id,snapshot').not('snapshot', 'is', null).in('run_id', runs).order('created_at', { ascending: false }).limit(20)
@@ -199,7 +212,35 @@ export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | nu
     createdAt: str(d.created_at),
   }))
 
+  const now = Date.now()
+  // Today's updates: a brief's state is its newest decision (undone or edited is no decision)
+  const briefState = (run: string): FeedBrief['state'] => {
+    const a = decisions[run]?.[0]?.action
+    return a === 'approved' ? 'approved' : a === 'changes' ? 'changes' : ''
+  }
+  const feedBrief = (r: Row): FeedBrief => ({ run: str(r.run_id), at: str(r.created_at), state: briefState(str(r.run_id)) })
+  const readySet = new Set(rowsOf(rd).map((r) => str(r.target_id)))
+  const fromBriefs = new Set(requests.filter((r) => r.source_type === 'brief').map((r) => r.id))
+  const feed: ApprovalsData['feed'] = {
+    intel: rowsOf(ib).filter((r) => r.run_id).map(feedBrief),
+    ads: rowsOf(ab).filter((r) => r.run_id).map(feedBrief),
+    drafts: drafts.slice(0, 5).map((o) => {
+      // one made from the briefs is Marketing Generation's, still in the current dashboard
+      const briefMade = str(o.data.source_type) === 'brief' || fromBriefs.has(str(o.data.request_id))
+      return {
+        id: o.id,
+        title: draftTitle(o),
+        at: o.created_at,
+        ready: readySet.has(o.id),
+        href: briefMade ? legacyUrl(LEGACY_DASHBOARD_URL, pageBySlug('marketing-generation')) : '/content-transformation?tab=drafts&draft=' + encodeURIComponent(o.id),
+        out: briefMade,
+      }
+    }),
+    campaigns: shown.map((c) => ({ run: c.run_id, offer: str(c.data.offer_name), at: c.created_at })),
+  }
+
   return {
+    feed,
     items: approvalItems({
       intel,
       ads,
@@ -218,8 +259,10 @@ export async function loadApprovals(opts: { pipeline?: Promise<PipelineData | nu
       leadIds,
       leadNames,
       legacy: LEGACY_DASHBOARD_URL,
-      now: Date.now(),
+      now,
     }),
+    seen: sn0.error ? {} : seenOf(sn0.data?.value),
+    now,
     error: errors.length ? errors[0] : null,
   }
 }

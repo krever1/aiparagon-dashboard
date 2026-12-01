@@ -1,14 +1,16 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { ArrowUpRight, Check, CheckSquare, Megaphone, PenLine, Radar, Square } from 'lucide-react'
+import { StatusPill } from '@/components/approvals/status'
 import { dayText, useHydrated } from '@/components/ui/local-date'
 import { agoText } from '@/lib/catalyst/calls'
 import { LEGACY_DASHBOARD_URL } from '@/lib/config'
 import { legacyUrl, pageBySlug } from '@/lib/nav'
-import { CHECKS, type DecRow, HELPER, type Kind, PILL, decLine } from '@/lib/pipeline/briefs'
+import { CHECKS, type DecRow, HELPER, type Kind, decLine } from '@/lib/pipeline/briefs'
+import { type Fmt, type Seen, briefStatus } from '@/lib/touchpoint/seen'
 import type { BriefsData } from '@/lib/pipeline/briefs-load'
-import { Pill, btn, linkCls, primary, selectCls } from './bits'
+import { btn, linkCls, primary, selectCls } from './bits'
 import { toggleCheck, useChecks } from './briefs-checks'
 import { type Ed, PutBack } from './briefs-edit'
 
@@ -37,6 +39,10 @@ export type BCtx = {
   setView: (v: 'brief' | 'structure') => void
   /** the brief editor: which brief is being edited, its changes, Save */
   ed: Ed
+  /** v155: who on the team has opened which brief, and telling the team this one was opened */
+  seen: Seen
+  markSeen: (key: string) => void
+  fmt: Fmt
 }
 
 // ---------- shared parts of the Organic and Ads tabs ----------
@@ -52,6 +58,7 @@ export function RecordBar({
   versions,
   run,
   state,
+  decision,
   editedLine,
   side,
   onEdit,
@@ -63,6 +70,8 @@ export function RecordBar({
   versions: { run: string; label: string }[]
   run: string
   state: 'ok' | 'changes' | 'pending'
+  /** the brief's newest decision, for who and when on the status's hover */
+  decision: DecRow | null
   editedLine: ReactNode
   /** the editor's controls, in place of the bar's own while the brief is edited */
   side?: ReactNode
@@ -70,7 +79,18 @@ export function RecordBar({
   onEdit?: () => void
 }) {
   const I = kind === 'org' ? Radar : Megaphone
-  const [tone, word] = PILL[state]
+  // v155 (nwBrPill): Approved or Changes requested with who and when on hover, else whether someone has opened it
+  const keys = ['brief:intel_tracker:' + run, 'brief:ad_strategist:' + run]
+  const dec = state === 'pending' ? null : decision
+  const status = briefStatus(dec, ctx.seen, keys, ctx.fmt)
+  const own = 'brief:' + (kind === 'org' ? 'intel_tracker' : 'ad_strategist') + ':' + run
+  const { markSeen } = ctx
+  // a brief nobody has decided on yet is marked opened by this person (nwBrBar)
+  useEffect(() => {
+    if (state === 'pending' && run) markSeen(own)
+    // once per brief opened, not on every draw
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [own, state])
   return (
     <section className="mb-4 flex flex-wrap items-start gap-x-4 gap-y-3 rounded-lg border border-line bg-panel p-4 shadow-card" data-testid="brief-bar">
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-sunk text-ink-2">
@@ -113,7 +133,7 @@ export function RecordBar({
             </button>
           ))}
         </div>
-        <Pill tone={tone}>{word}</Pill>
+        <StatusPill status={status} />
         {state !== 'ok' ? (
           <button type="button" className={primary} disabled={ctx.busy === run} onClick={() => void ctx.approve(kind === 'org' ? 'organic' : 'ads', run)}>
             <Check size={15} aria-hidden="true" />

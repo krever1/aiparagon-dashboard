@@ -1,15 +1,15 @@
 'use client'
 
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Folder } from 'lucide-react'
-import { setCallType, syncCallToHubspot } from '@/app/(app)/calls/actions'
+import { Folder, FolderOpen, Pencil } from 'lucide-react'
+import { renameCall, setCallType, syncCallToHubspot } from '@/app/(app)/calls/actions'
 import { Ago, LocalCallWhen, usDateText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import type { CallLead } from '@/lib/catalyst/calls-load'
 import {
   type CallRow, type FtLine, crmBody, crmEmails, fathomLink, ftGuests, guestsOf, isFathomUrl, isOutside, minutesOf, peopleOf, shareToken, slackText,
-  typeLabel, withLine,
+  suggestedName, typeLabel, withLine,
 } from '@/lib/catalyst/calls'
 import { leadHref } from '@/lib/catalyst/view'
 import { NewTypeDialog, TypeOptions } from './call-dialogs'
@@ -165,9 +165,95 @@ function Player({ row, access, onCheck }: { row: CallRow; access: string | undef
   )
 }
 
+/**
+ * ✎ on a call's title (v157RenOn): the title becomes a box, with a suggested name (its type, its client or the people on
+ * it, its date). Enter or Save name keeps it for the team; Esc or Cancel puts the title back; empty goes back to
+ * Fathom's own title.
+ */
+function RenameBox({ row, onDone }: { row: CallRow; onDone: () => void }) {
+  const names = useTypeNames()
+  const c = row.call
+  const [v, setV] = useState(row.meta?.title || c.title)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const box = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    box.current?.focus()
+    box.current?.select()
+  }, [])
+  const sug = suggestedName({ type: row.type, folder: row.folder, people: peopleOf(c, row.meta) }, names, usDateText(c.start))
+  const save = async () => {
+    if (busy) return
+    setBusy(true)
+    setMsg('')
+    const r = await renameCall(c.id, v).catch(() => ({ ok: false as const, error: 'Could not save: the dashboard could not be reached.' }))
+    if (!r.ok) {
+      setBusy(false)
+      setMsg(r.error)
+      return
+    }
+    onDone()
+    toast(r.toast)
+  }
+  return (
+    <div className="grid gap-2" data-testid="call-rename">
+      <input
+        ref={box}
+        value={v}
+        maxLength={200}
+        disabled={busy}
+        aria-label="Call name"
+        placeholder={c.title}
+        onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            void save()
+          } else if (e.key === 'Escape') {
+            e.preventDefault()
+            e.stopPropagation()
+            onDone()
+          }
+        }}
+        className="w-full rounded-sm border border-accent bg-panel px-2.5 py-2 text-[17px] font-semibold text-ink focus:outline-none"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        {sug && sug !== row.title ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setV(sug)
+              box.current?.focus()
+            }}
+            className="rounded-full bg-sunk px-3 py-1 text-left text-[13px] text-ink-2 [overflow-wrap:anywhere] hover:bg-accent-soft hover:text-accent-text"
+          >
+            Use: {sug}
+          </button>
+        ) : null}
+        <span className="grow" />
+        <button type="button" className={ghost} disabled={busy} onClick={onDone}>
+          Cancel
+        </button>
+        <button type="button" className={primaryCls} disabled={busy} onClick={() => void save()}>
+          {busy ? 'Saving…' : 'Save name'}
+        </button>
+      </div>
+      {msg ? (
+        <p role="alert" className="text-[13px] text-bad">
+          {msg}
+        </p>
+      ) : null}
+      <p className="text-[12.5px] text-ink-3">For the whole team, here only. Fathom keeps its own title. Leave it empty to go back to Fathom’s.</p>
+    </div>
+  )
+}
+
 export function CallDetail({
   row,
   lead,
+  folderLead,
+  onShowFolder,
   custom,
   auto,
   access,
@@ -183,6 +269,9 @@ export function CallDetail({
 }: {
   row: CallRow
   lead: CallLead | null
+  /** the client whose folder Open client folder opens (v157LeadOf); none, and it shows the call's folder on Calls */
+  folderLead: CallLead | null
+  onShowFolder: () => void
   custom: string[]
   auto: boolean
   access: string | undefined
@@ -209,6 +298,7 @@ export function CallDetail({
   const [typeBusy, setTypeBusy] = useState(false)
   const [crmBusy, setCrmBusy] = useState(false)
   const [copyLabel, setCopyLabel] = useState('⧉ Copy transcript')
+  const [renaming, setRenaming] = useState(false)
 
   useEffect(() => {
     if (seg === 'transcript' && !transcript) void loadTranscript(c.id)
@@ -287,10 +377,25 @@ export function CallDetail({
 
   return (
     <article className="min-w-0 rounded-lg border border-line bg-panel p-4 shadow-card sm:p-5" aria-label={row.title} data-testid="call-detail" data-id={c.id}>
-      <h2 className="flex flex-wrap items-center gap-2 font-display text-[22px] font-semibold leading-tight text-ink">
-        {row.title}
-        {row.client ? <span className="rounded-full bg-accent-soft px-2 py-0.5 font-sans text-[11.5px] font-semibold text-accent-text">Client</span> : null}
-      </h2>
+      {renaming ? (
+        <RenameBox row={row} onDone={() => setRenaming(false)} />
+      ) : (
+        <div className="flex items-start gap-1.5">
+          <h2 className="flex min-w-0 flex-wrap items-center gap-2 font-display text-[22px] font-semibold leading-tight text-ink [overflow-wrap:anywhere]">
+            {row.title}
+            {row.client ? <span className="rounded-full bg-accent-soft px-2 py-0.5 font-sans text-[11.5px] font-semibold text-accent-text">Client</span> : null}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setRenaming(true)}
+            title="Rename this call"
+            aria-label="Rename this call"
+            className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-sm text-ink-3 hover:bg-sunk hover:text-ink"
+          >
+            <Pencil size={15} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <p className="mt-1 text-[13.5px] text-ink-3">
         <LocalCallWhen iso={c.start} />
         {mins ? ` · ${mins} min` : ''}
@@ -378,6 +483,17 @@ export function CallDetail({
         <button type="button" className={ghost} onClick={copyTranscript}>
           {copyLabel}
         </button>
+        {folderLead ? (
+          <Link href={leadHref(folderLead.id, 'files') + '&ws=calls'} className={ghost} title="The client’s folder, with all their calls and files">
+            <FolderOpen size={15} aria-hidden="true" />
+            Open client folder
+          </Link>
+        ) : (
+          <button type="button" className={ghost} onClick={onShowFolder} title="The other calls in its folder">
+            <FolderOpen size={15} aria-hidden="true" />
+            Open client folder
+          </button>
+        )}
       </div>
 
       <div role="tablist" aria-label="About this call" className="mt-4 flex flex-wrap gap-1 border-b border-line">

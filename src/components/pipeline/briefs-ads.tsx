@@ -198,7 +198,7 @@ function AdsBrief({ ctx, b: b0 }: { ctx: BCtx; b: AdsTab }) {
   // two versions on one day are told apart by the time (nwAdRunLabel)
   const versions = b.versions.map((v, i) => {
     const same = b.versions.some((x) => x.runId !== v.runId && dayText(x.at, tz) === dayText(v.at, tz))
-    const when = v.at ? (same ? whenText(v.at, tz).replace(/^\w+ /, '') : dayText(v.at, tz)) : v.runId
+    const when = v.at ? (same ? whenText(v.at, tz).replace(/^\w+, /, '') : dayText(v.at, tz)) : v.runId
     return { run: v.runId, label: (/^upload/.test(v.runId) ? 'Uploads · ' : v.custom ? 'From uploads · ' : '') + when + (i === 0 ? ' · newest' : '') }
   })
   const meta = [
@@ -226,6 +226,7 @@ function AdsBrief({ ctx, b: b0 }: { ctx: BCtx; b: AdsTab }) {
       versions={versions}
       run={b.runId}
       state={b.state}
+      decision={b.decision}
       editedLine={b0.review && !editing ? <EditedLine ctx={ctx} kind={KIND} run={b0.runId} by={b0.review.by} at={b0.review.at} original={b0.review.original} /> : null}
       side={editing ? <EditSide ed={ed} /> : undefined}
       onEdit={() => ed.start(KIND, b0.runId, adsBase(b0))}

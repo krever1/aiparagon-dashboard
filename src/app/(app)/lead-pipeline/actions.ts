@@ -5,10 +5,14 @@ import { getCurrentUser } from '@/lib/auth'
 import { DOC_ID } from '@/lib/catalyst/doc-format'
 import { buildLeads } from '@/lib/catalyst/leads'
 import { findLead, readCatalyst, toView } from '@/lib/catalyst/load'
+import { type Added, addedText, missingInputs, missingText, newRunMaterial, notesWithInputs, teamInputsOf } from '@/lib/catalyst/inputs'
+import { moveLead } from '@/lib/catalyst/move-lead'
 import { ENTRY, RUN_HOOKS, type ReadRow, composeNote, planFor } from '@/lib/catalyst/plan'
 import {
-  type Gathered, callsOfLead, fathomList, fathomTranscript, fileCall, fileUsed, gather, kbText, readRows, readSetting, recordRun, setStage, startStage,
+  type Gathered, callsOfLead, fathomList, fathomTranscript, fileCall, fileUsed, gather, kbText, readRows, readSetting, recordRun, startStage,
 } from '@/lib/catalyst/run'
+import { readConfig } from '@/lib/catalyst/settings'
+import { stageRec, stageRunInputs } from '@/lib/catalyst/setup'
 import { type Stage, nextStageKey, stageIn, stageOfKey } from '@/lib/catalyst/stages'
 import { viewStage } from '@/lib/catalyst/view'
 import { callN8n, startN8n } from '@/lib/n8n'
@@ -62,12 +66,29 @@ export type GoResult = { ok: true; toast: string } | { ok: false; error: string 
 
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e)) || 'something went wrong'
 
+/** What the team added for a stage's inputs, as the browser sends it (the names it asks for, cut to size). */
+function addedFrom(v: unknown): Added[] {
+  return (Array.isArray(v) ? v : []).slice(0, 30).map((x) => {
+    const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+    return { name: String(o.name ?? '').slice(0, 80), text: String(o.text ?? '').slice(0, 20_000), ready: !!o.ready }
+  })
+}
+
 /**
  * The question's answer (v136Go): move the lead to the stage, run the stage's document, or both. The lead is read
  * again first; a run reads what the stage reads (the call transcripts, the emails, the CRM record), starts only that
- * stage's workflow, files the calls it read and is kept for the team until its document lands.
+ * stage's workflow, files the calls it read and is kept for the team until its document lands. What the team added for
+ * the stage's inputs (v159) goes first in the notes, or for the prospect brief as `teamInputs`; a Required one not added
+ * holds the run back. A move is logged for the team (v154).
  */
-export async function goStage(input: { leadId: string; stage: string; move: boolean; run: boolean; notes: string }): Promise<GoResult> {
+export async function goStage(input: {
+  leadId: string
+  stage: string
+  move: boolean
+  run: boolean
+  notes: string
+  added?: Added[]
+}): Promise<GoResult> {
   const user = await getCurrentUser()
   if (!user) return { ok: false, error: 'You are signed out. Sign in again.' }
   const supabase = await createClient()
@@ -85,12 +106,20 @@ export async function goStage(input: { leadId: string; stage: string; move: bool
   // a stage that runs nothing only moves (v145)
   const run = !!input.run && !st.norun
   if (!moving && !run) return { ok: false, error: st.norun ? `${st.name} runs nothing yet. Pick a meeting type in its setup.` : `${view.name} is in ${st.name} already.` }
-  const notes = String(input.notes ?? '').trim().slice(0, 200_000)
-
+  let notes = String(input.notes ?? '').trim().slice(0, 200_000)
+  let teamInputs = ''
   let g: Gathered | null = null
   if (run) {
     const plan = planFor(view, st)
     if (plan.blocked) return { ok: false, error: plan.blocked }
+    // what the team added for the stage's inputs (v159): first in the notes, or the prospect brief's teamInputs
+    const list = stageRunInputs(read.config, st)
+    const added = addedFrom(input.added)
+    const miss = missingInputs(list, added)
+    if (miss.length) return { ok: false, error: missingText(miss) }
+    const text = addedText(list, added)
+    if (stage === 'research') teamInputs = teamInputsOf(text)
+    else notes = notesWithInputs(text, notes)
     try {
       g = await gather(supabase, lead, st, true, read.config)
     } catch {
@@ -104,7 +133,7 @@ export async function goStage(input: { leadId: string; stage: string; move: bool
   }
   if (moving) {
     try {
-      await setStage(supabase, lead, stage)
+      await moveLead(supabase, lead, was, stage, user)
     } catch (e) {
       return { ok: false, error: `Could not move the lead: ${msgOf(e)}. Try again in a minute.` }
     }
@@ -112,7 +141,7 @@ export async function goStage(input: { leadId: string; stage: string; move: bool
   if (run) {
     const note = stage === 'research' ? '' : await runNote(supabase, read, st, notes, g)
     try {
-      await startStage(lead, outs, st, note, g, read.config)
+      await startStage(lead, outs, st, note, g, read.config, teamInputs)
     } catch (e) {
       if (moving) refresh()
       return { ok: false, error: (moving ? `Moved to ${st.name}, but it could not start: ` : 'Could not start it: ') + msgOf(e) + '. Try again in a minute.' }
@@ -125,7 +154,9 @@ export async function goStage(input: { leadId: string; stage: string; move: bool
     await fileUsed(supabase, lead, g, moving ? was : stage, user.email)
   }
   refresh()
-  return { ok: true, toast: run ? `Started. ${st.doc} shows up on the card when it is done.` : `Moved to ${st.name}.` }
+  if (run) return { ok: true, toast: `Started. ${st.doc} shows up on the card when it is done.` }
+  // a stage that runs by hand (v159): moving a client there only moves it
+  return { ok: true, toast: stageRec(read.config, stage)?.trigger === 'hand' ? `Moved to ${st.name}. It runs when someone presses Run.` : `Moved to ${st.name}.` }
 }
 
 /**
@@ -153,11 +184,15 @@ export type NewRunInput = {
   firmSize: string
   transcript: string
   doc: string
+  /** what the team added for the stage's inputs (v159) */
+  added?: Added[]
 }
 
 /**
  * New run: the lead's details and the stage the client is at; only that stage runs (the prospect brief through the
- * full run, the consultation guide or the assessment through the custom run), then the lead is put in that stage.
+ * full run, the consultation guide or the assessment through the custom run), then the lead is put in that stage. The
+ * stage's inputs are asked for (v159): a Required one not ticked holds the run back, and what is added goes first in
+ * the transcript. The prospect brief takes material too: everything the team gave goes as `teamInputs`.
  */
 export async function newRun(input: NewRunInput): Promise<GoResult> {
   const user = await getCurrentUser()
@@ -166,9 +201,16 @@ export async function newRun(input: NewRunInput): Promise<GoResult> {
   const entry = input?.entry === 'consultation' || input?.entry === 'assessment' ? input.entry : 'research'
   const email = t(input?.email)
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: 'Email is required: it is the run ID across the pipeline.' }
-  const transcript = entry === 'research' ? '' : t(input.transcript).slice(0, 120_000)
-  const doc = entry === 'research' ? '' : t(input.doc).slice(0, 400_000)
-  if (entry !== 'research' && !transcript && !doc) return { ok: false, error: 'Add a transcript or document: Catalyst works from it for this stage.' }
+  const supabase = await createClient()
+  const list = stageRunInputs(await readConfig(supabase), { key: entry, mt: entry })
+  const added = addedFrom(input.added)
+  const miss = missingInputs(list, added)
+  if (miss.length) return { ok: false, error: missingText(miss) }
+  const addedTxt = addedText(list, added)
+  const typed = t(input.transcript).slice(0, 120_000)
+  const doc = t(input.doc).slice(0, 400_000)
+  if (entry !== 'research' && !typed && !doc && !addedTxt) return { ok: false, error: 'Add a transcript or document: Catalyst works from it for this stage.' }
+  const { teamInputs, transcript } = newRunMaterial(entry === 'research', addedTxt, typed, doc)
   const name = [t(input.firstName), t(input.lastName)].filter(Boolean).join(' ')
   const base = {
     firstName: t(input.firstName), lastName: t(input.lastName), prospectName: name, prospectTitle: t(input.title),
@@ -177,12 +219,11 @@ export async function newRun(input: NewRunInput): Promise<GoResult> {
     hearAboutUs: 'Dashboard run', whatBringsYouHere: '', aiInterests: [] as string[], currentAIStage: '', preferredFollowUp: '',
   }
   try {
-    if (entry === 'research') await startN8n(RUN_HOOKS.full, { ...base, only: true, stage: 'research' })
+    if (entry === 'research') await startN8n(RUN_HOOKS.full, { ...base, only: true, stage: 'research', ...(teamInputs ? { teamInputs } : {}) })
     else await startN8n(RUN_HOOKS.custom, { ...base, entry: ENTRY[entry]!, transcript, extraDoc: doc, only: true, stage: entry })
   } catch (e) {
     return { ok: false, error: `Couldn’t start the run: ${msgOf(e)}. Check the workflow is published in n8n.` }
   }
-  const supabase = await createClient()
   // the lead goes in the stage it is at (a row is made when it has none); a failure here leaves the run going
   try {
     const now = new Date().toISOString()
@@ -210,14 +251,20 @@ export async function recentCalls(): Promise<{ ok: true; calls: CallPick[] } | {
   const user = await getCurrentUser()
   if (!user) return { ok: false, error: 'You are signed out. Sign in again.' }
   try {
-    const list = await fathomList()
+    const list = (await fathomList()).slice(0, 40)
+    // the team's name for each call (call_meta.title, v157), as Calls shows it
+    const names: Record<string, string> = {}
+    if (list.length) {
+      const { data } = await (await createClient()).from('call_meta').select('call_id,title').in('call_id', list.map((c) => c.id))
+      for (const m of (data ?? []) as { call_id: unknown; title: unknown }[]) if (m.title) names[String(m.call_id)] = String(m.title).trim()
+    }
     return {
       ok: true,
-      calls: list.slice(0, 40).map((c) => {
+      calls: list.map((c) => {
         const a = Date.parse(c.start)
         const b = Date.parse(c.end)
         const g = c.invitees.find((i) => i.email && i.email.toLowerCase() !== c.recorder) ?? null
-        return { id: c.id, title: c.title, start: c.start, minutes: a && b && b > a ? Math.round((b - a) / 60000) : 0, guest: g }
+        return { id: c.id, title: names[c.id] || c.title, start: c.start, minutes: a && b && b > a ? Math.round((b - a) / 60000) : 0, guest: g }
       }),
     }
   } catch (e) {
@@ -239,7 +286,18 @@ export async function callText(id: string): Promise<{ ok: true; text: string } |
 
 // ---------- a lead's calls, and filing one (v137LeadCalls, v137AskCall, v137CallGo) ----------
 
-export type LeadCallRow = { id: string; title: string; start: string; minutes: number; stage: string; who: string; summary: string; link?: string }
+export type LeadCallRow = {
+  id: string
+  title: string
+  start: string
+  minutes: number
+  stage: string
+  who: string
+  summary: string
+  link?: string
+  /** the call's type: the team's (call_meta.meeting_type), else the AI's pick on its post-call actions */
+  type?: string
+}
 
 /** The lead's Calls tab: every recorded call with it, and the stage each is filed under. */
 export async function leadCallsFor(leadId: string): Promise<{ ok: true; calls: LeadCallRow[]; error: string } | { ok: false; error: string }> {
@@ -249,24 +307,28 @@ export async function leadCallsFor(leadId: string): Promise<{ ok: true; calls: L
   if (!lead) return { ok: false, error: 'Could not find this lead any more. Refresh the page.' }
   const supabase = await createClient()
   const r = await callsOfLead(supabase, lead)
-  // each call's post-call summary, its first point (the client workspace's Calls)
+  // each call's post-call summary, its first point (the client workspace's Calls), and the AI's pick of its type
   const sums: Record<string, string> = {}
+  const picks: Record<string, string> = {}
   if (r.calls.length) {
     const { data } = await supabase
       .from('call_outputs')
-      .select('call_id,summary,created_at')
+      .select('call_id,summary,meeting_type,created_at')
       .in('call_id', r.calls.map((c) => c.id))
       .order('created_at', { ascending: false })
     for (const o of (data ?? []) as Record<string, unknown>[]) {
       const id = String(o.call_id)
       if (id in sums) continue
+      picks[id] = String(o.meeting_type ?? '')
       const s = Array.isArray(o.summary) ? o.summary[0] : o.summary
       sums[id] = typeof s === 'string' ? s : s && typeof s === 'object' ? String((s as Record<string, unknown>).text ?? '') : ''
     }
   }
   return {
     ok: true,
-    calls: r.calls.map((c) => ({ id: c.id, title: c.title, start: c.start, minutes: c.minutes, stage: c.stage, who: c.who, summary: sums[c.id] ?? '', link: c.link })),
+    calls: r.calls.map((c) => ({
+      id: c.id, title: c.title, start: c.start, minutes: c.minutes, stage: c.stage, who: c.who, summary: sums[c.id] ?? '', link: c.link, type: c.type || picks[c.id] || '',
+    })),
     error: r.err,
   }
 }
@@ -347,7 +409,7 @@ export async function answerCall(input: { leadId: string; callId: string; action
   const moving = nx !== cur
   if (moving) {
     try {
-      await setStage(supabase, lead, nx)
+      await moveLead(supabase, lead, cur, nx, user)
     } catch (e) {
       return { ok: false, error: 'Filed, but the lead could not be moved: ' + msgOf(e) }
     }

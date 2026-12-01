@@ -226,6 +226,9 @@ test('Build an ad strategy from the uploads: the read ones, the intel, the brief
   await expect(list.nth(0).getByRole('checkbox')).toBeChecked()
   await expect(list.nth(1).getByRole('checkbox')).not.toBeChecked()
   await expect(d.getByLabel('Also use high-value intel from the last 30 days')).toBeChecked()
+  // nothing saved (v158): no saved ads to offer, no saved posts to send
+  await expect(d.getByRole('list', { name: 'Saved ads' })).toHaveCount(0)
+  await expect(d.getByTestId('brief-saved-posts')).toHaveCount(0)
   await list.nth(0).getByRole('checkbox').uncheck()
   await d.getByRole('button', { name: 'Build the strategy' }).click()
   await expect(d.getByRole('alert')).toHaveText('Pick at least one ad.')
@@ -262,6 +265,7 @@ test('Build an ad strategy from the uploads: the read ones, the intel, the brief
       { summary: 'Fees asked first', signal: 'Clients ask about fees', themes: ['fees'] },
     ],
   })
+  expect((sent[0].body.intel as Record<string, unknown>[]).some((x) => 'saved' in x)).toBe(false)
   await expect(r.getByRole('link', { name: 'Open the brief' })).toHaveAttribute('href', '/briefs?tab=ads&run=agent2_custom_stub')
 
   await r.getByRole('button', { name: 'Send to Marketing Generation' }).click()

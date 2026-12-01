@@ -20,21 +20,37 @@ function parse(iso: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-/** "5 Nov", with the year when it is not this year (the board's cards). */
+/** "Nov 5", with the year when it is not this year ("Nov 5, 2025"; the board's cards, nwDay since v155). */
 export function dayText(iso: string | null | undefined, timeZone?: string): string {
   const d = parse(iso)
   if (!d) return ''
-  const year = (x: Date) => x.toLocaleDateString('en-GB', { year: 'numeric', timeZone })
-  const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', timeZone }
+  const year = (x: Date) => x.toLocaleDateString('en-US', { year: 'numeric', timeZone })
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone }
   if (year(d) !== year(new Date())) opts.year = 'numeric'
-  return d.toLocaleDateString('en-GB', opts)
+  return d.toLocaleDateString('en-US', opts)
 }
 
-/** "5 Nov 2026" (the list's Updated column). */
+/** "Nov 5, 2026" (the list's Updated column; fmtDate since v155). */
 export function dateText(iso: string | null | undefined, timeZone?: string): string {
   const d = parse(iso)
   if (!d) return ''
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone })
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone })
+}
+
+/** "4:07 PM" (v155T). */
+export function timeText(iso: string | null | undefined, timeZone?: string): string {
+  const d = parse(iso)
+  return d ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone }) : ''
+}
+
+/** "Monday, November 23", with the year when it is not this year (v155Long). */
+export function longText(iso: string | null | undefined, timeZone?: string): string {
+  const d = parse(iso)
+  if (!d) return ''
+  const year = (x: Date) => x.toLocaleDateString('en-US', { year: 'numeric', timeZone })
+  const opts: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric', timeZone }
+  if (year(d) !== year(new Date())) opts.year = 'numeric'
+  return d.toLocaleDateString('en-US', opts)
 }
 
 export function LocalDay({ iso, className }: { iso: string | null | undefined; className?: string }) {
@@ -59,12 +75,12 @@ export function LocalDate({ iso, className }: { iso: string | null | undefined; 
   )
 }
 
-/** "15 Oct · 06:00" (when HubSpot last synced a contact). */
+/** "Oct 15 · 6:00 AM" (when HubSpot last synced a contact; fmtDateTime since v155). */
 export function dateTimeText(iso: string | null | undefined, timeZone?: string): string {
   const d = parse(iso)
   if (!d) return ''
-  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone })
-  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone })
+  const day = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone })
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone })
   return day + ' · ' + time
 }
 

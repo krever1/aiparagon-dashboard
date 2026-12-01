@@ -1,6 +1,6 @@
 import 'server-only'
 import { readSetting, type Supa } from './run'
-import { objOf } from './setup'
+import { type CatalystConfig, EMPTY_CONFIG, configFrom, objOf } from './setup'
 
 /**
  * Change a team setting (ai_settings) the way the current dashboard's v104SetPatch does: read the row fresh, let `fn`
@@ -19,4 +19,12 @@ export async function patchSetting(
   const { error } = await supabase.from('ai_settings').upsert({ key, value, updated_by: by, updated_at: new Date().toISOString() }, { onConflict: 'key' })
   if (error) throw new Error(error.message)
   return value
+}
+
+/** The team's meeting types and client stages alone (no leads): what a run's inputs are read from. */
+export async function readConfig(supabase: Supa): Promise<CatalystConfig> {
+  const { data, error } = await supabase.from('ai_settings').select('key,value').in('key', ['catalyst_meeting_types', 'catalyst_client_stages'])
+  if (error) return EMPTY_CONFIG
+  const of = (key: string) => (data ?? []).find((r: { key: string }) => r.key === key)?.value
+  return configFrom({}, of('catalyst_meeting_types'), of('catalyst_client_stages'))
 }

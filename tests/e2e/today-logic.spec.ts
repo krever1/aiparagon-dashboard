@@ -17,9 +17,9 @@ test('the hello line: the greeting by the hour, the first name, the date and how
   expect(['QA Teammate', 'kser.v@aiparagonconsulting.com', 'erica', '', '  maria_lopez'].map(firstName)).toEqual(['QA', 'Kser', 'Erica', '', 'Maria'])
   expect([hello(9, 'QA Teammate'), hello(20, '')]).toEqual(['Good morning, QA.', 'Good evening.'])
   expect([0, 1, 5].map(needLine)).toEqual(['Nothing needs you right now.', '1 thing needs you.', '5 things need you.'])
-  expect(todayText(new Date('2026-11-11T09:30:00Z'), 'UTC')).toBe('Wednesday 11 November')
+  expect(todayText(new Date('2026-11-11T09:30:00Z'), 'UTC')).toBe('Wednesday, November 11')
   // the viewer's own day: late on the 11th in UTC is already the 12th in Manila
-  expect(todayText(new Date('2026-11-11T23:30:00Z'), 'Asia/Manila')).toBe('Thursday 12 November')
+  expect(todayText(new Date('2026-11-11T23:30:00Z'), 'Asia/Manila')).toBe('Thursday, November 12')
 })
 
 test('what waits: not skipped in this browser, not a reply older than a week; Needs you’s chips', () => {
@@ -55,8 +55,8 @@ test('recent runs: the agent’s name, its icon, when and how it went', () => {
   ])
   expect(['ad_strategist', 'intel_tracker', 'funnel_builder'].map(runIcon)).toEqual(['megaphone', 'radar', 'rocket'])
   const thisYear = new Date().getUTCFullYear()
-  expect(whenText(`${thisYear}-11-11T14:05:00Z`, 'UTC')).toMatch(/^[A-Z][a-z]{2} 11 Nov, 2:05 PM$/)
-  expect(whenText(`${thisYear - 3}-03-02T08:00:00Z`, 'UTC')).toMatch(new RegExp(`^[A-Z][a-z]{2} 2 Mar ${thisYear - 3}, 8:00 AM$`))
+  expect(whenText(`${thisYear}-11-11T14:05:00Z`, 'UTC')).toMatch(/^[A-Z][a-z]{2}, Nov 11, 2:05 PM$/)
+  expect(whenText(`${thisYear - 3}-03-02T08:00:00Z`, 'UTC')).toMatch(new RegExp(`^[A-Z][a-z]{2}, Mar 2, ${thisYear - 3}, 8:00 AM$`))
   expect(whenText('', 'UTC')).toBe('')
 })
 

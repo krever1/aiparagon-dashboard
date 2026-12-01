@@ -4,21 +4,23 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Plus } from 'lucide-react'
-import { LocalDate } from '@/components/ui/local-date'
+import { useHydrated } from '@/components/ui/local-date'
 import type { MeetingType } from '@/lib/catalyst/setup'
-import { type OverviewTab, type PipelineData, hasDoc, leadHref, overviewTab, stripCounts, viewStage } from '@/lib/catalyst/view'
-import { Banner, ErrorNotice, FitPill, StripTile, Tabs, initials, plural } from './bits'
+import type { Stage } from '@/lib/catalyst/stages'
+import {
+  type LeadView, type OverviewTab, type PipelineData, byLastChange, chipColor, hasDoc, leadHref, overviewTab, stripCounts, viewStage,
+} from '@/lib/catalyst/view'
+import { Banner, ErrorNotice, StripTile, Tabs, initials, plural } from './bits'
 import { TypeSetup } from './setup-dialogs'
 
 /**
- * Catalyst's Overview: the six meetings a client goes through and the prep for each, the newest leads, and how many
- * leads have each stage's document.
+ * Catalyst's Overview: the meetings a client goes through and the prep for each, Client 360 (every client, the stage
+ * it is in and when it last changed, v156), and how many leads have each stage's document.
  */
 export function OverviewView({ data }: { data: PipelineData }) {
   const tab = overviewTab(useSearchParams().get('tab'))
   const stages = data.stages
   const c = useMemo(() => stripCounts(data.leads, stages), [data.leads, stages])
-  const byKey = Object.fromEntries(stages.map((s) => [s.key, s]))
   const [typeOpen, setTypeOpen] = useState<MeetingType | 'new' | null>(null)
   // the stages a meeting type runs in: the stage whose type it is, or that lists it among its other types (v145)
   const inStages = (t: MeetingType) =>
@@ -36,13 +38,12 @@ export function OverviewView({ data }: { data: PipelineData }) {
   }
 
   const tiles: { n: number; label: string; tip: string; to: OverviewTab }[] = [
-    { n: c.leads, label: 'Leads', tip: 'in the pipeline', to: 'leads' },
+    { n: c.leads, label: 'Clients', tip: 'every client, in Client 360', to: 'leads' },
     { n: c.strong, label: 'Strong fit', tip: 'rated before the call', to: 'leads' },
-    { n: c.clients, label: 'Clients', tip: 'onboarding and client review', to: 'leads' },
+    { n: c.clients, label: 'Onboarding and review', tip: 'clients after the sale', to: 'leads' },
     { n: data.types.filter((t) => !t.hidden).length, label: 'Meeting types', tip: 'a document for each', to: 'stages' },
   ]
   const lit = tiles.findIndex((t) => t.to === tab)
-  const recent = data.leads.slice(0, 6)
 
   return (
     <>
@@ -73,7 +74,7 @@ export function OverviewView({ data }: { data: PipelineData }) {
         onPick={go}
         tabs={[
           { key: 'stages', label: 'Meeting Types' },
-          { key: 'leads', label: 'Recent leads', count: c.leads || '' },
+          { key: 'leads', label: 'Client 360' },
           { key: 'documents', label: 'Documents' },
         ]}
       />
@@ -139,46 +140,16 @@ export function OverviewView({ data }: { data: PipelineData }) {
         <TypeSetup
           type={typeOpen === 'new' ? null : typeOpen}
           usedBy={typeOpen === 'new' ? [] : data.recs.filter((r) => r.custom && r.type === typeOpen.key).map((r) => r.name)}
+          runsIn={
+            typeOpen === 'new'
+              ? []
+              : data.recs.filter((r) => !r.removed && (r.type === typeOpen.key || r.also.includes(typeOpen.key))).map((r) => ({ name: r.name, trigger: r.trigger }))
+          }
           onClose={() => setTypeOpen(null)}
         />
       ) : null}
 
-      {tab === 'leads' ? (
-        <section aria-labelledby="ov-leads" className="rounded-lg border border-line bg-panel shadow-card">
-          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-            <h2 id="ov-leads" className="font-display text-[21px] font-semibold text-ink">
-              Recent leads <small className="ml-1 font-sans text-[13.5px] font-normal text-ink-3">{c.leads} total</small>
-            </h2>
-            <Link href="/lead-pipeline?tab=all" className="text-[14px] font-semibold text-info hover:underline">
-              View all →
-            </Link>
-          </div>
-          {recent.length ? (
-            <ul>
-              {recent.map((l) => (
-                <li key={l.id} className="border-b border-line last:border-b-0">
-                  <Link href={leadHref(l.id)} className="flex items-center gap-3 px-5 py-3 hover:bg-sunk">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-[12.5px] font-semibold text-accent-text">
-                      {initials(l.name)}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <b className="block truncate text-[14.5px] font-semibold text-ink">
-                        {[l.name, l.company].filter(Boolean).join(' · ')}
-                      </b>
-                      <small className="block truncate text-[12.5px] text-ink-3">
-                        {l.email} · {(byKey[viewStage(l)] ?? stages[0]).name} · updated <LocalDate iso={l.updatedAt} />
-                      </small>
-                    </span>
-                    <FitPill fit={l.fit} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="px-5 py-8 text-center text-[14.5px] text-ink-2">No leads yet. New runs appear here automatically.</p>
-          )}
-        </section>
-      ) : null}
+      {tab === 'leads' ? <Client360 leads={data.leads} stages={stages} /> : null}
 
       {tab === 'documents' ? (
         <section aria-labelledby="ov-docs" className="rounded-lg border border-line bg-panel shadow-card">
@@ -208,5 +179,100 @@ export function OverviewView({ data }: { data: PipelineData }) {
         </section>
       ) : null}
     </>
+  )
+}
+
+/** "Monday, November 30, 2026" in the viewer's own time zone (UTC while the server draws it). */
+function FullDay({ iso }: { iso: string }) {
+  const hydrated = useHydrated()
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  return (
+    <time dateTime={iso}>
+      {d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: hydrated ? undefined : 'UTC' })}
+    </time>
+  )
+}
+
+/**
+ * Client 360 (v156ClientsHtml): every client, the one that changed last first, each with the stage it is in (in the
+ * stage's colour), when it last changed and a way to its page. Eight at first, then all of them.
+ */
+function Client360({ leads, stages }: { leads: LeadView[]; stages: Stage[] }) {
+  const [all, setAll] = useState(false)
+  const list = useMemo(() => byLastChange(leads), [leads])
+  const shown = all ? list : list.slice(0, 8)
+  const byKey = Object.fromEntries(stages.map((s) => [s.key, s]))
+  return (
+    <section aria-labelledby="ov-leads" className="rounded-lg border border-line bg-panel p-5 shadow-card sm:p-6" data-testid="client-360">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="ov-leads" className="flex items-center gap-2.5 font-display text-[21px] font-semibold text-ink">
+          Client 360 <span className="rounded-full bg-accent-soft px-2.5 py-0.5 font-sans text-[11.5px] font-bold text-accent-text">{list.length} total</span>
+        </h2>
+        <Link href="/lead-pipeline" className="text-[14px] font-semibold text-info hover:underline">
+          Open the lead pipeline →
+        </Link>
+      </div>
+      <p className="mt-1.5 text-[13.5px] text-ink-3">
+        Every client, the stage they are in, and when they last changed. Open one to see everything about them.
+      </p>
+      {list.length ? (
+        <ul className="mt-1.5">
+          {shown.map((l) => {
+            const named = l.name !== l.email
+            const title = named ? l.name : l.company || l.email
+            const st = byKey[viewStage(l)] ?? stages[0]
+            const c = chipColor(st?.color)
+            const at = l.lastAt ?? l.updatedAt
+            return (
+              <li key={l.id} data-lead={l.id} className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-line py-3.5 last:border-b-0 sm:flex-nowrap">
+                <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-sunk text-[13px] font-bold text-ink">
+                  {initials(title)}
+                </span>
+                <div className="min-w-0 flex-1 basis-[200px]">
+                  <b className="block text-[15px] font-semibold text-ink [overflow-wrap:anywhere]">
+                    {title}
+                    {named && l.company ? <span className="font-medium text-ink-3"> · {l.company}</span> : null}
+                  </b>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {st ? (
+                      <span
+                        data-testid="stage-chip"
+                        title="The stage this client is in"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-[7px] px-2.5 py-[3px] text-[12px] font-semibold [overflow-wrap:anywhere]"
+                        style={{ background: c + '1f', color: `color-mix(in srgb, ${c} 72%, #000)` }}
+                      >
+                        <i aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: c }} />
+                        {st.name}
+                      </span>
+                    ) : null}
+                    {at ? (
+                      <span data-testid="last-updated" className="inline-flex items-center rounded-[7px] bg-info-soft px-2.5 py-[3px] text-[12px] font-semibold text-info">
+                        Last updated&nbsp;
+                        <FullDay iso={at} />
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                <Link
+                  href={leadHref(l.id)}
+                  aria-label={'View the client profile of ' + (named ? l.name : l.email)}
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-accent-soft px-3.5 py-2 text-[13px] font-bold text-ink hover:bg-accent hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-sm:ml-[54px]"
+                >
+                  View client profile →
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="py-8 text-center text-[14.5px] text-ink-2">No clients yet. New runs appear here automatically.</p>
+      )}
+      {list.length > shown.length ? (
+        <button type="button" onClick={() => setAll(true)} className="mx-auto mt-3 block rounded-sm px-2 py-1 text-[13.5px] font-semibold text-ink hover:underline">
+          Show all {list.length} clients
+        </button>
+      ) : null}
+    </section>
   )
 }

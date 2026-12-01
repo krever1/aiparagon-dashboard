@@ -490,15 +490,17 @@ export function whyShort(a: AdView, c: Cap, day: (iso: string) => string): strin
 
 // ---------- All ads: filters and sorts (nwAdsAllHtml) ----------
 
-export type AdFilters = { st: 'all' | 'live' | 'up'; adv: string; ind: string; run: string; cap: '' | 'in' | 'out'; q: string }
-export const NO_FILTERS: AdFilters = { st: 'all', adv: '', ind: '', run: '', cap: '', q: '' }
+/** `saved`: only the ads the team saved (v158's Saved chip). */
+export type AdFilters = { st: 'all' | 'live' | 'up'; adv: string; ind: string; run: string; cap: '' | 'in' | 'out'; q: string; saved: boolean }
+export const NO_FILTERS: AdFilters = { st: 'all', adv: '', ind: '', run: '', cap: '', q: '', saved: false }
 export type SortKey = 'ad' | 'days' | 'status' | 'score' | 'run' | 'cap'
 
 const capKey = (c: Cap | undefined) => (c && c.st === 'in' ? c.list[0].B.createdAt : '')
 
-export function filterAds(pool: AdView[], f: AdFilters, caps: Record<string, Cap>): AdView[] {
+export function filterAds(pool: AdView[], f: AdFilters, caps: Record<string, Cap>, saved: Record<string, unknown> = {}): AdView[] {
   const q = f.q.trim().toLowerCase()
   return pool.filter((a) => {
+    if (f.saved && !saved[a.id]) return false
     if (f.st === 'live' && !(a.act && !a.up)) return false
     if (f.st === 'up' && !(a.up || a.sw)) return false
     if (f.adv && a.adv !== f.adv) return false

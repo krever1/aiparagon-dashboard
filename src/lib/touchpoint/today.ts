@@ -19,8 +19,8 @@ export const hello = (hour: number, name: string) => greeting(hour) + (firstName
 /** "3 things need you." (the hello line counts what waits on Approvals and Catalyst's new clients and transcripts). */
 export const needLine = (n: number) => (n ? (n === 1 ? '1 thing needs you.' : n + ' things need you.') : 'Nothing needs you right now.')
 
-/** "Wednesday 11 November" (nwToday), in the viewer's time zone once the page is in the browser. */
-export const todayText = (d: Date, timeZone?: string) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone })
+/** "Wednesday, November 11" (nwToday since v155), in the viewer's time zone once the page is in the browser. */
+export const todayText = (d: Date, timeZone?: string) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone })
 
 /** What waits for a person: not skipped in this browser, not a reply older than a week (nwApprovalItems). */
 export const waiting = (items: Item[], skips: Record<string, unknown>) => items.filter((x) => !skips[x.key] && !x.stale)
@@ -69,17 +69,17 @@ export function runState(status: string): 'done' | 'running' | 'failed' {
   return /running|started|queued/i.test(s) ? 'running' : 'failed'
 }
 
-/** "Wed 11 Nov, 2:05 PM" (nwWhen), with the year when it is not this year. */
+/** "Wed, Nov 11, 2:05 PM" (nwWhen since v155), with the year when it is not this year ("Mon, Mar 2, 2023, 8:00 AM"). */
 export function whenText(iso: string, timeZone?: string): string {
   const d = new Date(iso)
   if (!iso || Number.isNaN(d.getTime())) return ''
-  const year = (x: Date) => x.toLocaleDateString('en-GB', { year: 'numeric', timeZone })
-  const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', timeZone }
+  const year = (x: Date) => x.toLocaleDateString('en-US', { year: 'numeric', timeZone })
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone }
   if (year(d) !== year(new Date())) opts.year = 'numeric'
   return (
-    d.toLocaleDateString('en-GB', { weekday: 'short', timeZone }) +
-    ' ' +
-    d.toLocaleDateString('en-GB', opts) +
+    d.toLocaleDateString('en-US', { weekday: 'short', timeZone }) +
+    ', ' +
+    d.toLocaleDateString('en-US', opts) +
     ', ' +
     d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone })
   )

@@ -221,7 +221,7 @@ test('a campaign started from a brief: running, written (its own row), or not se
 test('titles as the page shows them, and the names the advertiser box offers', () => {
   expect(tidyTitle('Creative Brief — 2026-10-02')).toBe('Advertisement brief')
   expect(tidyTitle('Competitor Intelligence Brief — 2026-10-02 (custom run)')).toBe('Organic brief (custom run)')
-  expect(tidyTitle('Ads from 2026-11-03')).toBe('Ads from 3 Nov 2026')
+  expect(tidyTitle('Ads from 2026-11-03')).toBe('Ads from Nov 3, 2026')
   expect(tidyTitle('Funnel package – Paperwork review')).toBe('Funnel package · Paperwork review')
   expect(uploadNames(['Northwind', ' northwind '], ['Acme  Co', '', 'Beta'])).toEqual(['Acme Co', 'Beta', 'Northwind'])
   expect(intelLine({ custom: true, by: 'qa.teammate@aiparagonconsulting.com', names: ['A', 'B', 'C', 'D', 'E', 'F'] })).toBe('Custom run by qa.teammate · for A, B, C, D +2')

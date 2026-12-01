@@ -177,6 +177,8 @@ test('the picker: where each campaign stands, its page, and a new page made from
 })
 
 test("Today's quick start opens the picker once", async ({ page }) => {
+  // Put a landing page live is not among the usual four since v154: this person picked it
+  await stubSeed({ ap_prefs: [{ user_id: '00000000-0000-4000-8000-0000000000a1', prefs: { rd: { v154: { quick: ['landing'] } } } }] })
   await signIn(page, '/today')
   await page.getByTestId('quick-start').getByRole('link', { name: /Put a landing page live/ }).click()
   await expect(page.getByRole('dialog', { name: 'Which page goes live?' })).toBeVisible()

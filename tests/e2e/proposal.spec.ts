@@ -168,7 +168,7 @@ test('the proposal as the client sees it: brand, chips, markers and charts under
   await stubSeed({ agent_outputs: [...F().agent_outputs, proposalRow()] })
   await signIn(page, `/lead-pipeline/${PAT}?tab=proposal`)
   await expect(card(page)).toContainText('Proposal and Scope of Work · Example Ridge Advisors')
-  await expect(card(page)).toContainText('Written 6 Nov 2026 · from the call on Nov 4, the assessment')
+  await expect(card(page)).toContainText('Written Nov 6, 2026 · from the call on Nov 4, the assessment')
   await card(page).getByRole('button', { name: 'Read here ▾' }).click()
   await expect(page).toHaveURL(/read=proposal/)
   const doc = page.getByTestId('proposal-doc')
@@ -264,7 +264,7 @@ test('edit in place: Save keeps the change and the agent’s version; Cancel and
   expect(snap.written_at).toBe('2026-11-06T15:00:00Z')
   await expect(doc.locator('h1.cv-t')).toHaveText('Proposal for Example Ridge Advisors')
   await expect(doc.locator('.prop-sec').nth(1).locator('figure[data-chart="timeline"]')).toBeVisible()
-  await expect(bar).toContainText(/Edited \d+ \w+ 2026 by qa\.teammate\. Save as PDF prints this version\./)
+  await expect(bar).toContainText(/Edited \w+ \d+, 2026 by qa\.teammate\. Save as PDF prints this version\./)
   await expect(card(page)).toContainText('· edited')
 
   // a second save keeps the agent's version from the first

@@ -50,7 +50,7 @@ test('what HubSpot has right now, above the synced copy, and Refresh asks again'
   }
   await expect(live(page).getByRole('link', { name: 'example.com ↗' })).toHaveAttribute('href', 'https://example.com')
   // the synced copy stays below
-  await expect(page.getByRole('region', { name: /HubSpot/ })).toContainText('synced 5 Nov · 06:00')
+  await expect(page.getByRole('region', { name: /HubSpot/ })).toContainText('synced Nov 5 · 6:00 AM')
   const first = await asks()
   expect(first).toHaveLength(1)
   expect(first[0].body).toMatchObject({ email: 'pat.example@example.com' })

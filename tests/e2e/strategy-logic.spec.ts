@@ -54,8 +54,8 @@ test('the line over a read: its day, then a daily read or who asked', () => {
   const now = Date.now()
   expect(readLine(daily, now, 'UTC')).toBe('Strategy read · ' + dayText(daily.createdAt, false, 'UTC') + ' · Daily read')
   expect(readLine(asked, now, 'UTC')).toBe('Strategy read · ' + dayText(asked.createdAt, false, 'UTC') + ' · asked by pat')
-  expect(dayShort('2025-03-04', Date.UTC(2026, 0, 1))).toBe('4 Mar 2025')
-  expect(dayShort('2026-03-04', Date.UTC(2026, 5, 1))).toBe('4 Mar')
+  expect(dayShort('2025-03-04', Date.UTC(2026, 0, 1))).toBe('Mar 4, 2025')
+  expect(dayShort('2026-03-04', Date.UTC(2026, 5, 1))).toBe('Mar 4')
   expect(dayShort('', Date.now())).toBe('')
 })
 
@@ -64,7 +64,7 @@ test('the codes in the text: a chip for what it read, an unknown one left out, n
     { text: 'Posts about onboarding got the most saves ' },
     { code: 'R1', short: 'Post result', label: 'Post · Why onboarding stalls' },
     { text: ', and the audit campaign is still running ' },
-    { code: 'C1', short: 'Campaign 6 Nov', label: 'Campaign · 6 Nov 2026 · Onboarding Audit' },
+    { code: 'C1', short: 'Campaign Nov 6', label: 'Campaign · Nov 6, 2026 · Onboarding Audit' },
     { text: '.' },
   ])
   expect(parts('No proof from a client yet [ZZ].', daily.refs)).toEqual([{ text: 'No proof from a client yet.' }])
@@ -73,7 +73,7 @@ test('the codes in the text: a chip for what it read, an unknown one left out, n
   expect(['OB', 'AB', 'D2', 'L1', 'I3', 'X1'].map((c) => refShort(c, r))).toEqual(['Organic brief', 'Ad brief', 'Draft', 'Library', 'Idea', 'X1'])
   expect(refShort('R2', { ...r, label: 'Ad · Audit hook' })).toBe('Ad result')
   expect(refShort('C2', { ...r, label: 'Campaign' })).toBe('Campaign')
-  expect(refLabel(daily.refs.OB)).toBe('Organic brief · 9 Nov 2026')
+  expect(refLabel(daily.refs.OB)).toBe('Organic brief · Nov 9, 2026')
   expect(plain('Keep the audit hook [C1].')).toBe('Keep the audit hook.')
   expect(evidenceOf(daily.recs[0], daily.refs).map((e) => e.code)).toEqual(['OB', 'R1'])
   expect(evidenceOf({ ...daily.recs[0], evidence: ['[ZZ]', 'OB', '[OB]'] }, daily.refs).map((e) => e.code)).toEqual(['OB'])
@@ -110,7 +110,7 @@ test('what the next read reads, as chips, and whether the offer and context are 
     'Open ideas 1',
     'Post results 3',
     'Ad results 0 !',
-    'Briefs organic 9 Nov',
+    'Briefs organic Nov 9',
   ])
   expect(C.map((c) => c.go)).toEqual([
     { legacy: 'company-profile' },

@@ -130,7 +130,8 @@ test('edit the organic brief: remove, edit, take out and undo, preview, save, th
   await expect(page.getByTestId('brief-five').getByRole('heading', { level: 2 })).toHaveText('Two things working')
   const changes = 'Removed 1 finding and 1 post. Edited 1 line in the short version.'
   await expect(page.getByTestId('brief-decision')).toHaveText('Edited by qa.teammate just now: ' + changes + ' Note: Leave job posts out. Approve it when it reads right.')
-  await expect(bar(page).getByText('Needs review', { exact: true })).toBeVisible()
+  // it waits for a decision again; someone has opened it, so it reads Under review (v155)
+  await expect(bar(page).getByText('Under review', { exact: true })).toBeVisible()
   const today = dayText(new Date().toISOString(), 'UTC')
   await expect(page.getByTestId('brief-edited')).toHaveText('Edited by qa.teammate ' + today + ' · Put back the agent’s version')
   await expect(bar(page).getByLabel('Version').locator('option').nth(0)).toHaveText(/ · newest · edited$/)

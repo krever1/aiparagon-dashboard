@@ -6,15 +6,16 @@ import { getCurrentUser } from '@/lib/auth'
 import { N8nError, callN8n } from '@/lib/n8n'
 import { adTitle, isDynamic } from '@/lib/pipeline/ads'
 import { arr, json } from '@/lib/pipeline/intel'
+import { savedIdOk, savedIds, savedOf } from '@/lib/pipeline/saved'
 import {
-  type CopyResult, CAMPAIGN_MS, UPLOAD_PATH, UP_MAX_BYTES, UP_MAX_FILES, adDbError, adRowOf, analysisOf, briefAdOf, campaignRunsOf, campaignState,
-  copyAdOf, copyMd, copyResultOf, imagesOf, linkOf, offerOf, rereadPatch, safePlatform, uploadPath,
+  type CopyResult, CAMPAIGN_MS, UPLOAD_PATH, UP_MAX_BYTES, UP_MAX_FILES, adDbError, adRowOf, analysisOf, briefAdOf, briefIntel, campaignRunsOf,
+  campaignState, copyAdOf, copyMd, copyResultOf, imagesOf, linkOf, offerOf, rereadPatch, safePlatform, uploadPath,
 } from '@/lib/pipeline/uploads'
 import { createClient } from '@/lib/supabase/server'
 
 // What the windows on the Ad Strategist and Runs & uploads save, as the signed-in teammate: competitor ads uploaded and
 // read by the analyzer (apSubmitAdUpload, Engine 3 · Ad Upload Analyzer), an upload read again (apReanalyse), an ads
-// brief built from the uploads (apRunBuildBrief, Engine 3 · Custom Ad Strategy), ad copy written and saved
+// brief built from the uploads and the saved ads (apRunBuildBrief with v158's wrapper, Engine 3 · Custom Ad Strategy), ad copy written and saved
 // (apRunAdCopy, apSaveAdCopy) and a campaign started from a brief (apSendToLowTicket, the Low-Ticket Ads Content
 // Agent), kept for the team while it works (ai_settings campaign_runs).
 
@@ -176,11 +177,52 @@ const pickOf = (r: Record<string, unknown>): AdPick => ({
   inBrief: r.in_brief !== false,
 })
 
-/** What the build-a-brief window lists. */
-export async function briefChoices(): Promise<{ ok: true; ads: AdPick[] } | { ok: false; error: string }> {
+/** How many saved ads and saved posts one brief takes, the newest saved first (the ids go in one read). */
+const SAVED_MAX = 200
+
+/**
+ * The ads the team saved that are not among the read uploads (v158: Build a brief offers them too), the newest saved
+ * first. The saved items are read fresh, as the old window did; a read that fails offers none.
+ */
+async function readSavedAds(supabase: Supa, saved: string[], uploads: Record<string, unknown>[]): Promise<Record<string, unknown>[]> {
+  const have = new Set(uploads.map((r) => str(r.id)))
+  const want = saved.filter((id) => ID.test(id) && !have.has(id)).slice(0, SAVED_MAX)
+  if (!want.length) return []
+  const { data, error } = await supabase.from('winner_creatives').select('*').in('id', want)
+  if (error) return []
+  const by = new Map(((data ?? []) as Record<string, unknown>[]).map((r) => [str(r.id), r]))
+  return want.map((id) => by.get(id)).filter((r): r is Record<string, unknown> => !!r)
+}
+
+/** The posts the team saved (v158: they go with the intel the brief reads), the newest saved first. */
+async function readSavedPosts(supabase: Supa, saved: string[]): Promise<Record<string, unknown>[]> {
+  const want = saved.filter(savedIdOk).slice(0, SAVED_MAX)
+  if (!want.length) return []
+  const { data, error } = await supabase.from('intel_items').select('id,summary,signal,themes').in('id', want)
+  if (error) return []
+  const by = new Map(((data ?? []) as Record<string, unknown>[]).map((r) => [str(r.id), r]))
+  return want.map((id) => by.get(id)).filter((r): r is Record<string, unknown> => !!r)
+}
+
+async function readSaved(supabase: Supa) {
+  try {
+    return savedOf(await readSetting(supabase, 'saved_items'))
+  } catch {
+    return savedOf(null)
+  }
+}
+
+/**
+ * What the build-a-brief window lists: the team's read uploads, the saved ads that are not among them, and how many
+ * saved posts go with the intel.
+ */
+export async function briefChoices(): Promise<{ ok: true; ads: AdPick[]; saved: AdPick[]; posts: number } | { ok: false; error: string }> {
   if (!(await getCurrentUser())) return { ok: false, error: SIGNED_OUT }
   try {
-    return { ok: true, ads: (await readUploads(await createClient())).map(pickOf) }
+    const supabase = await createClient()
+    const [ups, S] = await Promise.all([readUploads(supabase), readSaved(supabase)])
+    const [ads, posts] = await Promise.all([readSavedAds(supabase, savedIds(S, 'ads'), ups), readSavedPosts(supabase, savedIds(S, 'posts'))])
+    return { ok: true, ads: ups.map(pickOf), saved: ads.map(pickOf), posts: posts.length }
   } catch (e) {
     return { ok: false, error: 'Could not read your uploads: ' + msgOf(e) }
   }
@@ -188,33 +230,41 @@ export async function briefChoices(): Promise<{ ok: true; ads: AdPick[] } | { ok
 
 export type BuiltBrief = { ok: true; runId: string; angle: string; hooks: string[] } | { ok: false; error: string }
 
-/** An ads brief from the picked uploads, and the high-value Intel Tracker findings of the last 30 days if asked. */
+/**
+ * An ads brief from the picked ads (read uploads and saved ads), the high-value Intel Tracker findings of the last 30
+ * days if asked, and the posts the team saved, each marked saved.
+ */
 export async function buildBrief(input: { ids: string[]; intel: boolean }): Promise<BuiltBrief> {
   const user = await getCurrentUser()
   if (!user) return { ok: false, error: SIGNED_OUT }
-  const ids = [...new Set((Array.isArray(input?.ids) ? input.ids : []).map(str).filter((x) => ID.test(x)))].slice(0, 300)
+  const ids = [...new Set((Array.isArray(input?.ids) ? input.ids : []).map(str).filter((x) => ID.test(x)))].slice(0, 300 + SAVED_MAX)
   if (!ids.length) return { ok: false, error: 'Pick at least one ad.' }
   const supabase = await createClient()
   let ads: Record<string, unknown>[]
+  let S: ReturnType<typeof savedOf>
   try {
-    ads = (await readUploads(supabase)).filter((r) => ids.includes(str(r.id)))
+    const ups = await readUploads(supabase)
+    S = await readSaved(supabase)
+    ads = [...ups, ...(await readSavedAds(supabase, savedIds(S, 'ads'), ups))].filter((r) => ids.includes(str(r.id)))
   } catch (e) {
     return { ok: false, error: 'Could not read your uploads: ' + msgOf(e) }
   }
   if (!ads.length) return { ok: false, error: 'Those ads are not read yet. Refresh the page and pick again.' }
-  let intel: unknown[] = []
+  let high: Record<string, unknown>[] = []
   if (input?.intel) {
     // the newest 25 (the old page read 25 in no order); a read that fails sends none
     const since = new Date(Date.now() - 30 * 864e5).toISOString()
     const { data } = await supabase
       .from('intel_items')
-      .select('summary,signal,themes')
+      .select('id,summary,signal,themes')
       .eq('ad_context_value', 'high')
       .gte('created_at', since)
       .order('created_at', { ascending: false })
       .limit(25)
-    intel = (data ?? []).map((r) => ({ summary: str(r.summary), signal: str(r.signal), themes: arr(r.themes) }))
+    high = (data ?? []) as Record<string, unknown>[]
   }
+  // the saved posts ride with the intel, whether or not the findings were asked for (v158)
+  const intel = briefIntel(high, await readSavedPosts(supabase, savedIds(S, 'posts')))
   let j: unknown
   try {
     j = await callN8n<unknown>('ad-brief', { requested_by: user.email, intel, ads: ads.map(briefAdOf) }, {

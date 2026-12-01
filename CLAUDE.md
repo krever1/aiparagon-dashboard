@@ -12,7 +12,7 @@ until every page has moved; then aiparagon.vercel.app/dashboard forwards here.
 One repo per project (Kser, Nov 9): this repo is the internal dashboard only. The other projects (care portal, voice
 agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon until they get their own repos.
 
-## Where it stands (as of 2026-11-26)
+## Where it stands (as of 2026-11-30)
 - Phase 1 (Nov 9, on `dev`): sign-in (Supabase Auth, team accounts only), the sidebar by product, the top bar, and
   every current page address. A page not ported yet opens a card that links to it in the current dashboard.
 - Catalyst, in four parts (agreed with Kser Nov 9): 1. reading (the Overview, the Lead pipeline board and list, a lead's
@@ -82,6 +82,26 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 - Send to Asana (Nov 26, branch `nx/asana`; the current dashboard's v143 and v151): on Tasks' pick bar and the client
   workspace's, through this browser's Asana token or the team's Integrations · Asana Proxy, with Connect Asana in 3
   steps when there is neither, and Tasks' Asana card (Connect, Disconnect). See Touchpoint and Catalyst below.
+- The workspace's preview panel and folder suggestions (Nov 26, branch `nx/workspace-preview`; the current dashboard's
+  v153, Erica's client workspace mockup): an item's name opens a side panel (Preview, Details, Activity), every change
+  made in the workspace is logged on the item, "/" goes to the search, and the calls with no folder have Review
+  suggestions. See Catalyst below.
+- Erica's homepage and her notes on times, dates and statuses (Nov 30, branch `nx/today-home`; the current dashboard's
+  v154 and v155): Today as the homepage (four numbers, one list of what needs attention, the latest updates with read
+  and unread for each person, a quick start each person picks, the pipeline's moves, the agents' runs), the team's own
+  tasks on Today and Tasks, dates the US way, the date as a chip and each kind in its colour on Approvals, New, Needs
+  review and Under review (kept for the team), a brief's Approved or Changes requested, and Back in gold. The move log
+  (`catalyst_moves`) is written by the stage moves in the Catalyst branch; Today only reads it. See Touchpoint.
+- The current dashboard's v157 and v158 (Nov 30, branch `nx/calls-saved`; Erica's notes of Nov 29): Calls' ✎ rename in
+  place with a suggested name, and Open client folder (v157; its Deliverables half waits for the Canvas port), and on the
+  Pipeline where an ad or a post came from, Save on an ad or a post for the team, the Saved filters, and Build a brief
+  with the saved ads and posts (v158). See Catalyst and Pipeline below.
+- Erica's notes of Nov 29 on Catalyst (Nov 30, branch `nx/catalyst-inputs`; the current dashboard's v156 and v159, with
+  v154's move log): Client 360 on the Overview, the Lead pipeline's two tabs (Client Stages and All clients), ✎ to
+  rename a stage on the board, a handle to move a stage in Edit stages, every stage move logged for the team, and each
+  stage's and meeting type's inputs (named, Required or not, with an example file), output template document and When
+  it runs, with the run question and New run asking "What do you want to add?". Storage rules on guide-files for
+  signed-in teammates were added on Dec 1 (see Gotchas). Merged into `dev` (PR #42). See Catalyst below.
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Canvas, Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -99,6 +119,9 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Product | Pages | Status |
 |---|---|---|
 | Touchpoint | Today, with Take the tour | here (Touchpoint part 3 and the finishing PR, not released) |
+| Touchpoint | Today as the homepage: four numbers, Needs your attention, Latest updates (read and unread), Quick start (Customize), Pipeline changes, Recent agent runs, New task | here (v154, not released) |
+| Touchpoint | Tasks: Team tasks (tick, Open, done ones folded) | here (v154, not released) |
+| Touchpoint | Approvals: the date as a chip, each kind in its colour, New, Needs review, Under review (also on Today and a brief's record bar) | here (v155, not released) |
 | Touchpoint | Approvals: briefs, the Intel Tracker's replies, ad images, content drafts, failed requests, leads, comments | here (Touchpoint part 2 and the finishing PR, not released) |
 | Touchpoint | Approvals: a lead's stage document Ready for review, Mark reviewed | here (feedback round 1, not released) |
 | Touchpoint | Tasks (the post-call to-dos) | here (Touchpoint part 1) |
@@ -107,8 +130,10 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Touchpoint | Tasks: Send to Asana, the Asana card (Connect, Disconnect; the open Asana tasks stay in the current dashboard) | here (Send to Asana, not released) |
 | Touchpoint | Today: a new contact on a call; Approvals: feedback notes | here (feedback round 2, not released) |
 | Shell | Back in the top bar | here (feedback round 1, not released) |
+| Shell | Back in gold, "Back to <page>" from 1640px wide; dates the US way across the app | here (v155, not released) |
 | Shell | Feedback pins (the top bar's Feedback, All feedback) | here (feedback round 2, not released) |
 | Catalyst | Calls: the Calendar tab, Folders and types, filing by people; a lead's HubSpot tab read live | here (feedback round 2, not released) |
+| Catalyst | Calls: ✎ rename a call in place (a suggested name), Open client folder | here (v157, not released) |
 | Catalyst | Overview, Lead pipeline (board, list, a lead's page), New run | here (in production) |
 | Catalyst | HubSpot contacts, Calls, a lead's Calls tab | here (in production) |
 | Catalyst | A lead's client proposal, What should change?, meeting prep charts, file uploads | here (in production) |
@@ -117,6 +142,9 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Catalyst | A lead's Files tab as the client workspace (folders, star, move, edit, delete, a file or a pasted transcript as a run's source) | here (feedback round 3, not released) |
 | Catalyst | The client workspace's Select and Send to Notion, In Notion and In Asana on each row | here (feedback round 4, not released) |
 | Catalyst | The client workspace's Send to Asana | here (Send to Asana, not released) |
+| Catalyst | The client workspace's preview panel (Preview, Details, Activity, the change log), "/" to search, folder suggestions for calls | here (v153, not released) |
+| Catalyst | Client 360 on the Overview, the Lead pipeline's two tabs, ✎ to rename a stage on the board, Edit stages' handle, every stage move logged (v154) | here (v156, not released) |
+| Catalyst | Inputs, the output template document and When it runs on a stage's and a meeting type's setup; the run question and New run ask for the inputs | here (v159, not released) |
 | Canvas | Deliverables | current dashboard |
 | Pipeline | Intel Tracker | here (Pipeline part 1a, not released) |
 | Pipeline | Intel Tracker replies: who each account is, Draft replies, Why this post, Import LinkedIn connections | here (feedback round 3, not released) |
@@ -124,6 +152,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Pipeline | Ad Strategist | here (Pipeline part 2a, not released) |
 | Pipeline | Runs & uploads; the upload, build-a-brief and ad copy windows; Read this ad | here (Pipeline part 2b, not released) |
 | Pipeline | The briefs' editor (Edit, Preview, Put back the agent's version) and Structure view | here (Pipeline part 2c, not released) |
+| Pipeline | Where an ad or a post came from, Save and the Saved filters, Build a brief with the saved ads and posts | here (v158, not released) |
 | Pipeline | Landing pages, with the preview of a page that is not live | here (Pipeline part 3a, not released) |
 | Pipeline | Ad Testing: Results, Leaderboard, Log a result, the Meta and LinkedIn sync line | here (Pipeline part 3b, not released) |
 | Pipeline | Ad Testing: the Strategy read (New read, Remember) and Import a CSV | here (Pipeline part 3c, not released) |
@@ -245,9 +274,10 @@ signed-in teammate's token, as the current dashboard's do.
   that lists stages (the board, the tabs, the question, the Overview, a lead's page, Today, Approvals) takes that list.
 - Meeting Types and Client Stages (v145, v146; `setup.ts` pure rules, `setup-actions.ts`, `setup-dialogs.tsx`):
   - The settings, in the current dashboard's shapes: `catalyst_meeting_types` ({order, items: {key: {name, doc, desc,
-    sections, kb, kbFiles, hidden, deleted, by, at}}}; built-in keys hold only desc, kb, kbFiles and hidden; the team's
-    own are `mt-…`), `catalyst_client_stages` ({order, items: {key: {name (the team's own only), desc, inputs, before,
-    after, template, deliverables, tasks, type, also, c, deleted, by, at}}, removed (built-in keys), by, at}), and
+    sections, kb, kbFiles, inputx, hidden, deleted, by, at}}}; built-in keys hold only desc, kb, kbFiles, inputx and
+    hidden; the team's own are `mt-…`), `catalyst_client_stages` ({order, items: {key: {name (the team's own only), desc, inputs, before,
+    after, template, deliverables, tasks, type, also, c, inputx, trigger, deleted, by, at}}, removed (built-in keys), by,
+    at}), and
     `catalyst_stage_ticks` ({lead email as stored: {stage: {`d:<n>` or `t:<n>`: true}}}). A built-in stage's or
     meeting type's name is `catalyst_stages`, so a built-in type is always named as its stage. Every save reads the
     row fresh and merges its top-level keys (`patchSetting` in `settings.ts`, v104SetPatch).
@@ -256,8 +286,9 @@ signed-in teammate's token, as the current dashboard's do.
     (v145Apply): a built-in stage keeps its agent; one of the team's own runs its meeting type (`mt-…`) through
     Catalyst · Meeting Prep, or nothing (`norun`). `meetingTypes`: the six, then the team's own, hidden ones on ask.
   - The board's tab is Client Stages; a column's name opens its setup (`StageSetup`: name, description, the meeting type
-    it runs (fixed for a built-in stage), other meeting types in it, inputs required, before, after, the output template
-    (meeting prep stages and the team's own), deliverables and workflow tasks, one per line). Edit stages (`StagesEdit`)
+    it runs (fixed for a built-in stage), When it runs, other meeting types in it, its inputs, a built-in stage's template
+    document, before, after, the output template (meeting prep stages and the team's own, with Fill it from a document
+    for the team's own), deliverables and workflow tasks, one per line). Edit stages (`StagesEdit`)
     renames, moves, adds (with the type it runs) and deletes; Delete (`deleteStage`) moves the stage's leads to the stage
     picked (every row of each, then any other row saved in it), a built-in stage goes to Removed stages and Bring back
     (`bringBackStage`) puts it before the next built-in stage still there (v146); Delete and Bring back with changes not
@@ -279,6 +310,65 @@ signed-in teammate's token, as the current dashboard's do.
   - A lead's page: the prep tab of every meeting prep stage on the board (the team's own too), and above the tabs This
     stage (`StageChecklist`, when its stage has a description, inputs, before, after, deliverables or tasks), with ticks
     saved for the team (`tickStage`) and Stage setup.
+- Client 360 and the board (v156; `Client360` in `overview-view.tsx`, `ColumnHead` in `pipeline-view.tsx`,
+  `renameStage` and the handle in `StagesEdit`):
+  - The Overview's second tab is Client 360 (`?tab=leads`, the strip's Clients, Strong fit and Onboarding and review
+    open it): every client, the one that changed last first (`lastChange`: its row, or its newest document saved under
+    one of its emails; `byLastChange`), eight then Show all N clients; each row its initials, its name and company, the
+    stage it is in as a chip in the stage's colour (`chipColor`, a slate when it has none), Last updated with the full
+    date ("Monday, November 30, 2026", the viewer's zone) and View client profile (the lead's page). No email, no fit,
+    no "5/5 stages".
+  - The Lead pipeline has two tabs, Client Stages and All clients (with its count); a stage's own tab, from before
+    (`?tab=onboarding`), opens the board (`pipelineTab`), and the four counts above the tabs are gone: the board counts
+    each stage.
+  - ✎ next to a stage's name on the board (Rename <stage>) turns the name into a box with the name picked: Enter, or
+    clicking away with a new name, saves it for the team (`renameStage`: a built-in stage in `catalyst_stages`, '' for
+    its usual name; one of the team's own on its `catalyst_client_stages` item, its other fields kept); Esc puts it
+    back; an empty name or one another stage has is refused, in the box's line. The name itself still opens the setup.
+  - Edit stages moves a stage by its handle (⠿, `[data-grip]`, a span so a drag starts from it): drag it onto another
+    row (above or below its middle), or the up and down arrow keys on it, which say "Onboarding is now 4 of 6. Save
+    changes to keep it." and keep the keyboard on the handle. A row is draggable only while its handle is held, so its
+    name box still selects text. The up and down buttons are gone.
+- The move log (v154's v136SetStage wrapper; `moves.ts`, `move-lead.ts`): every stage move this app makes (`goStage`,
+  a stage that only moves, a call's Move and run it in `answerCall`, a stage deleted in `deleteStage`) goes through
+  `moveLead`, which moves the lead and puts {email, name, company, from, to, at, by (the teammate's name)} first in
+  ai_settings `catalyst_moves` ({items}, the row read fresh, the newest 100). Today reads it. A move that went nowhere
+  logs nothing, and a log that cannot be saved leaves the move as it is. New run and Today's questions set a stage
+  without logging, as the current dashboard does.
+- Inputs, the template document and When it runs (v159; `inputs.ts` pure rules, `input-actions.ts`,
+  `inputs-editor.tsx`, `inputs-ask.tsx`, `template-read.ts`):
+  - A stage's and a meeting type's setup have Inputs (`InputsEditor`): each named, Required or not, with Attach an
+    example (guide-files under `catalyst/inputs/`, uploaded from the browser at an address signed as the teammate,
+    `startInputUpload`), Remove, and Add an input (14 at most). Saved as `inputx` [{id, name, req, file {name, url,
+    path}}] on the item (`cleanInputs`: named, each name once, a file only when it is kept in this project's
+    guide-files), and a stage's `inputs` line kept in step (the names joined with ", "), which v145 and the current
+    dashboard read. A stage with only the older line reads it as the list (`parseInputs`). A save that sends no list
+    (Edit stages, the rename, the current dashboard's v145 windows) never wipes it.
+  - Output template: a built-in stage's or meeting type's template document (`TemplateDoc`): the one in use (the
+    newest active `catalyst_sources` row of its kind, `templateInUse`), and Upload one (or a new one): read in the
+    browser (`readDoc`: a Word file's text, Heading 1 sections, theme colors and fonts and header logo; a PDF's with
+    pdf.js; a text or markdown file's headings, `textSections`), stored in guide-files under `sources/`, then filed on
+    Atlas › Templates as v132AddOne files it (`finishSourceUpload`: kind from the stage, `V137_TPL`; file, text, sections,
+    brand, active, uploaded_by the teammate's email), which is what the agents read. A stage or meeting type of the
+    team's own has Fill it from a document under its sections: the document's headings, read in the browser and sent
+    nowhere.
+  - When it runs (`trigger`, on a stage that runs something): ask (the usual) or hand. Moving a client into a hand
+    stage only moves it, with no question ("Moved to Assessment. It runs when someone presses Run.", `moveOnly`), on the
+    board and from a lead's Stage picker; Run still asks. A meeting type's setup says where it runs and how ("Runs in
+    Onboarding (asks when a client moves there).").
+  - The run question asks "What do you want to add?" (`InputsAsk`) when the stage can run and it or its meeting type
+    names inputs (`stageRunInputs`: the stage's own, then its type's, each name once): each with a tick, Required, See
+    the example, and Add it (paste it, or a Word, PDF or text file read in the browser; typing or a file ticks it). A
+    Required one not ticked holds Run back (its title and "Needed before it runs: …"), and the server checks again
+    (`missingInputs`). What is added (`addedText`: "[Name]" and its text, or "[Name] The team has it ready.") goes first
+    in the notes as "INPUTS FOR THIS RUN" (`notesWithInputs`), so it counts as something to work from; for the prospect
+    brief it goes as `teamInputs` with "What the AI Paragon team added for this run (their notes, not the prospect’s own
+    words):" (`teamInputsOf`, 24,000 characters), as the current dashboard sends it. The "Have these ready" line is
+    left out when the question asks for the inputs.
+  - New run asks for the inputs of the stage picked (`newRunInputs`; another stage clears what was added), and its
+    Source material shows for the prospect brief too: there everything the team gave (what was added, the transcript or
+    notes, the document) goes as `teamInputs` (`newRunMaterial`); for a later stage what was added goes first in the
+    transcript and counts as material.
 - `src/lib/catalyst/leads.ts`: leads worked out as the current dashboard does: `relink` (discovery and growth plan rows
   saved under the anonymizer's placeholder email go back to the lead of the same name), `synthesize` (a lead for
   documents with no e1_leads row), `mergeLeads` (rows of the same person, real rows first), `docOf` (a stage's
@@ -296,7 +386,8 @@ signed-in teammate's token, as the current dashboard's do.
   Doc Reader (`readDocument`, a Server Action), else the PDF in Drive when the Doc is empty; Structured (title, key
   facts, a part per heading; JSON documents as cards) or Full text, remembered in this browser. Markdown goes through
   react-markdown with raw HTML left out and unsafe links as plain text (the current dashboard passed raw HTML through).
-- Rename stages is Edit stages since v145 (above): a built-in stage's name is stored '' when it is the usual one.
+- Rename stages is Edit stages since v145, and ✎ on the board since v156 (above): a built-in stage's name is stored ''
+  when it is the usual one.
 - Runs (part 2): a card's Run, a drop on another column, a lead page's Stage picker or a prep tab's Run opens the
   question (`stage-question.tsx`, v136Ask): what the stage writes and works from, what the run reads (`stageReads`:
   the template, the lead's Fathom calls, its HubSpot emails, the CRM record, the discovery questions), the meeting
@@ -309,7 +400,8 @@ signed-in teammate's token, as the current dashboard's do.
   `catalyst_runs` ({lead email: {s, t0, seen, by}}). A card says "Writing …" until a newer document of the stage lands
   or for 45 minutes (`runOf`), and the page checks back every 30 seconds while one runs (`useCheckBack`).
 - New run (`new-run.tsx`, `newRun`): the older form for a lead not on the board yet, with the Fathom call picker
-  (`recentCalls`, `callText`); the lead goes in the stage it picked, and its run shows on the board.
+  (`recentCalls`, `callText`); the lead goes in the stage it picked, and its run shows on the board. Since v159 it asks
+  for the stage's inputs and takes source material for the prospect brief too (above).
 - n8n calls for runs go through `startN8n` (`src/lib/n8n.ts`): any 2xx is started, anything else "Webhook returned
   <status>", and the token goes out with at least 20 minutes left (renewed first), since the run hands it on.
 - Changed on purpose from the current dashboard (reported to Kser): the list's rows open the lead's page (its v60 side
@@ -378,6 +470,22 @@ signed-in teammate's token, as the current dashboard's do.
   email sent, last reply, in HubSpot since and changed in HubSpot, above the synced copy. HubSpot not answering says why
   ("… The details below are the last copy the sync made."); a contact HubSpot does not have says so. A read is kept a
   minute; never for the anonymizer's placeholder.
+- Rename and the client's folder (v157; `RenameBox` in `call-detail.tsx`, `renameCall` in the calls actions,
+  `suggestedName`, `cleanCallName`, `matchLead` and `folderLeadOf` in `calls.ts`): ✎ beside a call's title makes it a
+  box (the team's name, else Fathom's; Fathom's as the placeholder; 200 characters) with "Use: <suggested name>" under
+  it unless that is the name it has: its call type by the team's names (Meeting when none), its client folder (with the
+  team's own folder or No client yet, the first names of the people on it: "A and B", "A, B and others"), its date
+  ("Proposal · QA Firm LLC · Nov 20, 2026"). Enter or Save name keeps it for the team in `call_meta.title` (update, else
+  insert, with updated_by; spaces tidied), "Renamed to X."; empty goes back to Fathom's ("Back to Fathom’s title.");
+  Esc or Cancel puts the title back; a refusal says why under the box. Fathom keeps its own title, and search still finds
+  it. The team's name shows wherever a call is listed: Calls, Tasks (and what Send to Notion and Send to Asana name it),
+  Today's new transcripts and new contacts, a lead's Calls tab and workspace, New run's call picker, Content
+  Transformation's Fathom call tab and Use as content source. Open client folder (after Copy transcript): the lead the
+  call is filed under (`call_meta.lead_email`, when the page knows that lead), else the lead its people match (a guest's
+  email, then a lead at a guest's work domain; never free mail or the placeholder), opens on that lead's Files tab on its
+  Calls view (`?tab=files&ws=calls`; the workspace's Files and Calls switch keeps `ws` in the address, so a reload or a
+  link keeps the view); with no lead, Calls shows the call's folder (the folder filter, the call left open, "Showing the
+  calls in <folder>.").
 - Changed on purpose in feedback round 2 (reported to Kser): the Folders and types window is the same on Tasks and
   Calls; File it on a call with no lead opens the client question in the current dashboard, but here File it is only on
   a lead's own Calls tab, where the lead is known, so that case does not come up (the question opens from Today's card);
@@ -474,6 +582,42 @@ signed-in teammate's token, as the current dashboard's do.
     the call's Fathom link, which now rides on `LeadCallRow.link`); "Tick at least one item, with a name." Each item
     sent gets `asana` {at, by, project, project_name, url} on its `catalyst_ws` entry, read fresh and merged; after a
     stop, the ones that went, and Send the rest. Then picking ends and the message says "2 items sent to <project>."
+  - The change log (v153; `logChanges` in `workspace.ts`, run by `put` in `ws-actions.ts` on every save): each item
+    keeps `log` [{at, by (the teammate's name), what}], the last 30, the shape the current dashboard writes: "Renamed to
+    “X”", "Moved to <folder>" or "Moved to To organize", "Starred" or "Unstarred", "Description changed" or "Description
+    removed", "Marked as a source for the stage runs" or "No longer a source for the stage runs". An upload's own
+    entry, made with it, is not logged (it is written by `finishUpload`, not `put`, and the rule skips it anyway).
+    Edit sends only what its window changed (`wsEdit` takes each field as optional), so a save logs only real changes.
+  - The preview panel (v153Open, v153Paint; `ws-preview.tsx` `WsPreview`, on `drawer.tsx`): an item's name is a button
+    (inside its `<b>`, so tests that read `:scope > div > b` still do). Head: File preview or Call preview, the folder
+    chip (or To organize), the name, who and when (`byLine`: "Uploaded by X · Updated Oct 2, 2026", "AI generated ·
+    Updated …", a call's "27 min · people · Fathom · Nov 20, 2026"), Star, ✎ Rename (inline; Enter saves, Esc cancels
+    and leaves the panel open) and Move to (the workspace's move, so a call moved to a stage folder is filed under it).
+    Tabs Preview, Details, Activity (a tablist, arrow keys). Preview: a document's own text (`content_md` the lead page
+    already reads, as markdown; one kept as JSON or with none says so), an upload's or transcript's text as read
+    (`wsInfo`, read when the panel opens), a call's post-call summary and next steps (`wsInfo`) and Show the transcript
+    (Fathom through `callText`, only on the click); its formats above. Details: name, kind (`wsKindName`), folder,
+    filed (a call: Filed under <stage>, Set aside: not about this client, Not filed under a stage yet), formats, people,
+    length and call type (`LeadCallRow.type`: the team's, else the AI's pick), who wrote or uploaded it, the date,
+    source, sent to; a Description box and, for an upload, Use it as a source, with Save details (`wsSet`, only what
+    changed; "Nothing changed." otherwise); Delete for an upload. Activity (`activityOf`): recorded, uploaded or
+    written; filed under a stage (call_meta's updated_at and updated_by); post-call actions written; the text read
+    (indexed_at); sent to Asana or Notion; every change logged; then "Renames, moves, stars and description changes are
+    kept from Nov 26 on." Foot: Open <format> (the first web link; a transcript's "Open the transcript file"), Open its
+    tab (a meeting prep), Open in Fathom and Open on Calls (a call), else View related call (`relatedCall`: the newest
+    call in the same folder), which opens that call in the panel.
+  - "/" (not while typing, not with a window open) puts the cursor in the workspace search.
+  - Folder suggestions (v153Suggest, v153Guess, v153SgGo; `WsSuggest`, `guessFolder`, `wsFileMany`): the Calls view's
+    "N calls need a folder." says "A folder is suggested for each one, for you to check." with Review suggestions →. The
+    window lists each call or uploaded transcript with no folder: its name, date · minutes · people · source, a
+    Suggested folder (or Leave in To organize), why, and a tick (on when a folder is suggested). The guess, in order:
+    the title names a folder (its name, a stage's short word, or the first word of a stage folder's name of five letters
+    or more that is not client, meeting, call, team, first, final or kick; the longest wins; review, call, meeting and
+    client never match alone) "Its title says “Proposal”"; its call type is a stage's setup meeting type
+    (`LeadPageData.setupTypes`) "Its call type is Onboarding: the Onboarding stage’s meeting"; the latest stage whose
+    document was written at or before it "Held after the <doc> was written (Oct 5, 2026)"; else "The client is in
+    <stage> now". File N calls files each ticked call put in a stage folder under that stage (call_meta, as a move
+    does), then one save puts every item in its folder, with where each call is filed then; "Filed N calls."
 - Changed on purpose in part 4 (reported to Kser): deleting a file asks first (the Files page always did); an upload
   whose row cannot be saved takes its stored file back out; Word files are read on the server, not in the browser; an
   upload whose text could not be read says so (the old page said nothing); the question before writing the proposal
@@ -500,6 +644,27 @@ signed-in teammate's token, as the current dashboard's do.
 - Changed on purpose in feedback round 4 (reported to Kser): Select stays Select (pressed) with Done in the bar, as on Tasks (the old
   header button turned into Done); after a stop the rows that went say In Notion at once (the old page showed it only
   after the window closed); a failure to save where they went says so (the old page let it pass).
+- Changed on purpose in v153's port (reported to Kser): Edit saves only what its window changed (the old window wrote
+  the name, folder and description every time, so with v153's log a save with nothing changed logged a rename, a move
+  and a new description); a filing that stops halfway still saves the folders of the calls it filed and unticks them,
+  so filing again sends only the others (the old one filed them in call_meta but left the workspace unsaved); the
+  suggestions window keeps its title while the calls behind it change; an uploaded transcript has no Open on Calls
+  (it is not a Fathom call); the panel reads a call's filing and post-call actions from the database when it opens
+  (the old page used what it had loaded).
+- Changed on purpose in v156 and v159 (reported to Kser): a run with a Required input missing is refused by the server
+  too (the old page only held the button back), and the proposal's "needs the assessment" is said before that; an
+  example file is uploaded as the teammate (the old page used the public key) and one not kept in this project's
+  guide-files is dropped on save (the old page kept any web address); a template document whose row cannot be saved
+  takes its stored file back out; When it runs shows on a stage of the team's own as soon as a meeting type is picked
+  in its window (the old one only when it had one when opened); a stage renamed on the board onto the name of a removed
+  stage is refused too; Client 360's chip shows the stage the board shows (a lead being written for shows in that run's
+  stage, as on the board).
+
+- Changed on purpose in v157's port (reported to Kser): a call filed under someone who is no longer a lead opens the
+  lead its people match (the old page opened the address it was filed under, which no lead had); the team's name shows
+  on a lead's Calls tab, the workspace, Today and New run's picker whatever was read first (the old page showed it once
+  Calls' details had been read); v157's Deliverables half (reports only, the client in bold, Open client folder per
+  row) waits for the Canvas port.
 
 ## Touchpoint
 - Tasks (part 1, `tasks.ts` pure rules, `tasks-load.ts`, `src/components/tasks/tasks-view.tsx`, `src/app/(app)/tasks`;
@@ -629,26 +794,78 @@ signed-in teammate's token, as the current dashboard's do.
   - On Nov 11 the live data had 4 ad images waiting (two campaigns), no content requests, no content drafts, no open
     comments and 3 leads (none with a fit rating).
   - The board's leads are read once per visit: `loadApprovals({pipeline})` takes Today's read of them.
-- Approvals opens a reply's window from the address once (`?review=reply:<id>`, Today's Next up); closing it drops
-  the word from the address. The Skip store is `src/components/approvals/skips.ts` (`useSkips`), shared with Today.
-- Today (part 3, `today.ts` pure rules, `today-load.ts`, `src/components/today/today-view.tsx`, `src/app/(app)/today`;
-  v115TodayHtml as v137 left it):
-  - The hello line: "Touchpoint · Wednesday 11 November", "Good morning, Kser." (the first word of the teammate's
-    name; morning before noon, afternoon until six) and "3 things need you." The server draws them in UTC, the
-    browser in the viewer's own time zone once the page is in it (`data.now`, then the clock by the minute).
-  - Needs you: what Approvals lists less this browser's skips and replies older than a week (`waiting`), the number,
-    a chip per kind (to that tab of Approvals), Next up (the first three; a reply opens in its window on Approvals,
-    the rest where Approvals sends them), Start reviewing. Nothing waiting: You are all caught up, Open Approvals.
-  - Quick start: Run Catalyst for a lead (`/lead-pipeline?run=new`, which opens New run once; `NewRunButton` reads
-    the address after hydrating), Make an ad campaign (Marketing Generation, in the current dashboard), Turn content
-    into a post (New draft here on its Upload tab, `/content-transformation?src=upload`, since 4b) and Put a landing
-    page live (the picker on Landing pages).
-  - Your workspace: the five products with their pages and a line each: things waiting (with this browser's skips),
-    leads and how many wait on a next stage (the leads Approvals lists as "Next: …", `waitsOnStage`), Canvas's and Atlas's fixed
-    lines, briefs to review (all undecided, skipped or not, as before) and live landing pages.
-  - Recent runs (`runs`, the four newest by start, a run with no start last), Latest sign-ups (`lp_signups`, the four
-    newest, "5 minutes ago", the page's title on hover). The page reads its data again every 10 minutes while open
-    (`html[data-today-refresh="on"]` while the timer is set).
+- Approvals opens a reply's window from the address once (`?review=reply:<id>`, a reply on Today's list); closing it
+  drops the word from the address. The Skip store is `src/components/approvals/skips.ts` (`useSkips`), shared with Today.
+- Statuses and dates (v155; `seen.ts` pure rules, `seen-save.ts`, POST /api/seen, `src/components/approvals/status.tsx`):
+  - A row on Approvals: the title without its day (`tidyItem`; "Organic brief", not "Organic brief · Nov 14") and the
+    tags without the item's own day; the day as a chip on the right ("Monday, November 23", the year when it is not
+    this one; the whole date and time on hover); the first tag, the kind, in its own colour (brief blue, ad gold, draft
+    green, reply purple, lead amber, comment grey; `KIND_TONE`; a lead whose document is ready is tagged Lead); and a
+    status: New (its first day, nobody has opened it), Needs review, or Under review (someone on the team opened it:
+    who and when on hover). Not on a request that failed or a lead waiting on its next run (`wantsStatus`). Today's
+    list shows the same kinds and statuses.
+  - Opened is kept for the team in ai_settings `review_seen` ({key: {by, at}}, the last 60 days, written at most once in
+    six hours per person, `shouldMark`): Review on an Approvals row (not a skipped one) or on Today's list, and a brief
+    with no decision opened on the briefs page (`RecordBar`'s effect). The keys are the current dashboard's: an
+    Approvals row's own key, a lead's with its email as the lead keeps it (`seen` on the item when the case differs),
+    and `brief:<agent>:<run>` for a brief, so a thing opened in either app reads Under review in both. A Route Handler
+    with keepalive, as the click leaves the page.
+  - A brief's record bar (`briefStatus`, nwBrPill): Approved or Changes requested, who and when on hover; else Under
+    review or Needs review.
+  - Dates the US way across the app: "Nov 23" (`dayText`, `dayOf`, `ad-testing` and `intel`'s own), "Nov 23, 2026"
+    (`dateText`), "Mon, Nov 23, 4:07 PM" (`whenText`), "Monday, November 23" (`longText`, `todayText`), "Oct 15 · 6:00 AM"
+    (`dateTimeText`), "Nov 20 to 21" (`spanText`), 12-hour times. No en-GB is left in `src`.
+  - Back (`app-shell.tsx`) is filled in gold, and from 1640px wide says where it goes ("Back to Today"; `back-to`,
+    `back-word` in the tests).
+  - Not ported: the current dashboard's top bar "Live · updated 4:07 PM". This app's top bar has no live indicator.
+- Today, Erica's homepage since v154 (`home.ts` pure rules, `today-load.ts`, `prefs.ts`, `src/components/today/today-view.tsx`
+  and `team-tasks.tsx`, `src/app/(app)/today`, `src/app/api/today/route.ts`; v154Html as v155 left it, with the older
+  parts below):
+  - The hello line: "Touchpoint · Monday, November 30", "Good afternoon, Kser." (the first word of the teammate's name;
+    morning before noon, afternoon until six) and "3 things need your attention. Your latest updates are below." (the
+    list's items and the Catalyst card's), with Take the tour, New task and Review approvals. The server draws them in
+    UTC, the browser in the viewer's own time zone once the page is in it (`data.now`, then the clock by the minute).
+  - Four numbers (`v154Tiles`), each opening where it counts: Awaiting your decision (what Approvals lists less a
+    request that failed; Approvals), Keep work moving (every open post-call to-do and open team task, with how many are
+    overdue and due today, `taskCounts`; Tasks), Client relationships (the lead moves of the last 7 days, from
+    ai_settings `catalyst_moves`; scrolls to Pipeline changes) and Since your last visit (unread updates; the updates,
+    Unread only). The Catalyst card (below) comes next when there is anything.
+  - Needs your attention (`queue`): one list, in this order: tasks overdue in the last 14 days (newest due first) and
+    due today; the agent issues (`issues`: a run that did not finish in the last 14 days, post-call actions that failed,
+    a content request that failed, the HubSpot sync not run for 13 hours); the decisions Approvals lists (`decisions`:
+    the kind first in its colour and the v155 status, then the rest of the tags and the product; a reply opens in its
+    window on Approvals, the rest where Approvals sends them; opening one marks it Under review); then tasks due in the
+    next 7 days and team tasks with no date. Tabs All, Approvals, Tasks, Agent issues, four shown, View all. A call's
+    to-do opens Tasks; a team task its own window.
+  - Latest updates (`feed`): the last 30 days, newest first, by day (Today, Yesterday, the day): lead moves, Catalyst
+    documents (by their stage's name), meeting recaps and client proposals, recorded calls (Fathom's first page), new
+    HubSpot contacts, the two newest briefs of each kind (Approved, Changes requested, else Needs approval), drafts,
+    campaigns, sign-ups, files added to the knowledge base and agent runs, each with its product, category and status,
+    opening where it happened (a page still in the current dashboard opens there). An update is unread while it is newer
+    than the person's base and not opened; opening one marks it, Mark all read moves the base to now; All updates or
+    Unread, and a category. A read that failed says which ("Could not load the files. The rest is below.").
+  - Each person's own (`prefs.ts`, POST /api/today: read, allRead, quick): kept where the current dashboard keeps it,
+    ap_prefs `prefs.rd.v154` ({base, read: {key: ms}, quick}); the row is read fresh and only that part replaced, the
+    person's other saved workspace kept. A missing base is a week back; read marks over 31 days old are dropped. A Route
+    Handler with keepalive, as opening an update also leaves the page. See Gotchas.
+  - Quick start (`QUICK`): nine choices, the usual four (Run a new lead, Run a deliverable, Make an ad campaign, Add a
+    client document) unless the person picked up to six with Customize ("Pick at least one.", "Pick up to 6.", Use the
+    usual ones). Run a new lead opens New run; Run a deliverable asks for a client and a stage's document, then opens
+    the board's run question without a move (Meeting recap and next steps opens Deliverables in the current dashboard,
+    where Canvas still is); Add a client document asks for a client and opens its Files tab with the upload open
+    (`?tab=files&upload=1`, which the workspace reads once); Make an ad campaign and Write a meeting recap open the
+    current dashboard; New task, Turn content into a post, Put a landing page live and Log a result open here.
+  - Pipeline changes: the three newest moves with from and to, and Open lead pipeline. Recent agent runs (`runLines`):
+    the Pipeline agents' eight newest runs, the three newest post-call actions and the Catalyst runs being written,
+    newest first, five shown, Done, Running or Needs attention, each opening where it ran, with the counts.
+  - The team's own tasks (`task-actions.ts`, `team-tasks.tsx`; v154TaskDialog, v154TkHtml): New task (what needs to
+    happen, client or workspace with the leads' companies suggested, a due date, tomorrow unless changed, and notes)
+    saves to ai_settings `team_tasks` ({items: [{id `tt-…`, title, client, due, notes, done, by, created_at, at, done_at,
+    done_by, edited_by}]}, 300 at most), read fresh and changed one task at a time (`patchSetting`), so a teammate's
+    task saved in between stays. A task's own window: Save, Mark done or Mark not done, Delete (asks once more). Tasks
+    has a Team tasks card above the post-call to-dos: the open ones with a tick and Open, the done ones folded; a tick
+    says Task done with Undo.
+  - The page reads its data again every 10 minutes while open (`html[data-today-refresh="on"]` while the timer is set).
   - The Catalyst card (Catalyst · Before your next meetings; v137TodayCard and v137Load; `inbox.ts` pure rules,
     `inbox-load.ts`, `src/components/today/crm-question.tsx`, `src/app/(app)/today/actions.ts`), first when there is
     anything: new clients from HubSpot (hubspot_contacts first seen in the last 14 days, not a lead, not the team's,
@@ -669,13 +886,15 @@ signed-in teammate's token, as the current dashboard's do.
     still moving over: a page not moved yet opens a card that links to it, both work on the same data, and the current
     dashboard has its own sign-in), since the old one spoke of Ask, Ctrl K, G shortcuts and Customize, which this
     dashboard does not have.
-- Changed on purpose on Today (reported to Kser): the Catalyst line counts the leads Approvals lists (by the six
-  stages: the next document from the lead's own stage on); the old page counted leads missing any of the five older
-  documents, so a lead without the retired follow-up guide always counted. The tour's fourth step and its first
-  picture (the old picture showed the Intel Tracker's flow). Canvas's line says what it holds instead
-  of counting documents (that count comes with the Deliverables port). Between 641 and 1080 px wide every card takes
-  the whole width. A read that fails says so in its card. The Catalyst card's items past four open with Show N more
-  (the old page sent them to the bell, which this app does not have yet).
+- Changed on purpose on Today (reported to Kser): the tour's fourth step and its first picture (the old picture showed
+  the Intel Tracker's flow). The Catalyst card's items past four open with Show N more (the old page sent them to the
+  bell, which this app does not have yet).
+- Changed on purpose in the v154 and v155 port (reported to Kser): a brief in the updates says Changes requested when
+  that is its newest decision (the old one said Approved for any decision); Recent agent runs' rows open where they ran
+  (the old rows did nothing); Meeting recap and next steps in Run a deliverable opens Deliverables in the current
+  dashboard (Canvas is not here yet); the updates say when the post-call to-dos or the agent runs could not be read too;
+  Mark all read and a read mark are saved with the server's time; a team task that was deleted meanwhile says so on
+  Save or Mark done. A to-do's row key carries its call (two calls can have a task t1).
 - A new contact on a call (v144NewCalls, v144AskClient, v144ClientGo; `clientItems` in `inbox.ts`, `client-question.tsx`,
   `answerClient` in the today actions): a recorded call from the last 14 days with someone from outside the team who is
   not a new HubSpot client already, not filed, with no folder or client set, not set aside (`catalyst_inbox.calls`) and
@@ -1020,6 +1239,42 @@ signed-in teammate's token, as the current dashboard's do.
   (the old page stopped without a word) and, for an organic brief kept without its words, leaves the words alone; a
   save that fails says why in the editor, which stays open (the old page did too, with the error's raw text); the
   Edit and Preview buttons are a group of their own, named Editing view.
+- Where it came from, and saved ads and posts (v158; `src/lib/pipeline/saved.ts` pure rules, `trail.tsx`,
+  `src/app/(app)/ad-strategist/saved-actions.ts`):
+  - An ad's panel starts with three steps (`adTrailOf`): the Intel Tracker run just before its Ad Strategist run (the
+    newest tracker run from 12 hours before the run's time, read from its id, to 30 minutes after; the tracker chains the
+    Ad Strategist; `intelBefore`), else "None just before it"; an upload or the swipe file's ad says Uploaded, when and by
+    whom; the Ad Strategist run that found it (See every ad it found: the panel closes and All ads shows that run, the
+    other filters off); and the brief copy it went into (the newest, "In N briefs · open the first"), else Not in a brief
+    yet. Each step has its date ("Sat, Oct 10, 8:09 AM" in the viewer's zone, `trailWhen`); the tracker's run and the
+    brief are links. A post's panel (`postTrailOf`): its Intel Tracker run and the organic brief it went into (else Not
+    picked for the brief, or No brief for this run). On the tracker Open the run shows the run's posts with the post left
+    open; on the briefs page it opens the tracker at the post (`?run=&post=`; the word leaves the address once the post
+    is open, and the briefs page's panel closes first), and the brief copy closes the panel (it is the brief on screen).
+    The Ad Strategist reads the tracker's runs and briefs for it (`intelRuns`).
+  - A stopped ad with an Ad Library link: "Meta stopped showing this ad, so the Ad Library link can open empty. Its
+    picture and copy are kept here."
+  - All ads' columns and filters say Ad Strategist run and Brief copy (they said Found in and Captured in; the info
+    behind Brief copy keeps its title).
+  - Save (☆ Save, ★ Saved, aria-pressed) on an ad's panel and a post's (the tracker and the briefs page): `saveItem` keeps
+    it for the team in ai_settings `saved_items` ({ads: {id: {by, at}}, posts: {id: {by, at}}}, the current dashboard's
+    shape and ids; `by` the teammate's name), read fresh and merged, only the kind saved written (`savePatch`). A saved
+    ad switched out of the next ads brief goes back in (`ad_records.in_brief` true); taking it out of saved leaves it
+    in. "Saved. It goes in the next ads brief, and Build a brief offers it.", "Saved. Build a brief reads it.", "Taken
+    out of saved.", "Could not save: …".
+  - Saved (★ Saved and its count) on All ads and on a run's posts on the Intel Tracker, with any other filter, in the
+    address (`?saved=1`); none saved says "No saved ads yet. Open an ad and press Save." or "No saved posts in this run
+    yet. Open a post and press Save."
+  - Build a brief (`briefChoices`, `buildBrief`): the saved ads that are not among the read uploads, under Saved ads (N),
+    newest saved first, ticked ("<advertiser> · <hook> · saved"); with no uploads read, they make a brief on their own.
+    The saved posts go with the intel Custom Ad Strategy reads, whether or not the high-value findings are asked for,
+    each with `saved: true` (`briefIntel`); a line says how many go. Nothing changed in n8n.
+- Changed on purpose in v158's port (reported to Kser): a saved post that is also among the high-value findings goes
+  once, as saved (the old page sent it twice); a post of a run whose brief keeps no list of posts reads as in that
+  brief, as the panel's own line says (the old trail said Not picked for the brief); the build-a-brief window says how
+  many saved posts go with it; See every ad it found turns every other All ads filter off, Saved and Brief copy too (the
+  old step kept them); the briefs page's post panel closes when Open the run is followed, so Back finds the brief as it
+  was.
 - Landing pages (part 3a, `src/lib/pipeline/landing.ts` pure rules, `landing-load.ts`, `src/components/pipeline/landing-*.tsx`,
   `src/app/(app)/landing-pages`, `src/app/preview/landing/[id]`; v115 as v116, v120, v121 and v123 left it):
   - What it reads, as the teammate, fresh on every visit: the 200 most recently changed pages (`landing_pages`), the
@@ -1410,13 +1665,23 @@ signed-in teammate's token, as the current dashboard's do.
   link carries.
 - `catalyst-logic.spec.ts` checks the lead, call and follow rules without a browser, `proposal-logic.spec.ts` the
   chart and client proposal rules; `catalyst.spec.ts` and `catalyst-runs.spec.ts` the Catalyst pages; `hubspot.spec.ts`
-  HubSpot contacts; `calls.spec.ts` Calls and a lead's Calls tab; `proposal.spec.ts` the client proposal;
+  HubSpot contacts; `calls.spec.ts` Calls and a lead's Calls tab; `call-name-logic.spec.ts` (without a browser) and
+  `call-name.spec.ts` v157's rename in place and Open client folder; `proposal.spec.ts` the client proposal;
   `lead-docs.spec.ts` What should change? and the meeting prep charts; `workspace.spec.ts` a lead's Files tab as the
   client workspace (an upload, a pasted transcript read by a run, star, folders, move, edit, a call filed by a move,
   delete, a lead whose email has capitals); `ws-send.spec.ts` its Select and Send to Notion (the bar, a send, a stop
   and Send the rest, nothing shared, the saved `catalyst_ws` shape with another lead and an Asana entry kept, the chips,
-  a phone); `setup-logic.spec.ts` (without a browser) and `stages.spec.ts` Meeting Types
+  a phone); `ws-preview-logic.spec.ts` (without a browser) and `ws-preview.spec.ts` its preview panel, change log, "/" and folder suggestions (made-up Fathom calls, files
+  and post-call actions for Pat; a filing stopped halfway with `__refuse`); `setup-logic.spec.ts` (without a browser) and `stages.spec.ts` Meeting Types
   and Client Stages (made-up `catalyst_meeting_types` and `catalyst_client_stages` rows and two knowledge base files);
+  `saved-logic.spec.ts` (without a browser) and `saved.spec.ts` v158's trails, Save, the Saved filters, Build a brief
+  with the saved ads and posts (the payload to Custom Ad Strategy read from the n8n stand-in's calls) and a phone;
+  `inputs-logic.spec.ts` (without a browser) the inputs, the run's notes, Client 360's order and the move log;
+  `catalyst-v156.spec.ts` Client 360 (extra leads and a fresh document seeded), a phone, the rename on
+  the board, Edit stages' handle (a mouse drag and the arrow keys) and the move log; `inputs.spec.ts` the inputs
+  editor (an example file into guide-files), a meeting type's inputs, the template document (a text file, and a Word
+  file made in the test with jszip for its sections and brand), Fill it from a document (markdown, the Word and PDF
+  fixtures), When it runs, the run question (Required, a file read, the notes' head), teamInputs and New run;
   `intel-replies.spec.ts` the Intel Tracker's replies (a made-up Connections.csv);
   `tasks-logic.spec.ts` (without a browser) and `tasks.spec.ts` Tasks (folding a call and removing a task too), on the
   rows in `tasks-fixtures.ts`; `back.spec.ts` the top bar's Back; `r2-logic.spec.ts` (without a browser) the team's
@@ -1430,9 +1695,14 @@ signed-in teammate's token, as the current dashboard's do.
   `approvals-logic.spec.ts` (without a browser) and `approvals.spec.ts` Approvals, on the rows in
   `approvals-fixtures.ts` (times count back from now, so a week and 14 days hold on any day; `approvalRows` empties
   e1_leads and dashboard_comments, so the stand-in's own leads do not wait there, and `catalystRows` seeds leads and
-  comments for their tests); `today-logic.spec.ts`
-  (without a browser), `today.spec.ts` Today (the page's clock set to a Wednesday morning) and `today-catalyst.spec.ts`
-  its Catalyst card (contacts and calls dated from now); `intel-logic.spec.ts` (without a browser) and `intel.spec.ts`
+  comments for their tests; its v155 test the date chips, the kinds' colours and the statuses); `today-logic.spec.ts`
+  and `home-logic.spec.ts` (without a browser: the homepage's list, updates, quick start, team tasks and runs, and
+  v155's statuses), `today.spec.ts` Today as the homepage (the page's clock set to noon yesterday, UTC, and the rows
+  counted back from it, so the server's own clock is always later; Fathom off, so the counts are the rows; the four
+  numbers, the list and its tabs, an opened decision in review_seen, the updates read and Mark all read in the person's
+  ap_prefs row with the rest of it kept, the quick start, New task on Today and Tasks, Run a deliverable and Add a
+  client document) and `today-catalyst.spec.ts` its Catalyst card (contacts and calls dated from now); `back.spec.ts`
+  also checks Back's gold and its words from 1640px; `intel-logic.spec.ts` (without a browser) and `intel.spec.ts`
   the Intel Tracker, on the rows in `intel-fixtures.ts` (three runs: the newest with six posts and two replies, one
   whose posts are not stored, one that did not finish; JSON columns kept as text, as they are live);
   `overview-logic.spec.ts` (without a browser) and `overview.spec.ts` the Pipeline Overview, on `overview-fixtures.ts`
@@ -1499,10 +1769,10 @@ signed-in teammate's token, as the current dashboard's do.
   material on the form, the first library piece of 300 characters or more (none: no_material), and the briefs it was
   sent with their days; a test gives other answers with `stubHook`. The Fathom stand-in takes a test's own transcripts
   (`stubFathom({connected: true, items, transcripts})`).
-- The Storage stand-in (`/storage/v1`, buckets lead-files and creatives): signs an upload address for a signed-in
+- The Storage stand-in (`/storage/v1`, buckets lead-files, creatives and guide-files): signs an upload address for a signed-in
   session, takes the upload, serves public reads and removes files, and answers the browser's CORS checks; creatives
   takes uploads under `uploads/` only, as the project's rule does; `/__storage` lists what lead-files keeps
-  (`?bucket=creatives` the ads' pictures), and `{deny: true}` turns signed-in teammates away, as Storage does before its
+  (`?bucket=creatives` the ads' pictures, `?bucket=guide-files` the inputs' examples and template documents), and `{deny: true}` turns signed-in teammates away, as Storage does before its
   rules for them. File Ingest saves
   a stored file's text on its row (a file named "scan…" has none); Catalyst · Client Proposal and the HubSpot file sync
   answer as their workflows do, and a test writes the client_proposal row n8n would save. `tests/fixtures` holds a
@@ -1519,6 +1789,8 @@ signed-in teammate's token, as the current dashboard's do.
   has for Pat Example (`hubspotLive()` in `fixtures.mjs`) and found false for anyone else. dashboard_comments rows get a
   uuid and resolved false, as in the project. `STUB_PORT` moves the stand-in (the helpers read it too), so a second copy
   of the suite can run beside another (build with NEXT_PUBLIC_SUPABASE_URL on that port).
+- A test makes the data stand-in refuse some writes (a database turning them away) by seeding `__refuse` with
+  [{table, col, value}]: a PATCH or POST on that table whose row has that value answers 500 ("stub: refused").
 - Playwright is pinned to 1.56.1: cloud sessions have its Chromium preinstalled. CI runs on `ubuntu-24.04`, since
   `ubuntu-latest` is 26.04, where Playwright 1.56 cannot install Chromium. A newer Playwright would fix that but
   no longer match the sessions' Chromium (launch it with `executablePath: '/opt/pw-browsers/chromium'` then).
@@ -1605,6 +1877,15 @@ signed-in teammate's token, as the current dashboard's do.
   email's domain as catalyst_sources' rules are. Here an upload address is signed, and a file removed, as the teammate,
   so without those rules an upload says "Storage turned the upload away" and a delete leaves the stored file behind.
   Checked with a rolled-back insert as a team account (allowed) and an outsider (refused).
+- Storage's guide-files bucket had rules only for the public key until Dec 1 (the current dashboard's Templates
+  uploads with it). Here an input's example file and a template document are uploaded at an address signed as the
+  teammate, so on Dec 1 the bucket got the same team rules as lead-files (migration guide_files_storage_team_rules:
+  insert, select and delete for signed-in @aiparagonconsulting.com accounts). Without them Attach an example and
+  Upload one say "Storage turned the upload away".
+- A stage move goes through `moveLead` (`move-lead.ts`), never `setStage` alone, or Today's move list misses it.
+- Since v159 a stage's setup has more labels with the same words: `getByLabel('Output template')` also finds "Upload
+  the output template document", and `getByLabel('Name')` the inputs' "Input name" boxes. Tests use `exact: true` or
+  the role and name.
 - React's `autoFocus` does nothing inside the dialog (it focuses before the dialog's own effect opens it): focus in an
   effect of the dialog's content instead (`change-ask.tsx`).
 - The proposal is drawn once and left alone while it is edited in place (React never redraws text a teammate is
@@ -1673,3 +1954,28 @@ signed-in teammate's token, as the current dashboard's do.
 - A controlled checkbox or select whose value comes from the server snaps back until the page's data comes again, and
   Playwright's check() then says the click changed nothing: keep the value in the row's own state and save it
   (`FollowReplies` in `intel-following.tsx`).
+- Playwright matches a role's name as a substring, ignoring case, unless `exact: true`: "Star X" also finds the "Unstar
+  X" button, so a check that the star flipped passes before the save has landed (found in v153's port). Name a
+  toggled button with `exact: true`.
+- Today's own state for each person (v154: what they have read, their quick start) is in ap_prefs `prefs.rd.v154`,
+  where the current dashboard keeps it (RD.v154, saved through apPrefsPush). This app reads the row fresh and replaces
+  only that part, but the current dashboard saves its whole prefs object from what it loaded, so its next save puts
+  back the v154 it had: read marks and a quick start saved here can be lost while a person uses both apps. The stand-in
+  keeps ap_prefs per person (`OWN` in `rest.mjs`), as the project's row rules do.
+- The statuses' marks (ai_settings `review_seen`) are shared by both apps through their keys: a new kind of thing that
+  waits for a person needs the current dashboard's key (its Approvals item key, or `brief:<agent>:<run>`), or a thing
+  opened in one app is New in the other. `/api/seen` takes only the keys Approvals uses (`KEY` in the route).
+- Today's tests set the browser's clock but cannot move the server's: rows count back from noon yesterday (UTC), and
+  anything the server saves with its own time (Mark all read's base, a read mark) is later than everything shown.
+- A team task ticked done moves under its fold (a closed `<details>`), so a test clicks its box rather than check():
+  Playwright's check() looks for the box again afterwards and finds it hidden.
+- Tailwind's arbitrary `min-[1640px]:` comes before `sm:` in the CSS, so `sm:inline min-[1640px]:hidden` stays inline
+  on a wide screen; Back's word uses `min-[1640px]:hidden!`.
+- The team's name for a call is `call_meta.title` (v157): anything new that lists calls shows it, else Fathom's title,
+  as `callRow`, `callsOfLead`, `callItems`, `clientItems` and `recentCalls` do.
+- `PostPanel` takes a `trail` and `saved` (v158): a new place that opens a post builds the steps with `postTrail`,
+  whose steps are links to the tracker and the briefs page; pass `href: undefined` with an onClick for a step that
+  stays on the page, and close the page's own panel in the onClick of a step that leaves it (React Activity keeps the
+  page alive, panel and all, so Back would find it open).
+- A column header's accessible name takes in its info button's label ("Brief copy" holds "Captured in brief
+  version"), so a test that checks a header's words reads its text (`filter({ hasText })`), not its name.

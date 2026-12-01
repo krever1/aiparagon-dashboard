@@ -1,6 +1,7 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { snapItems } from '@/lib/touchpoint/approvals'
+import { type SavedItems, savedOf } from './saved'
 import {
   type BriefSets, type CapState, type Competitor, type Five, type Focus, type IntelItem, type Pending, type Schedule, type Terms, type ThemeCount,
   type WhyFull, arr, briefSets, briefThemes, capOf, competitorOf, fiveFor, focusOf, followCounts, itemOf, json, nextRun, num, pendingOf, pickRun,
@@ -113,6 +114,8 @@ export type IntelData = {
   follow: { rows: Competitor[]; terms: Terms; industries: Record<string, string>; counts: ReturnType<typeof followCounts> | null; error: string | null }
   focus: Focus
   profile: { id: string | null; industry: string; targetMarket: string }
+  /** ads and posts the team saved (ai_settings saved_items, v158) */
+  saved: SavedItems
   error: string | null
   itemsError: string | null
 }
@@ -144,7 +147,7 @@ export async function loadIntel(asked: string | null, now = Date.now()): Promise
       .select('id,name,handle_linkedin,handle_x,meta_page_id,website,status,follow_kind,follow_for,added_by,created_at,notes,relation,draft_replies')
       .order('created_at', { ascending: true })
       .limit(500),
-    supabase.from('ai_settings').select('key,value').in('key', ['agent_runs', 'intel_focus', 'intel_follow', 'intel_keywords', 'ad_industries', 'intel_runs']),
+    supabase.from('ai_settings').select('key,value').in('key', ['agent_runs', 'intel_focus', 'intel_follow', 'intel_keywords', 'ad_industries', 'intel_runs', 'saved_items']),
     supabase.from('company_profile').select('id,industry,target_market').limit(1),
   ])
   const errors = [rn.error, br.error].filter(Boolean).map((e) => e!.message)
@@ -301,6 +304,7 @@ export async function loadIntel(asked: string | null, now = Date.now()): Promise
     follow: { rows: follow, terms, industries, counts: co.error ? null : followCounts(follow, terms), error: co.error?.message ?? null },
     focus: focusOf(setting('intel_focus')),
     profile: { id: p0 ? str(p0.id) : null, industry: str(p0?.industry), targetMarket: str(p0?.target_market) },
+    saved: savedOf(setting('saved_items')),
     error: errors.length ? errors[0] : null,
     itemsError: it.error?.message ?? null,
   }

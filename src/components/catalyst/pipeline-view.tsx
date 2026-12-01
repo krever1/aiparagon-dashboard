@@ -1,35 +1,35 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Check, PenLine, Search } from 'lucide-react'
+import { renameStage } from '@/app/(app)/lead-pipeline/setup-actions'
 import { LocalDate, LocalDay } from '@/components/ui/local-date'
+import { toast } from '@/components/ui/toast'
+import { nameOf } from '@/lib/catalyst/setup'
 import { type Stage, firmTypeLabel, runLabel } from '@/lib/catalyst/stages'
-import {
-  type LeadView, type PipelineData, type PipelineTab, hasDoc, leadHref, matchesSearch, pipelineTab, stripCounts, viewStage,
-} from '@/lib/catalyst/view'
-import { Banner, ErrorNotice, FitPill, StageDot, StripTile, Tabs, plural } from './bits'
+import { type LeadView, type PipelineData, type PipelineTab, hasDoc, leadHref, matchesSearch, pipelineTab, viewStage } from '@/lib/catalyst/view'
+import { Banner, ErrorNotice, FitPill, StageDot, Tabs, plural } from './bits'
 import { useCheckBack } from './check-back'
 import { StageSetup, StagesEdit } from './setup-dialogs'
 import { type Ask, StageQuestion, moveOnly, stillWriting } from './stage-question'
 
 /**
- * Lead pipeline: every prospect and client, by meeting stage. The Board tab shows a column per stage; All and the
- * stage tabs list the same leads. The tab is the address's (?tab=), so a link opens the same view and the sidebar's
- * Lead pipeline goes back to the board.
+ * Lead pipeline: every prospect and client, by meeting stage. Two tabs (v156): Client Stages, the board with a column
+ * per stage (each counts its leads), and All clients, the list. The tab is the address's (?tab=all), so a link opens
+ * the same view and the sidebar's Lead pipeline goes back to the board; a stage's own tab, from before, opens the board.
  */
 export function PipelineView({ data }: { data: PipelineData }) {
   const stages = data.stages
-  const tab = pipelineTab(useSearchParams().get('tab'), stages)
+  const tab = pipelineTab(useSearchParams().get('tab'))
   const [listQ, setListQ] = useState('')
   const [editing, setEditing] = useState(false)
   const [setup, setSetup] = useState<string | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
-  const c = useMemo(() => stripCounts(data.leads, stages), [data.leads, stages])
   useCheckBack(data.leads.some((l) => l.run))
   const onAsk = (lead: LeadView, stage: string, move: boolean) => {
-    if (stillWriting(lead) || moveOnly(lead, stages.find((s) => s.key === stage), move)) return
+    if (stillWriting(lead) || moveOnly(lead, stages.find((s) => s.key === stage), move, data.recs.find((r) => r.key === stage))) return
     setAsk({ lead, stage, move })
   }
   const setupRec = setup ? data.recs.find((r) => r.key === setup) : null
@@ -43,43 +43,35 @@ export function PipelineView({ data }: { data: PipelineData }) {
     window.history.replaceState(null, '', u.pathname + u.search)
   }
 
-  const clientTab: PipelineTab = (c.by.onboarding ?? 0) > 0 || !c.by.review ? (c.by.onboarding !== undefined ? 'onboarding' : 'all') : 'review'
-  const tiles: { n: number; label: string; tip: string; to: PipelineTab }[] = [
-    { n: c.leads, label: 'Leads', tip: 'all prospects and clients', to: 'all' },
-    { n: c.sales, label: 'In the sales stages', tip: 'research to proposal', to: 'board' },
-    { n: c.clients, label: 'Clients', tip: 'onboarding and client review', to: clientTab },
-    { n: c.strong, label: 'Strong fit', tip: 'rated before the call', to: 'all' },
-  ]
-  const lit = tiles.findIndex((t) => t.to === tab)
-
   return (
     <>
-      <Banner tag="Catalyst" text="One card per prospect" tip="Open a card for every document it has. The other tabs list the same leads." />
-      <div className="mb-4 flex flex-wrap gap-2" data-testid="strip">
-        {tiles.map((t, i) => (
-          <StripTile key={t.label} n={t.n} label={t.label} tip={t.tip} active={i === lit} onClick={() => go(t.to)} />
-        ))}
-      </div>
+      <Banner tag="Catalyst" text="One card per prospect" tip="Open a card for every document it has. All clients lists the same leads." />
       <Tabs<PipelineTab>
         label="Lead pipeline views"
         active={tab}
         onPick={go}
         tabs={[
           { key: 'board', label: 'Client Stages' },
-          { key: 'all', label: 'All', count: c.leads },
-          ...stages.map((s) => ({ key: s.key as PipelineTab, label: s.name, count: c.by[s.key] ?? 0 })),
+          { key: 'all', label: 'All clients', count: data.leads.length },
         ]}
       />
       {data.error ? <ErrorNotice>{data.error}</ErrorNotice> : null}
       {tab === 'board' ? (
         <Board leads={data.leads} stages={stages} onEdit={() => setEditing(true)} onSetup={setSetup} onAsk={onAsk} />
       ) : (
-        <LeadList leads={data.leads} stages={stages} tab={tab} q={listQ} setQ={setListQ} />
+        <LeadList leads={data.leads} stages={stages} q={listQ} setQ={setListQ} />
       )}
       {editing ? <StagesEdit key={recsKey} recs={data.recs} types={data.types} leads={data.leads} onClose={() => setEditing(false)} /> : null}
       {setupRec ? <StageSetup rec={setupRec} types={data.types} onClose={() => setSetup(null)} /> : null}
       {ask ? (
-        <StageQuestion key={ask.lead.id + ask.stage} ask={ask} stages={stages} rec={data.recs.find((r) => r.key === ask.stage)} onClose={() => setAsk(null)} />
+        <StageQuestion
+          key={ask.lead.id + ask.stage}
+          ask={ask}
+          stages={stages}
+          rec={data.recs.find((r) => r.key === ask.stage)}
+          types={data.types}
+          onClose={() => setAsk(null)}
+        />
       ) : null}
     </>
   )
@@ -177,19 +169,7 @@ function Board({
                   over === s.key ? 'bg-info-soft outline-2 outline-dashed outline-info/60' : 'bg-[#e5e8ef]'
                 } ${no ? 'opacity-50' : ''}`}
               >
-                <div className="flex items-start gap-2 px-1 pt-1">
-                  <StageDot color={s.color} className="mt-[7px]" />
-                  <button
-                    type="button"
-                    onClick={() => onSetup(s.key)}
-                    title={'Set up ' + s.name}
-                    aria-label={'Set up the ' + s.name + ' stage'}
-                    className="min-w-0 flex-1 rounded-sm text-left text-[14.5px] font-semibold leading-snug text-ink [overflow-wrap:anywhere] hover:underline hover:underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-accent"
-                  >
-                    {s.name}
-                  </button>
-                  <span className="rounded-full bg-panel px-2 py-0.5 text-[11.5px] font-semibold text-ink-2">{col.length}</span>
-                </div>
+                <ColumnHead stage={s} stages={stages} count={col.length} onSetup={onSetup} />
                 {col.length ? (
                   col.map((l) => (
                     <Card
@@ -215,6 +195,122 @@ function Board({
         </div>
       </div>
     </section>
+  )
+}
+
+/**
+ * A column's head: the stage's name (it opens the stage's setup), ✎ to rename it right there (v156: Enter saves for the
+ * team, Esc puts it back, a name another stage has is refused), and how many leads are in it.
+ */
+function ColumnHead({ stage: s, stages, count, onSetup }: { stage: Stage; stages: Stage[]; count: number; onSetup: (key: string) => void }) {
+  const [edit, setEdit] = useState<string | null>(null)
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const box = useRef<HTMLInputElement>(null)
+  const done = useRef(false)
+  const editing = edit !== null
+  // the name is picked when the box opens
+  useEffect(() => {
+    if (!editing) return
+    box.current?.focus()
+    box.current?.select()
+  }, [editing])
+  const back = () => {
+    done.current = true
+    setEdit(null)
+    setMsg('')
+  }
+  const save = async () => {
+    const name = nameOf(edit)
+    if (!name) {
+      setMsg('Give the stage a name.')
+      return box.current?.focus()
+    }
+    if (name === s.name) return back()
+    if (stages.some((x) => x.key !== s.key && x.name.toLowerCase() === name.toLowerCase())) {
+      setMsg('There is already a stage called ' + name + '.')
+      return box.current?.focus()
+    }
+    done.current = true
+    setBusy(true)
+    const r = await renameStage({ key: s.key, name }).catch(() => ({ ok: false as const, error: 'Could not reach the dashboard. Try again in a minute.' }))
+    setBusy(false)
+    if (!r.ok) {
+      done.current = false
+      setMsg(r.error)
+      return box.current?.focus()
+    }
+    back()
+    toast(r.toast)
+  }
+  if (edit !== null) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 pt-1" data-renaming="yes">
+        <input
+          ref={box}
+          type="text"
+          value={edit}
+          maxLength={60}
+          disabled={busy}
+          aria-label={'New name for ' + s.name}
+          onChange={(e) => {
+            setEdit(e.target.value)
+            if (msg) setMsg('')
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              void save()
+            } else if (e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+              back()
+            }
+          }}
+          onBlur={() => {
+            if (done.current || busy) return
+            if (nameOf(edit) === s.name) return back()
+            void save()
+          }}
+          className="min-w-0 flex-1 rounded-sm border border-accent bg-panel px-1.5 py-0.5 text-[14px] font-semibold text-ink focus:outline-none"
+        />
+        <span className="basis-full text-[11.5px] text-ink-3">Enter saves for the team · Esc puts it back</span>
+        {msg ? (
+          <span role="status" className="basis-full text-[12px] text-bad">
+            {msg}
+          </span>
+        ) : null}
+      </div>
+    )
+  }
+  return (
+    <div className="flex items-start gap-1.5 px-1 pt-1">
+      <StageDot color={s.color} className="mt-[7px]" />
+      <button
+        type="button"
+        data-stage-name=""
+        onClick={() => onSetup(s.key)}
+        title={'Set up ' + s.name}
+        aria-label={'Set up the ' + s.name + ' stage'}
+        className="min-w-0 flex-1 rounded-sm text-left text-[14.5px] font-semibold leading-snug text-ink [overflow-wrap:anywhere] hover:underline hover:underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        {s.name}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          done.current = false
+          setMsg('')
+          setEdit(s.name)
+        }}
+        title={'Rename ' + s.name}
+        aria-label={'Rename ' + s.name}
+        className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-sm text-ink-3 hover:bg-panel hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <PenLine size={13} aria-hidden="true" />
+      </button>
+      <span className="rounded-full bg-panel px-2 py-0.5 text-[11.5px] font-semibold text-ink-2">{count}</span>
+    </div>
   )
 }
 
@@ -306,30 +402,12 @@ function Card({
   )
 }
 
-function LeadList({
-  leads,
-  stages,
-  tab,
-  q,
-  setQ,
-}: {
-  leads: LeadView[]
-  stages: Stage[]
-  tab: string
-  q: string
-  setQ: (v: string) => void
-}) {
+function LeadList({ leads, stages, q, setQ }: { leads: LeadView[]; stages: Stage[]; q: string; setQ: (v: string) => void }) {
   const router = useRouter()
-  const stage = tab === 'all' ? null : stages.find((s) => s.key === tab) ?? null
-  const inTab = stage ? leads.filter((l) => viewStage(l) === stage.key) : leads
-  const shown = inTab.filter((l) => matchesSearch(l, q))
+  const shown = leads.filter((l) => matchesSearch(l, q))
   const anyFit = shown.some((l) => l.fit)
-  const eyebrow = stage ? stage.name : 'All'
-  const title = stage
-    ? stage.doc
-      ? `In ${stage.name.toLowerCase()}, prep: ${stage.doc.toLowerCase()}`
-      : `In ${stage.name.toLowerCase()}`
-    : 'Every prospect in Catalyst'
+  const eyebrow = 'All clients'
+  const title = 'Every prospect in Catalyst'
   const byKey: Record<string, Stage> = Object.fromEntries(stages.map((s) => [s.key, s]))
 
   return (

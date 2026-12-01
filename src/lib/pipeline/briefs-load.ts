@@ -1,4 +1,5 @@
 import 'server-only'
+import { type Seen, seenOf } from '@/lib/touchpoint/seen'
 import { createClient } from '@/lib/supabase/server'
 import { type SnapItem, adFallback, clip, snapItems, tidy, tldr } from '@/lib/touchpoint/approvals'
 import { type Ad, type Cand, type Source, adOf, adSources, hookSource, idsOf, runDateOf } from './ads'
@@ -10,6 +11,7 @@ import {
 import { type CB, type Snap, cbOf, snapOf } from './brief-edit'
 import { type Five, type ThemeCount, briefThemes, competitorOf, json, num, rankPosts, windowIso } from './intel'
 import { type PostView, type ReplyView, postsOf, repliesOf } from './intel-load'
+import { type SavedItems, savedOf } from './saved'
 
 // The Market Intelligence Briefs page's data, read as the signed-in teammate on every visit (apCfLoad, e9SnapLoad,
 // nwIntelLoad, nwAdsLoad, apAdMdLoad and v104Load as the page used them): the briefs and who decided what, and for the
@@ -110,8 +112,12 @@ export type BriefsData = {
   /** whether the team saved a layout for each kind (else it is the usual one) */
   layoutSaved: Record<Kind, boolean>
   profile: { id: number | null; industry: string; targetMarket: string }
+  /** ads and posts the team saved (ai_settings saved_items, v158): a post's panel has Save */
+  saved: SavedItems
   error: string | null
   now: number
+  /** who on the team has opened which brief (v155: ai_settings review_seen) */
+  seen: Seen
 }
 
 const DEC_FIELDS = 'target_id,action,feedback,author,created_at'
@@ -137,9 +143,12 @@ export async function loadBriefs(tab: Tab, asked: string | null, now = Date.now(
       .eq('status', 'done')
       .order('created_at', { ascending: false })
       .limit(60),
-    supabase.from('ai_settings').select('key,value').eq('key', 'brief_structure'),
+    supabase.from('ai_settings').select('key,value').in('key', ['brief_structure', 'saved_items']),
     supabase.from('company_profile').select('id,industry,target_market').limit(1),
   ])
+  // v155: who on the team has opened which brief (ai_settings review_seen), for the record bar's status
+  const sn = await supabase.from('ai_settings').select('value').eq('key', 'review_seen').maybeSingle()
+  const seen = sn.error ? {} : seenOf(sn.data?.value)
   const errors = [ib.error, ab.error, dc.error].filter(Boolean).map((e) => e!.message)
   const dec: DecRow[] = rowsOf(dc).map((r) => ({
     target_id: str(r.target_id),
@@ -193,7 +202,7 @@ export async function loadBriefs(tab: Tab, asked: string | null, now = Date.now(
   const pending = (id: string | undefined) => !!id && stateOf(newestFor(dec, id)) === 'pending'
   const newestCreative = creatives[0] ? 'content:' + str(creatives[0].id) : undefined
   const waiting = [pending(orgs[0]?.run_id), pending(adsList[0]?.run_id), pending(newestCreative)].filter(Boolean).length
-  const saved = rowsOf(st)[0]?.value
+  const saved = rowsOf(st).find((r) => r.key === 'brief_structure')?.value
   const layout = { org: layoutOf(saved, 'org'), ads: layoutOf(saved, 'ads') }
   const layoutSaved = { org: !!Object.keys(json(json(saved).org)).length, ads: !!Object.keys(json(json(saved).ads)).length }
   const p0 = rowsOf(pr)[0]
@@ -211,9 +220,11 @@ export async function loadBriefs(tab: Tab, asked: string | null, now = Date.now(
     combo: null,
     layout,
     layoutSaved,
+    saved: savedOf(rowsOf(st).find((r) => r.key === 'saved_items')?.value),
     profile,
     error: errors.length ? errors.join('; ') : null,
     now,
+    seen,
   }
 
   const snapshotOf = async (runs: string[]): Promise<Record<string, unknown>> => {

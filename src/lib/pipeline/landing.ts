@@ -235,15 +235,15 @@ export function linkFor(kind: Kind, S: Record<string, unknown>, det: Record<stri
   return by[kind].map(ok).find(Boolean) ?? ''
 }
 
-/** A date as the current dashboard words it ("6 Nov", with the year when it is not this one). */
+/** A date as the current dashboard words it ("Nov 6", with the year when it is not this one). */
 export function dayOf(iso: string, timeZone?: string): string {
   const d = new Date(iso)
   if (!iso || Number.isNaN(d.getTime())) return ''
   const tz = timeZone || undefined
-  const year = (x: Date) => x.toLocaleDateString('en-GB', { year: 'numeric', timeZone: tz })
-  const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', timeZone: tz }
+  const year = (x: Date) => x.toLocaleDateString('en-US', { year: 'numeric', timeZone: tz })
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', timeZone: tz }
   if (year(d) !== year(new Date())) opts.year = 'numeric'
-  return d.toLocaleDateString('en-GB', opts)
+  return d.toLocaleDateString('en-US', opts)
 }
 
 export type Built = { kind: Kind; title: string; content: Content; ads: Omit<Ad, 'code'>[]; flags: string[] }

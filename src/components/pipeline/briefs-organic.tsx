@@ -14,13 +14,14 @@ import type { OrgDoc } from '@/lib/pipeline/brief-edit'
 import type { OrgTab } from '@/lib/pipeline/briefs-load'
 import { fmtN, platLabel, themeKey, themeLabel } from '@/lib/pipeline/intel'
 import type { PostView, ReplyView } from '@/lib/pipeline/intel-load'
+import { isSaved } from '@/lib/pipeline/saved'
 import { Empty, Ring, Tag, ValPill, btn, linkCls, primary } from './bits'
 import { BriefEditor, EditSide, editPosts, orgBase, orgPreview } from './briefs-edit'
 import { StructureView } from './briefs-structure'
 import { AddedSec, type BCtx, EditedLine, Glance, type MetaItem, OUT_TIP, Rail, RecordBar, ReviewCard, Sec, legacy } from './briefs-parts'
 import { spanText } from './dates'
 import { InfoButton } from './intel-info'
-import { PostPanel, repliesFor } from './intel-posts'
+import { PostPanel, postTrail, repliesFor } from './intel-posts'
 import { IndustryDialog } from './intel-following'
 
 // The Organic tab (nwBrOrgHtml as v110 and v111 left it): the record bar, the five things with the posts behind each,
@@ -151,6 +152,7 @@ function OrgBrief({ ctx, o: o0 }: { ctx: BCtx; o: OrgTab }) {
       versions={versions}
       run={o.runId}
       state={o.state}
+      decision={o.decision}
       editedLine={o0.review && !editing ? <EditedLine ctx={ctx} kind={KIND} run={o0.runId} by={o0.review.by} at={o0.review.at} original={o0.review.original} /> : null}
       side={editing ? <EditSide ed={ed} /> : undefined}
       onEdit={() => ed.start(KIND, o0.runId, orgBase(o0))}
@@ -175,6 +177,10 @@ function OrgBrief({ ctx, o: o0 }: { ctx: BCtx; o: OrgTab }) {
         <PostPanel
           p={p}
           runAt={o.runAt}
+          // from the brief: its run opens on the Intel Tracker with this post (the panel closes here first, as
+          // v158GoIntel's did), and the brief copy is the brief on screen
+          trail={postTrail(p, o.runAt, tz, { onClick: () => setPost(null) }, { href: undefined, onClick: () => setPost(null) })}
+          saved={isSaved(data.saved, 'posts', p.id)}
           feeds={o.five.filter((x) => x.ids.includes(p.id))}
           reps={repliesFor(p, o.replies)}
           L={o.limits}
