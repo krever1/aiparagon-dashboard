@@ -92,6 +92,12 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   tasks on Today and Tasks, dates the US way, the date as a chip and each kind in its colour on Approvals, New, Needs
   review and Under review (kept for the team), a brief's Approved or Changes requested, and Back in gold. The move log
   (`catalyst_moves`) is written by the stage moves in the Catalyst branch; Today only reads it. See Touchpoint.
+- Erica's notes of Nov 29 on Catalyst (Nov 30, branch `nx/catalyst-inputs`; the current dashboard's v156 and v159, with
+  v154's move log): Client 360 on the Overview, the Lead pipeline's two tabs (Client Stages and All clients), ✎ to
+  rename a stage on the board, a handle to move a stage in Edit stages, every stage move logged for the team, and each
+  stage's and meeting type's inputs (named, Required or not, with an example file), output template document and When
+  it runs, with the run question and New run asking "What do you want to add?". It needs Storage rules on guide-files
+  for signed-in teammates before release (see Gotchas). See Catalyst below.
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Canvas, Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -132,6 +138,8 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Catalyst | The client workspace's Select and Send to Notion, In Notion and In Asana on each row | here (feedback round 4, not released) |
 | Catalyst | The client workspace's Send to Asana | here (Send to Asana, not released) |
 | Catalyst | The client workspace's preview panel (Preview, Details, Activity, the change log), "/" to search, folder suggestions for calls | here (v153, not released) |
+| Catalyst | Client 360 on the Overview, the Lead pipeline's two tabs, ✎ to rename a stage on the board, Edit stages' handle, every stage move logged (v154) | here (v156, not released) |
+| Catalyst | Inputs, the output template document and When it runs on a stage's and a meeting type's setup; the run question and New run ask for the inputs | here (v159, not released; needs Storage rules on guide-files) |
 | Canvas | Deliverables | current dashboard |
 | Pipeline | Intel Tracker | here (Pipeline part 1a, not released) |
 | Pipeline | Intel Tracker replies: who each account is, Draft replies, Why this post, Import LinkedIn connections | here (feedback round 3, not released) |
@@ -260,9 +268,10 @@ signed-in teammate's token, as the current dashboard's do.
   that lists stages (the board, the tabs, the question, the Overview, a lead's page, Today, Approvals) takes that list.
 - Meeting Types and Client Stages (v145, v146; `setup.ts` pure rules, `setup-actions.ts`, `setup-dialogs.tsx`):
   - The settings, in the current dashboard's shapes: `catalyst_meeting_types` ({order, items: {key: {name, doc, desc,
-    sections, kb, kbFiles, hidden, deleted, by, at}}}; built-in keys hold only desc, kb, kbFiles and hidden; the team's
-    own are `mt-…`), `catalyst_client_stages` ({order, items: {key: {name (the team's own only), desc, inputs, before,
-    after, template, deliverables, tasks, type, also, c, deleted, by, at}}, removed (built-in keys), by, at}), and
+    sections, kb, kbFiles, inputx, hidden, deleted, by, at}}}; built-in keys hold only desc, kb, kbFiles, inputx and
+    hidden; the team's own are `mt-…`), `catalyst_client_stages` ({order, items: {key: {name (the team's own only), desc, inputs, before,
+    after, template, deliverables, tasks, type, also, c, inputx, trigger, deleted, by, at}}, removed (built-in keys), by,
+    at}), and
     `catalyst_stage_ticks` ({lead email as stored: {stage: {`d:<n>` or `t:<n>`: true}}}). A built-in stage's or
     meeting type's name is `catalyst_stages`, so a built-in type is always named as its stage. Every save reads the
     row fresh and merges its top-level keys (`patchSetting` in `settings.ts`, v104SetPatch).
@@ -271,8 +280,9 @@ signed-in teammate's token, as the current dashboard's do.
     (v145Apply): a built-in stage keeps its agent; one of the team's own runs its meeting type (`mt-…`) through
     Catalyst · Meeting Prep, or nothing (`norun`). `meetingTypes`: the six, then the team's own, hidden ones on ask.
   - The board's tab is Client Stages; a column's name opens its setup (`StageSetup`: name, description, the meeting type
-    it runs (fixed for a built-in stage), other meeting types in it, inputs required, before, after, the output template
-    (meeting prep stages and the team's own), deliverables and workflow tasks, one per line). Edit stages (`StagesEdit`)
+    it runs (fixed for a built-in stage), When it runs, other meeting types in it, its inputs, a built-in stage's template
+    document, before, after, the output template (meeting prep stages and the team's own, with Fill it from a document
+    for the team's own), deliverables and workflow tasks, one per line). Edit stages (`StagesEdit`)
     renames, moves, adds (with the type it runs) and deletes; Delete (`deleteStage`) moves the stage's leads to the stage
     picked (every row of each, then any other row saved in it), a built-in stage goes to Removed stages and Bring back
     (`bringBackStage`) puts it before the next built-in stage still there (v146); Delete and Bring back with changes not
@@ -294,6 +304,65 @@ signed-in teammate's token, as the current dashboard's do.
   - A lead's page: the prep tab of every meeting prep stage on the board (the team's own too), and above the tabs This
     stage (`StageChecklist`, when its stage has a description, inputs, before, after, deliverables or tasks), with ticks
     saved for the team (`tickStage`) and Stage setup.
+- Client 360 and the board (v156; `Client360` in `overview-view.tsx`, `ColumnHead` in `pipeline-view.tsx`,
+  `renameStage` and the handle in `StagesEdit`):
+  - The Overview's second tab is Client 360 (`?tab=leads`, the strip's Clients, Strong fit and Onboarding and review
+    open it): every client, the one that changed last first (`lastChange`: its row, or its newest document saved under
+    one of its emails; `byLastChange`), eight then Show all N clients; each row its initials, its name and company, the
+    stage it is in as a chip in the stage's colour (`chipColor`, a slate when it has none), Last updated with the full
+    date ("Monday, November 30, 2026", the viewer's zone) and View client profile (the lead's page). No email, no fit,
+    no "5/5 stages".
+  - The Lead pipeline has two tabs, Client Stages and All clients (with its count); a stage's own tab, from before
+    (`?tab=onboarding`), opens the board (`pipelineTab`), and the four counts above the tabs are gone: the board counts
+    each stage.
+  - ✎ next to a stage's name on the board (Rename <stage>) turns the name into a box with the name picked: Enter, or
+    clicking away with a new name, saves it for the team (`renameStage`: a built-in stage in `catalyst_stages`, '' for
+    its usual name; one of the team's own on its `catalyst_client_stages` item, its other fields kept); Esc puts it
+    back; an empty name or one another stage has is refused, in the box's line. The name itself still opens the setup.
+  - Edit stages moves a stage by its handle (⠿, `[data-grip]`, a span so a drag starts from it): drag it onto another
+    row (above or below its middle), or the up and down arrow keys on it, which say "Onboarding is now 4 of 6. Save
+    changes to keep it." and keep the keyboard on the handle. A row is draggable only while its handle is held, so its
+    name box still selects text. The up and down buttons are gone.
+- The move log (v154's v136SetStage wrapper; `moves.ts`, `move-lead.ts`): every stage move this app makes (`goStage`,
+  a stage that only moves, a call's Move and run it in `answerCall`, a stage deleted in `deleteStage`) goes through
+  `moveLead`, which moves the lead and puts {email, name, company, from, to, at, by (the teammate's name)} first in
+  ai_settings `catalyst_moves` ({items}, the row read fresh, the newest 100). Today reads it. A move that went nowhere
+  logs nothing, and a log that cannot be saved leaves the move as it is. New run and Today's questions set a stage
+  without logging, as the current dashboard does.
+- Inputs, the template document and When it runs (v159; `inputs.ts` pure rules, `input-actions.ts`,
+  `inputs-editor.tsx`, `inputs-ask.tsx`, `template-read.ts`):
+  - A stage's and a meeting type's setup have Inputs (`InputsEditor`): each named, Required or not, with Attach an
+    example (guide-files under `catalyst/inputs/`, uploaded from the browser at an address signed as the teammate,
+    `startInputUpload`), Remove, and Add an input (14 at most). Saved as `inputx` [{id, name, req, file {name, url,
+    path}}] on the item (`cleanInputs`: named, each name once, a file only when it is kept in this project's
+    guide-files), and a stage's `inputs` line kept in step (the names joined with ", "), which v145 and the current
+    dashboard read. A stage with only the older line reads it as the list (`parseInputs`). A save that sends no list
+    (Edit stages, the rename, the current dashboard's v145 windows) never wipes it.
+  - Output template: a built-in stage's or meeting type's template document (`TemplateDoc`): the one in use (the
+    newest active `catalyst_sources` row of its kind, `templateInUse`), and Upload one (or a new one): read in the
+    browser (`readDoc`: a Word file's text, Heading 1 sections, theme colors and fonts and header logo; a PDF's with
+    pdf.js; a text or markdown file's headings, `textSections`), stored in guide-files under `sources/`, then filed on
+    Atlas › Templates as v132AddOne files it (`finishSourceUpload`: kind from the stage, `V137_TPL`; file, text, sections,
+    brand, active, uploaded_by the teammate's email), which is what the agents read. A stage or meeting type of the
+    team's own has Fill it from a document under its sections: the document's headings, read in the browser and sent
+    nowhere.
+  - When it runs (`trigger`, on a stage that runs something): ask (the usual) or hand. Moving a client into a hand
+    stage only moves it, with no question ("Moved to Assessment. It runs when someone presses Run.", `moveOnly`), on the
+    board and from a lead's Stage picker; Run still asks. A meeting type's setup says where it runs and how ("Runs in
+    Onboarding (asks when a client moves there).").
+  - The run question asks "What do you want to add?" (`InputsAsk`) when the stage can run and it or its meeting type
+    names inputs (`stageRunInputs`: the stage's own, then its type's, each name once): each with a tick, Required, See
+    the example, and Add it (paste it, or a Word, PDF or text file read in the browser; typing or a file ticks it). A
+    Required one not ticked holds Run back (its title and "Needed before it runs: …"), and the server checks again
+    (`missingInputs`). What is added (`addedText`: "[Name]" and its text, or "[Name] The team has it ready.") goes first
+    in the notes as "INPUTS FOR THIS RUN" (`notesWithInputs`), so it counts as something to work from; for the prospect
+    brief it goes as `teamInputs` with "What the AI Paragon team added for this run (their notes, not the prospect’s own
+    words):" (`teamInputsOf`, 24,000 characters), as the current dashboard sends it. The "Have these ready" line is
+    left out when the question asks for the inputs.
+  - New run asks for the inputs of the stage picked (`newRunInputs`; another stage clears what was added), and its
+    Source material shows for the prospect brief too: there everything the team gave (what was added, the transcript or
+    notes, the document) goes as `teamInputs` (`newRunMaterial`); for a later stage what was added goes first in the
+    transcript and counts as material.
 - `src/lib/catalyst/leads.ts`: leads worked out as the current dashboard does: `relink` (discovery and growth plan rows
   saved under the anonymizer's placeholder email go back to the lead of the same name), `synthesize` (a lead for
   documents with no e1_leads row), `mergeLeads` (rows of the same person, real rows first), `docOf` (a stage's
@@ -311,7 +380,8 @@ signed-in teammate's token, as the current dashboard's do.
   Doc Reader (`readDocument`, a Server Action), else the PDF in Drive when the Doc is empty; Structured (title, key
   facts, a part per heading; JSON documents as cards) or Full text, remembered in this browser. Markdown goes through
   react-markdown with raw HTML left out and unsafe links as plain text (the current dashboard passed raw HTML through).
-- Rename stages is Edit stages since v145 (above): a built-in stage's name is stored '' when it is the usual one.
+- Rename stages is Edit stages since v145, and ✎ on the board since v156 (above): a built-in stage's name is stored ''
+  when it is the usual one.
 - Runs (part 2): a card's Run, a drop on another column, a lead page's Stage picker or a prep tab's Run opens the
   question (`stage-question.tsx`, v136Ask): what the stage writes and works from, what the run reads (`stageReads`:
   the template, the lead's Fathom calls, its HubSpot emails, the CRM record, the discovery questions), the meeting
@@ -324,7 +394,8 @@ signed-in teammate's token, as the current dashboard's do.
   `catalyst_runs` ({lead email: {s, t0, seen, by}}). A card says "Writing …" until a newer document of the stage lands
   or for 45 minutes (`runOf`), and the page checks back every 30 seconds while one runs (`useCheckBack`).
 - New run (`new-run.tsx`, `newRun`): the older form for a lead not on the board yet, with the Fathom call picker
-  (`recentCalls`, `callText`); the lead goes in the stage it picked, and its run shows on the board.
+  (`recentCalls`, `callText`); the lead goes in the stage it picked, and its run shows on the board. Since v159 it asks
+  for the stage's inputs and takes source material for the prospect brief too (above).
 - n8n calls for runs go through `startN8n` (`src/lib/n8n.ts`): any 2xx is started, anything else "Webhook returned
   <status>", and the token goes out with at least 20 minutes left (renewed first), since the run hands it on.
 - Changed on purpose from the current dashboard (reported to Kser): the list's rows open the lead's page (its v60 side
@@ -558,6 +629,14 @@ signed-in teammate's token, as the current dashboard's do.
   suggestions window keeps its title while the calls behind it change; an uploaded transcript has no Open on Calls
   (it is not a Fathom call); the panel reads a call's filing and post-call actions from the database when it opens
   (the old page used what it had loaded).
+- Changed on purpose in v156 and v159 (reported to Kser): a run with a Required input missing is refused by the server
+  too (the old page only held the button back), and the proposal's "needs the assessment" is said before that; an
+  example file is uploaded as the teammate (the old page used the public key) and one not kept in this project's
+  guide-files is dropped on save (the old page kept any web address); a template document whose row cannot be saved
+  takes its stored file back out; When it runs shows on a stage of the team's own as soon as a meeting type is picked
+  in its window (the old one only when it had one when opened); a stage renamed on the board onto the name of a removed
+  stage is refused too; Client 360's chip shows the stage the board shows (a lead being written for shows in that run's
+  stage, as on the board).
 
 ## Touchpoint
 - Tasks (part 1, `tasks.ts` pure rules, `tasks-load.ts`, `src/components/tasks/tasks-view.tsx`, `src/app/(app)/tasks`;
@@ -1530,6 +1609,12 @@ signed-in teammate's token, as the current dashboard's do.
   a phone); `ws-preview-logic.spec.ts` (without a browser) and `ws-preview.spec.ts` its preview panel, change log, "/" and folder suggestions (made-up Fathom calls, files
   and post-call actions for Pat; a filing stopped halfway with `__refuse`); `setup-logic.spec.ts` (without a browser) and `stages.spec.ts` Meeting Types
   and Client Stages (made-up `catalyst_meeting_types` and `catalyst_client_stages` rows and two knowledge base files);
+  `inputs-logic.spec.ts` (without a browser) the inputs, the run's notes, Client 360's order and the move log;
+  `catalyst-v156.spec.ts` Client 360 (extra leads and a fresh document seeded), a phone, the rename on
+  the board, Edit stages' handle (a mouse drag and the arrow keys) and the move log; `inputs.spec.ts` the inputs
+  editor (an example file into guide-files), a meeting type's inputs, the template document (a text file, and a Word
+  file made in the test with jszip for its sections and brand), Fill it from a document (markdown, the Word and PDF
+  fixtures), When it runs, the run question (Required, a file read, the notes' head), teamInputs and New run;
   `intel-replies.spec.ts` the Intel Tracker's replies (a made-up Connections.csv);
   `tasks-logic.spec.ts` (without a browser) and `tasks.spec.ts` Tasks (folding a call and removing a task too), on the
   rows in `tasks-fixtures.ts`; `back.spec.ts` the top bar's Back; `r2-logic.spec.ts` (without a browser) the team's
@@ -1617,10 +1702,10 @@ signed-in teammate's token, as the current dashboard's do.
   material on the form, the first library piece of 300 characters or more (none: no_material), and the briefs it was
   sent with their days; a test gives other answers with `stubHook`. The Fathom stand-in takes a test's own transcripts
   (`stubFathom({connected: true, items, transcripts})`).
-- The Storage stand-in (`/storage/v1`, buckets lead-files and creatives): signs an upload address for a signed-in
+- The Storage stand-in (`/storage/v1`, buckets lead-files, creatives and guide-files): signs an upload address for a signed-in
   session, takes the upload, serves public reads and removes files, and answers the browser's CORS checks; creatives
   takes uploads under `uploads/` only, as the project's rule does; `/__storage` lists what lead-files keeps
-  (`?bucket=creatives` the ads' pictures), and `{deny: true}` turns signed-in teammates away, as Storage does before its
+  (`?bucket=creatives` the ads' pictures, `?bucket=guide-files` the inputs' examples and template documents), and `{deny: true}` turns signed-in teammates away, as Storage does before its
   rules for them. File Ingest saves
   a stored file's text on its row (a file named "scan…" has none); Catalyst · Client Proposal and the HubSpot file sync
   answer as their workflows do, and a test writes the client_proposal row n8n would save. `tests/fixtures` holds a
@@ -1725,6 +1810,15 @@ signed-in teammate's token, as the current dashboard's do.
   email's domain as catalyst_sources' rules are. Here an upload address is signed, and a file removed, as the teammate,
   so without those rules an upload says "Storage turned the upload away" and a delete leaves the stored file behind.
   Checked with a rolled-back insert as a team account (allowed) and an outsider (refused).
+- Storage's guide-files bucket had rules only for the public key on Nov 30 (the current dashboard's Templates uploads
+  with it). Here an input's example file and a template document are uploaded at an address signed as the teammate,
+  so the bucket needs the same team rules as lead-files (insert, select and delete for signed-in
+  @aiparagonconsulting.com accounts) before v159 goes out, or Attach an example and Upload one say "Storage turned the
+  upload away".
+- A stage move goes through `moveLead` (`move-lead.ts`), never `setStage` alone, or Today's move list misses it.
+- Since v159 a stage's setup has more labels with the same words: `getByLabel('Output template')` also finds "Upload
+  the output template document", and `getByLabel('Name')` the inputs' "Input name" boxes. Tests use `exact: true` or
+  the role and name.
 - React's `autoFocus` does nothing inside the dialog (it focuses before the dialog's own effect opens it): focus in an
   effect of the dialog's content instead (`change-ask.tsx`).
 - The proposal is drawn once and left alone while it is edited in place (React never redraws text a teammate is

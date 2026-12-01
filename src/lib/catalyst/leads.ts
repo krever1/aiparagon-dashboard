@@ -264,3 +264,18 @@ export function docCount(lead: Lead, outs: OutRow[]): number {
   if (followUpOf(lead, outs)) n++
   return n
 }
+
+/** When a client last changed (v156Last): its row, or its newest document (any agent's row saved under one of its emails). */
+export function lastChange(lead: Lead, outs: OutRow[]): string | null {
+  let t = String(lead.updated_at || lead.created_at || '')
+  let ms = Date.parse(t) || 0
+  const em = leadEmails(lead).map((e) => String(e || '').toLowerCase())
+  for (const o of outs) {
+    const at = Date.parse(String(o.created_at || '')) || 0
+    if (at > ms && em.includes(String(o.run_id || '').toLowerCase())) {
+      ms = at
+      t = String(o.created_at)
+    }
+  }
+  return t || null
+}

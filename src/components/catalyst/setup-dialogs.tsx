@@ -1,20 +1,23 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, Plus, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, Plus, X } from 'lucide-react'
 import {
   type KbFile, type TypeInfo, bringBackStage, deleteMeetingType, deleteStage, hideMeetingType, saveMeetingType, saveStageSetup, saveStages, tickStage,
   typeInfo,
 } from '@/app/(app)/lead-pipeline/setup-actions'
 import { Dialog } from '@/components/ui/dialog'
 import { toast } from '@/components/ui/toast'
+import { type InputX, TRIGGERS, type Trigger, templateKind } from '@/lib/catalyst/inputs'
 import { type MeetingType, STAGE_COLORS, type StageRec, nameOf, newKey } from '@/lib/catalyst/setup'
 import { STAGES, type Stage } from '@/lib/catalyst/stages'
 import { type LeadView, viewStage } from '@/lib/catalyst/view'
 import { plural } from './bits'
+import { FillSections, InputsEditor, TemplateDoc } from './inputs-editor'
 
 // The windows of Meeting Types and Client Stages (v145, with v146's fixes): Edit stages, a stage's setup, a meeting
-// type's setup, and a lead's stage checklist.
+// type's setup, and a lead's stage checklist. Since v159 a setup also says what goes into a run (its inputs), what
+// comes out (the template document, or sections filled from one) and, for a stage, when it runs.
 
 const btn = 'inline-flex items-center gap-1.5 rounded-sm border border-line px-3.5 py-2 text-[14px] font-semibold text-ink hover:border-line-2 disabled:opacity-60'
 const ghost = 'rounded-sm px-3 py-2 text-[14px] font-semibold text-ink-2 hover:bg-sunk hover:text-ink disabled:opacity-60'
@@ -75,9 +78,10 @@ const fail = { ok: false as const, error: 'Could not reach the dashboard. Try ag
 type Row = { key: string; name: string; isNew?: boolean; type?: string; c: string; label: string }
 
 /**
- * Client stages (v145StagesEdit): the board's columns for the whole team, in this order. Rename, move up or down, add
- * (with the meeting type it runs) and delete; removed built-in stages can be brought back. Delete and Bring back need
- * the changes saved first (v146), and Prospect research is always kept.
+ * Client stages (v145StagesEdit): the board's columns for the whole team, in this order. Rename, move by the handle
+ * (v156: drag it, or the up and down arrow keys on it, which say where the stage is now), add (with the meeting type
+ * it runs) and delete; removed built-in stages can be brought back. Delete and Bring back need the changes saved first
+ * (v146), and Prospect research is always kept.
  */
 export function StagesEdit({
   recs,
@@ -107,12 +111,48 @@ export function StagesEdit({
   const removed = recs.filter((r) => r.removed)
   const dirty = () => rows.some((r) => r.isNew) || rows.map((r) => r.key + '=' + nameOf(r.name)).join('|') !== opened
 
-  const move = (i: number, d: number) => {
-    const j = i + d
-    if (j < 0 || j >= rows.length) return
-    const next = [...rows]
-    ;[next[i], next[j]] = [next[j], next[i]]
-    setRows(next)
+  // the handle (v156Grips): a row can be dragged only while its handle is held, so text in a name box still selects
+  const [armed, setArmed] = useState<string | null>(null)
+  const [drag, setDrag] = useState<string | null>(null)
+  const [over, setOver] = useState<{ key: string; after: boolean } | null>(null)
+  const grips = useRef<Record<string, HTMLElement | null>>({})
+  const refocus = useRef<string | null>(null)
+  // a row moved with the arrow keys keeps the keyboard on its handle
+  useEffect(() => {
+    const k = refocus.current
+    if (!k) return
+    refocus.current = null
+    grips.current[k]?.focus()
+  }, [rows])
+  const nudge = (i: number, d: number) => {
+    const j = Math.max(0, Math.min(rows.length - 1, i + d))
+    const name = nameOf(rows[i].name) || 'This stage'
+    if (j !== i) {
+      const next = [...rows]
+      ;[next[i], next[j]] = [next[j], next[i]]
+      refocus.current = rows[i].key
+      setRows(next)
+    }
+    setMsg({ text: `${name} is now ${j + 1} of ${rows.length}. Save changes to keep it.` })
+  }
+  const after = (e: React.DragEvent<HTMLElement>) => {
+    const b = e.currentTarget.getBoundingClientRect()
+    return e.clientY > b.top + b.height / 2
+  }
+  const drop = (onto: string, below: boolean) => {
+    const from = rows.find((r) => r.key === drag)
+    if (!from || from.key === onto) return
+    const rest = rows.filter((r) => r.key !== from.key)
+    const at = rest.findIndex((r) => r.key === onto)
+    if (at < 0) return
+    rest.splice(at + (below ? 1 : 0), 0, from)
+    setRows(rest)
+    setMsg({ text: 'Moved. Save changes to keep the new order.' })
+  }
+  const dragDone = () => {
+    setDrag(null)
+    setArmed(null)
+    setOver(null)
   }
   const add = () => {
     const n = nameOf(newName)
@@ -185,7 +225,55 @@ export function StagesEdit({
       </p>
       <ul className="divide-y divide-line" data-testid="stage-rows">
         {rows.map((r, i) => (
-          <li key={r.key} data-k={r.key} className="flex flex-wrap items-center gap-2 py-2 sm:flex-nowrap">
+          <li
+            key={r.key}
+            data-k={r.key}
+            draggable={armed === r.key}
+            onDragStart={(e) => {
+              if (armed !== r.key) return e.preventDefault()
+              setDrag(r.key)
+              e.dataTransfer.effectAllowed = 'move'
+              e.dataTransfer.setData('text/plain', r.key)
+            }}
+            onDragOver={(e) => {
+              if (!drag || drag === r.key) return
+              e.preventDefault()
+              const below = after(e)
+              if (over?.key !== r.key || over.after !== below) setOver({ key: r.key, after: below })
+            }}
+            onDrop={(e) => {
+              if (!drag) return
+              e.preventDefault()
+              drop(r.key, after(e))
+              dragDone()
+            }}
+            onDragEnd={dragDone}
+            className={`flex flex-wrap items-center gap-2 py-2 sm:flex-nowrap ${drag === r.key ? 'opacity-45' : ''} ${
+              over?.key === r.key ? (over.after ? 'shadow-[0_3px_0_0_var(--color-accent)]' : 'shadow-[0_-3px_0_0_var(--color-accent)]') : ''
+            }`}
+          >
+            {/* not a <button>: a drag does not start from one in every browser */}
+            <span
+              ref={(el) => {
+                grips.current[r.key] = el
+              }}
+              role="button"
+              tabIndex={0}
+              data-grip=""
+              title="Drag to move it. Or use the up and down arrow keys."
+              aria-label={'Move ' + (nameOf(r.name) || 'this stage') + ': drag it, or press the up and down arrow keys'}
+              onMouseDown={() => setArmed(r.key)}
+              onMouseUp={() => setArmed(null)}
+              onTouchStart={() => setArmed(r.key)}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+                e.preventDefault()
+                nudge(i, e.key === 'ArrowUp' ? -1 : 1)
+              }}
+              className="grid h-[30px] w-[26px] shrink-0 cursor-grab select-none place-items-center rounded-sm text-[16px] leading-none tracking-[-2px] text-ink-3 hover:bg-sunk hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              ⠿
+            </span>
             <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: r.c }} />
             <input
               type="text"
@@ -196,12 +284,6 @@ export function StagesEdit({
               className={field + ' h-9 flex-[1_1_160px]'}
             />
             <span className="min-w-0 flex-[0_1_200px] truncate text-[12.5px] text-ink-3 max-sm:basis-full">{r.label}</span>
-            <button type="button" className={icon} aria-label={'Move ' + r.name + ' up'} onClick={() => move(i, -1)}>
-              <ArrowUp size={15} aria-hidden="true" />
-            </button>
-            <button type="button" className={icon} aria-label={'Move ' + r.name + ' down'} onClick={() => move(i, 1)}>
-              <ArrowDown size={15} aria-hidden="true" />
-            </button>
             {r.key === 'research' ? (
               <span className="whitespace-nowrap px-1.5 text-[12px] text-ink-3" title="New leads start here, so it stays. Rename it if you like.">
                 Always kept
@@ -327,7 +409,11 @@ function DeleteStage({ rec, recs, leads, onBack }: { rec: StageRec; recs: StageR
 
 // ---------- a stage's setup ----------
 
-/** A stage's setup (v145StageOpen): what it is, what it runs, what it needs, before and after, its checklists. */
+/**
+ * A stage's setup (v145StageOpen): what it is, what it runs, what it needs, before and after, its checklists. With
+ * v159: the inputs a run needs (named, Required or not, each with an example file), a built-in stage's template
+ * document, a stage of the team's own's sections filled from a document, and when it runs.
+ */
 export function StageSetup({ rec, types, onClose }: { rec: StageRec; types: MeetingType[]; onClose: () => void }) {
   const b = STAGES.find((s) => s.key === rec.key) ?? null
   const shown = types.filter((t) => !t.hidden)
@@ -337,7 +423,6 @@ export function StageSetup({ rec, types, onClose }: { rec: StageRec; types: Meet
     desc: rec.desc,
     type: rec.type,
     also: rec.also,
-    inputs: rec.inputs,
     before: rec.before,
     after: rec.after,
     template: rec.template,
@@ -345,13 +430,17 @@ export function StageSetup({ rec, types, onClose }: { rec: StageRec; types: Meet
     tasks: rec.tasks.join('\n'),
   })
   const set = (k: keyof typeof v) => (x: string) => setV({ ...v, [k]: x })
+  const [inputx, setInputx] = useState<InputX[]>(rec.inputx)
+  const [trigger, setTrigger] = useState<Trigger>(rec.trigger)
+  // when it runs: only a stage that runs something (built in, or one of the team's own with a meeting type)
+  const runs = !!b || !!v.type
   const [msg, setMsg] = useState<Msg>(null)
   const [busy, setBusy] = useState(false)
   const save = async () => {
     if (!nameOf(v.name)) return setMsg({ text: 'Give the stage a name.', bad: true })
     setBusy(true)
     setMsg({ text: 'Saving…' })
-    const r = await saveStageSetup(rec.key, v).catch(() => fail)
+    const r = await saveStageSetup(rec.key, { ...v, inputx, ...(runs ? { trigger } : {}) }).catch(() => fail)
     if (!r.ok) {
       setBusy(false)
       return setMsg({ text: r.error, bad: true })
@@ -400,6 +489,18 @@ export function StageSetup({ rec, types, onClose }: { rec: StageRec; types: Meet
           </>
         )}
       </div>
+      {runs ? (
+        <label className="mb-3 block min-w-0">
+          <span className="block text-[13.5px] font-semibold text-ink">When it runs</span>
+          <select value={trigger} onChange={(e) => setTrigger(e.target.value === 'hand' ? 'hand' : 'ask')} className={field + ' mt-1 h-10'}>
+            {TRIGGERS.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.text}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <fieldset className="mb-3 min-w-0">
         <legend className="text-[13.5px] font-semibold text-ink">Other meeting types in this stage</legend>
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1.5 text-[13.5px]">
@@ -417,13 +518,12 @@ export function StageSetup({ rec, types, onClose }: { rec: StageRec; types: Meet
             ))}
         </div>
       </fieldset>
-      <Area
-        label="Inputs required"
-        value={v.inputs}
-        onChange={set('inputs')}
-        placeholder="e.g. Signed proposal, kickoff date, the client’s main contact"
-        help="Shown when a lead moves in, so the team has them ready."
+      <InputsEditor
+        value={inputx}
+        onChange={setInputx}
+        help="Name each thing a run of this stage needs, like an email, a transcript or a signed form. Tick Required for the ones it cannot run without. The run asks for them."
       />
+      {b && templateKind(rec.key) ? <TemplateDoc stage={rec.key} /> : null}
       <Area label="Before this stage" value={v.before} onChange={set('before')} placeholder="What to do or run before the meeting" />
       <Area label="After this stage" value={v.after} onChange={set('after')} placeholder="Follow-up: what to send, run or decide after it" />
       {b && b.agent !== 'meeting_prep' ? null : (
@@ -435,9 +535,10 @@ export function StageSetup({ rec, types, onClose }: { rec: StageRec; types: Meet
           help="The sections its prep follows. Leave it empty to use the meeting type’s."
         />
       )}
+      {b ? null : <FillSections onFill={(secs) => set('template')(secs.join('\n'))} />}
       <Area label="Deliverables" value={v.deliverables} onChange={set('deliverables')} placeholder="One per line, e.g. Signed SOW" help="A checklist on each lead in this stage." />
       <Area label="Workflow tasks" value={v.tasks} onChange={set('tasks')} placeholder="One per line, e.g. Send the welcome email" help="A checklist on each lead in this stage." />
-      {b ? <p className="text-[13px] text-ink-3">What it reads and its template document are on Atlas › Templates, under this stage.</p> : null}
+      {b ? <p className="text-[13px] text-ink-3">What it reads is set on its meeting type, and on Atlas › Templates under this stage.</p> : null}
     </Dialog>
   )
 }
@@ -447,13 +548,26 @@ export function StageSetup({ rec, types, onClose }: { rec: StageRec; types: Meet
 /**
  * A meeting type (v145TypeOpen, v146): its name, what it writes, what it is for, its sections, what it reads and its
  * knowledge base context. A built-in type is named as its stage is and can be hidden; one of the team's own can be
- * deleted. `type` null adds a new one.
+ * deleted. `type` null adds a new one. With v159: the inputs a run of it needs (every stage that runs it asks for them
+ * after its own), a built-in type's template document, and one of the team's own's sections filled from a document.
  */
-export function TypeSetup({ type, usedBy = [], onClose }: { type: MeetingType | null; usedBy?: string[]; onClose: () => void }) {
-  const t: MeetingType = type ?? { key: '', custom: true, name: '', doc: '', desc: '', sections: [], kb: '', kbFiles: [], hidden: false }
+export function TypeSetup({
+  type,
+  usedBy = [],
+  runsIn = [],
+  onClose,
+}: {
+  type: MeetingType | null
+  usedBy?: string[]
+  /** the client stages that run it, and when each runs */
+  runsIn?: { name: string; trigger: Trigger }[]
+  onClose: () => void
+}) {
+  const t: MeetingType = type ?? { key: '', custom: true, name: '', doc: '', desc: '', sections: [], kb: '', kbFiles: [], inputx: [], hidden: false }
   const [info, setInfo] = useState<TypeInfo | null>(null)
   const [v, setV] = useState({ name: t.name, doc: t.doc, desc: t.desc, sections: t.sections.join('\n'), kb: t.kb })
   const [files, setFiles] = useState<string[]>(t.kbFiles)
+  const [inputx, setInputx] = useState<InputX[]>(t.inputx)
   const [reads, setReads] = useState<TypeInfo['reads'] | null>(null)
   const [msg, setMsg] = useState<Msg>(null)
   const [busy, setBusy] = useState(false)
@@ -490,6 +604,7 @@ export function TypeSetup({ type, usedBy = [], onClose }: { type: MeetingType | 
       kbFiles: files.filter((f) => (info?.files ?? []).some((x) => x.id === f)),
       shown: (info?.files ?? []).map((f) => f.id),
       reads: t.key === 'research' ? null : reads,
+      inputx,
     }).catch(() => fail)
     done(r)
   }
@@ -538,20 +653,32 @@ export function TypeSetup({ type, usedBy = [], onClose }: { type: MeetingType | 
       <Text label="Meeting name" value={v.name} onChange={set('name')} placeholder="e.g. Strategy session" />
       <Text label="What it writes" value={v.doc} onChange={set('doc')} placeholder="e.g. Strategy session brief" disabled={!t.custom} />
       <Area label="Description" value={v.desc} onChange={set('desc')} placeholder="What the meeting is for, and what the prep should help the team do." />
+      <InputsEditor value={inputx} onChange={setInputx} help="What a run of this meeting needs. Every stage that runs it asks for these too, after its own." />
+      {runsIn.length ? (
+        <p className="-mt-1 mb-3 text-[13px] text-ink-3" data-testid="runs-in">
+          Runs in {runsIn.map((s) => s.name + (s.trigger === 'hand' ? ' (when someone presses Run)' : ' (asks when a client moves there)')).join(', ')}.
+        </p>
+      ) : null}
       {t.custom ? (
-        <Area
-          label="Output template"
-          value={v.sections}
-          onChange={set('sections')}
-          placeholder="One section per line, e.g. Purpose of the meeting"
-          help="The sections it writes, in order. Empty: purpose, what we know, what changed, questions, what to decide."
-        />
+        <>
+          <Area
+            label="Output template"
+            value={v.sections}
+            onChange={set('sections')}
+            placeholder="One section per line, e.g. Purpose of the meeting"
+            help="The sections it writes, in order. Empty: purpose, what we know, what changed, questions, what to decide."
+          />
+          <FillSections onFill={(secs) => set('sections')(secs.join('\n'))} />
+        </>
       ) : (
-        <div className="mb-3">
-          <span className="block text-[13.5px] font-semibold text-ink">Output template</span>
-          <small className="mb-1 block text-[12.5px] text-ink-3">Its sections, from its template on Atlas › Templates:</small>
-          <p className="rounded-sm bg-sunk px-3 py-1.5 text-[13.5px] text-ink">{t.sections.join(' · ') || 'Its own sections'}</p>
-        </div>
+        <>
+          <div className="mb-3">
+            <span className="block text-[13.5px] font-semibold text-ink">Output template</span>
+            <small className="mb-1 block text-[12.5px] text-ink-3">Its sections, from its template on Atlas › Templates:</small>
+            <p className="rounded-sm bg-sunk px-3 py-1.5 text-[13.5px] text-ink">{t.sections.join(' · ') || 'Its own sections'}</p>
+          </div>
+          {templateKind(t.key) ? <TemplateDoc stage={t.key} /> : null}
+        </>
       )}
       <fieldset className="mb-3 min-w-0">
         <legend className="text-[13.5px] font-semibold text-ink">What it reads</legend>
@@ -687,14 +814,18 @@ export function StageChecklist({
   )
 }
 
-/** What a stage asks to have ready, in the board's question (v145's v136Ask wrapper). */
-export function StageNeeds({ rec }: { rec: StageRec | null | undefined }) {
-  if (!rec || !(rec.inputs || rec.before || rec.deliverables.length || rec.tasks.length)) return null
+/**
+ * What a stage asks to have ready, in the board's question (v145's v136Ask wrapper). When the question asks for the
+ * inputs itself (v159: `asked`), the "Have these ready" line is left out.
+ */
+export function StageNeeds({ rec, asked = false }: { rec: StageRec | null | undefined; asked?: boolean }) {
+  const inputs = asked ? '' : (rec?.inputs ?? '')
+  if (!rec || !(inputs || rec.before || rec.deliverables.length || rec.tasks.length)) return null
   return (
     <div className="mb-3 space-y-1 rounded-md bg-sunk px-3.5 py-2.5 text-[13.5px] text-ink-2 [overflow-wrap:anywhere]" data-testid="stage-needs">
-      {rec.inputs ? (
+      {inputs ? (
         <p>
-          <b className="text-ink">Have these ready</b> {rec.inputs}
+          <b className="text-ink">Have these ready</b> {inputs}
         </p>
       ) : null}
       {rec.before ? (

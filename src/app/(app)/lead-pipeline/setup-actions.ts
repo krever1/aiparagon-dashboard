@@ -2,10 +2,13 @@
 
 import { refresh } from 'next/cache'
 import { getCurrentUser } from '@/lib/auth'
+import { SUPABASE_URL } from '@/lib/config'
 import { buildLeads } from '@/lib/catalyst/leads'
 import { readCatalyst, toView } from '@/lib/catalyst/load'
 import { setupOf } from '@/lib/catalyst/plan'
-import { readSetting, setStage } from '@/lib/catalyst/run'
+import { type InputX, cleanInputs, inputsLine, triggerOf } from '@/lib/catalyst/inputs'
+import { moveLead } from '@/lib/catalyst/move-lead'
+import { readSetting } from '@/lib/catalyst/run'
 import { patchSetting } from '@/lib/catalyst/settings'
 import {
   type CsItem, type EditRow, type MtItem, STAGE_COLORS, backInPlace, editProblem, lines, meetingType, meetingTypes, nameOf, newKey, objOf, stageRec,
@@ -23,6 +26,12 @@ export type SetupResult = { ok: true; toast: string; key?: string } | { ok: fals
 
 const SIGNED_OUT = 'You are signed out. Sign in again.'
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e)) || 'something went wrong'
+
+/** An input's example file stays only when it is kept in guide-files, where the page (and the current dashboard) puts it. */
+function inputsAsSent(list: unknown): InputX[] {
+  const base = SUPABASE_URL.replace(/\/+$/, '') + '/storage/v1/object/public/guide-files/'
+  return cleanInputs(list).map((x) => (x.file && !x.file.url.startsWith(base) ? { ...x, file: null } : x))
+}
 
 /** A built-in stage's (and its meeting type's) name, in `catalyst_stages`: '' for the usual one. */
 function nameEntry(key: string, name: string, by: string, at: string) {
@@ -104,7 +113,7 @@ export async function deleteStage(input: { key: string; to: string }): Promise<S
     const { leads, outs } = buildLeads(read.rows, read.outs)
     for (const l of leads) {
       const v = toView(l, outs, read.runs, Date.now(), read.stages)
-      if (viewStage(v) === key) await setStage(supabase, l, to)
+      if (viewStage(v) === key) await moveLead(supabase, l, key, to, user)
     }
     const left = await supabase.from('e1_leads').update({ stage: to, updated_at: new Date().toISOString() }).eq('stage', key)
     if (left.error) throw new Error(left.error.message)
@@ -145,6 +154,41 @@ export async function bringBackStage(key: string): Promise<SetupResult> {
   return { ok: true, toast: 'Stage brought back.' }
 }
 
+/**
+ * Rename a stage on the board (v156RenSave): Enter in the box on its column saves the name for the team, a built-in
+ * stage's in `catalyst_stages` ('' when it is the usual name), one of the team's own on its `catalyst_client_stages`
+ * item. A name another stage has is refused.
+ */
+export async function renameStage(input: { key: string; name: string }): Promise<SetupResult> {
+  const user = await getCurrentUser()
+  if (!user) return { ok: false, error: SIGNED_OUT }
+  const read = await readCatalyst()
+  const rec = stageRec(read.config, String(input?.key ?? ''))
+  if (!rec || rec.removed) return { ok: false, error: 'That stage is gone. Refresh the page.' }
+  const name = nameOf(input?.name)
+  if (!name) return { ok: false, error: 'Give the stage a name.' }
+  if (name === rec.name) return { ok: true, toast: '' }
+  if (stageRecs(read.config, true).some((r) => r.key !== rec.key && r.name.toLowerCase() === name.toLowerCase())) {
+    return { ok: false, error: 'There is already a stage called ' + name + '.' }
+  }
+  const by = user.email
+  const at = new Date().toISOString()
+  const supabase = await createClient()
+  try {
+    if (isStageKey(rec.key)) await patchSetting(supabase, 'catalyst_stages', by, () => ({ [rec.key]: nameEntry(rec.key, name, by, at) }))
+    else
+      await patchSetting(supabase, 'catalyst_client_stages', by, (cur) => {
+        const items = objOf(cur.items) as Record<string, CsItem>
+        items[rec.key] = { ...objOf(items[rec.key]), name, by, at }
+        return { items, by, at }
+      })
+  } catch (e) {
+    return { ok: false, error: 'Could not save: ' + msgOf(e) }
+  }
+  refresh()
+  return { ok: true, toast: 'Renamed to ' + name + '.' }
+}
+
 // ---------- a stage's setup ----------
 
 export type StageSetupInput = {
@@ -152,15 +196,23 @@ export type StageSetupInput = {
   desc: string
   type: string
   also: string[]
-  inputs: string
+  /** the older inputs line: only a save with no inputs list sends it */
+  inputs?: string
   before: string
   after: string
   template: string
   deliverables: string
   tasks: string
+  /** what a run needs (v159): when sent, the list replaces the stage's and its inputs line follows its names */
+  inputx?: InputX[]
+  /** when it runs (v159): ask on a move, or only when someone presses Run */
+  trigger?: string
 }
 
-/** Save a stage's setup (v145StageSave). A built-in stage's name goes to `catalyst_stages`. */
+/**
+ * Save a stage's setup (v145StageSave, with v159's inputs and when it runs). A built-in stage's name goes to
+ * `catalyst_stages`. A save that sends no inputs list keeps the one on file (v159's guard).
+ */
 export async function saveStageSetup(key: string, input: StageSetupInput): Promise<SetupResult> {
   const user = await getCurrentUser()
   if (!user) return { ok: false, error: SIGNED_OUT }
@@ -177,7 +229,6 @@ export async function saveStageSetup(key: string, input: StageSetupInput): Promi
   const types = meetingTypes(read.config, true).map((t) => t.key)
   const item: CsItem = {
     desc: txt(input.desc),
-    inputs: txt(input.inputs),
     before: txt(input.before),
     after: txt(input.after),
     template: txt(input.template, 2000),
@@ -190,6 +241,15 @@ export async function saveStageSetup(key: string, input: StageSetupInput): Promi
   if (!isStageKey(rec.key)) {
     item.name = name
     item.type = CUSTOM_TYPE.test(String(input.type ?? '')) && types.includes(String(input.type)) ? String(input.type) : ''
+  }
+  // the inputs (v159): the list, with the older line kept in step (its names); a save with no list never wipes one
+  if (Array.isArray(input.inputx)) {
+    item.inputx = inputsAsSent(input.inputx)
+    item.inputs = inputsLine(item.inputx)
+  } else if (typeof input.inputs === 'string') item.inputs = txt(input.inputs)
+  // when it runs: a stage that runs something (built in, or of the team's own with a meeting type)
+  if (input.trigger === 'ask' || input.trigger === 'hand') {
+    if (isStageKey(rec.key) || item.type) item.trigger = triggerOf(input.trigger)
   }
   const supabase = await createClient()
   try {
@@ -241,6 +301,8 @@ export type TypeInput = {
   kbFiles: string[]
   shown: string[]
   reads: { calls: boolean; crm: boolean; emails: boolean } | null
+  /** what a run of it needs (v159); left as it is when not sent */
+  inputx?: InputX[]
 }
 
 /** Save a meeting type, or add one of the team's own (v145TypeSave, v146). */
@@ -272,6 +334,7 @@ export async function saveMeetingType(key: string, input: TypeInput): Promise<Se
     item.doc = doc
     item.sections = lines(txt(input.sections, 3000))
   }
+  if (Array.isArray(input.inputx)) item.inputx = inputsAsSent(input.inputx)
   const supabase = await createClient()
   try {
     await patchSetting(supabase, 'catalyst_meeting_types', by, (cur) => {
