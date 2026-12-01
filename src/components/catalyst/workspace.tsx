@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { ArrowRight, CheckSquare, LayoutGrid, Pencil, Plus, Star, Upload } from 'lucide-react'
 import type { LeadCallRow } from '@/app/(app)/lead-pipeline/actions'
 import { finishUpload, indexFile, startUpload } from '@/app/(app)/lead-pipeline/file-actions'
@@ -77,7 +78,14 @@ export function Workspace({
     setSeen(data.ws)
     setMeta(data.ws)
   }
-  const [view, setView] = useState<'files' | 'calls'>('files')
+  // Files or Calls; ?ws=calls opens the Calls view (Calls' Open client folder, v157), also on a page kept alive
+  const wsAsk = useSearchParams().get('ws')
+  const [view, setView] = useState<'files' | 'calls'>(wsAsk === 'calls' ? 'calls' : 'files')
+  const [seenWs, setSeenWs] = useState(wsAsk)
+  if (wsAsk !== seenWs) {
+    setSeenWs(wsAsk)
+    if (wsAsk === 'calls') setView('calls')
+  }
   const [folder, setFolder] = useState('all')
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
@@ -311,6 +319,11 @@ export function Workspace({
               onClick={() => {
                 setView(k)
                 setType('')
+                // the address follows the view, so a reload or a link keeps it
+                const u = new URL(window.location.href)
+                if (k === 'calls') u.searchParams.set('ws', 'calls')
+                else u.searchParams.delete('ws')
+                window.history.replaceState(null, '', u.pathname + u.search)
               }}
               className={`rounded-md px-3 py-1.5 text-[14px] font-semibold ${view === k ? 'bg-action text-action-ink' : 'text-ink-3 hover:text-ink'}`}
             >

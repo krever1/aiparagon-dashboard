@@ -328,7 +328,7 @@ export function TasksView({ data }: { data: TasksData }) {
       {notion ? (
         <NotionSend
           callId={notion.card.id}
-          call={notion.card.call?.title || notion.card.out.call_title || 'the call'}
+          call={notion.card.meta?.title || notion.card.call?.title || notion.card.out.call_title || 'the call'}
           start={notion.card.call?.start || notion.card.out.call_start}
           tasks={tasksOf(notion.card)}
           only={notion.only}
@@ -338,7 +338,7 @@ export function TasksView({ data }: { data: TasksData }) {
       {asana ? (
         <AsanaSend
           outputId={asana.card.out.id}
-          call={asana.card.call?.title || asana.card.out.call_title || 'the call'}
+          call={asana.card.meta?.title || asana.card.call?.title || asana.card.out.call_title || 'the call'}
           start={asana.card.call?.start || asana.card.out.call_start}
           recording={asana.card.call ? fathomLink(asana.card.call) : ''}
           tasks={tasksOf(asana.card)}
