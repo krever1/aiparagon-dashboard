@@ -8,14 +8,18 @@ import { approveItems, undoItems } from '@/app/(app)/approvals/actions'
 import { ItemIcon } from '@/components/approvals/item-icon'
 import { ReplyWindow, WhyWindow } from '@/components/approvals/reply-window'
 import { addSkips, removeSkips, useSkips } from '@/components/approvals/skips'
+import { publishCounts } from '@/components/shell/nav-counts'
 import { ErrorNotice } from '@/components/catalyst/bits'
 import { StatusPill, TONE, postSeen } from '@/components/approvals/status'
+import { productTone } from '@/components/ui/tone'
+import { KIND_PROD } from '@/lib/touchpoint/home'
 import { useNow } from '@/components/ui/clock'
 import { LocalDay, longText, timeText, useHydrated } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { type Item, type TabKey, PAGE, clip, kindLabel, tabFromWord, viewOf, wordOf } from '@/lib/touchpoint/approvals'
 import type { ApprovalsData } from '@/lib/touchpoint/approvals-load'
 import { type Fmt, KIND_TONE, type Seen, type Status, seenKey, statusOf, tidyItem, wantsStatus } from '@/lib/touchpoint/seen'
+import { useTz } from '@/components/ui/time-zone'
 
 // Approvals (nwApprovalsHtml): one list of everything waiting for a person. Select several and approve them together,
 // open a reply to change it first, skip what can wait (in this browser), and undo from the message that confirms.
@@ -54,6 +58,14 @@ export function ApprovalsView({ data, me }: { data: ApprovalsData; me: string })
   const asked = tabFromWord(sp.get('tab'))
   const [more, setMore] = useState<{ tab: TabKey; n: number }>({ tab: asked, n: PAGE })
   const view = viewOf(data.items, skips, asked, more.tab === asked ? more.n : PAGE)
+  // the sidebar's Approvals count (v161): what waits for a decision; it takes this browser's skips off itself
+  const waitingKeys = data.items
+    .filter((x) => !x.stale && x.kind !== 'failed')
+    .map((x) => x.key)
+    .join('\n')
+  useEffect(() => {
+    publishCounts({ approvalKeys: waitingKeys ? waitingKeys.split('\n') : [] })
+  }, [waitingKeys])
   const [sel, setSel] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const [replyKey, setReplyKey] = useState<string | null>(null)
@@ -62,7 +74,7 @@ export function ApprovalsView({ data, me }: { data: ApprovalsData; me: string })
   const seen: Seen = { ...data.seen, ...opened }
   const hydrated = useHydrated()
   const now = useNow(data.now)
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const fmt: Fmt = { long: (iso) => longText(iso, tz), time: (iso) => timeText(iso, tz) }
   const markSeen = (x: Item) => {
     // a request that failed, or a lead waiting on its next run, has no status to change
@@ -429,10 +441,15 @@ function Row({
                 )}
               </span>
             ))}
+            {/* v162: the product it belongs to, in the product's colour */}
+            <span data-testid="prod" data-tone={productTone(KIND_PROD[x.kind])} className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${TONE[productTone(KIND_PROD[x.kind])]}`}>
+              {KIND_PROD[x.kind]}
+            </span>
           </span>
         ) : null}
       </div>
-      <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
+      {/* max-w-full: on a phone the actions take their own line and wrap inside it (Review ran off the card) */}
+      <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-1.5">
         {x.when && !Number.isNaN(Date.parse(x.when)) ? (
           // v155: the day as a chip on the right, the whole date and time on hover
           <span

@@ -6,6 +6,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { usDateText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import type { Task } from '@/lib/catalyst/calls'
+import { useTz } from '@/components/ui/time-zone'
 
 // Send to Notion (v144Notion, v144NotionSend, and v151's for the client workspace): each ticked row becomes an entry in the
 // database picked, named by its title, plus a follow-up entry if ticked. A stop halfway says how many went, and Send the
@@ -91,6 +92,7 @@ export function NotionDialog({
 }) {
   // the first `load` given is the one used: a redraw's new function is not a new read
   const [read] = useState(() => start)
+  const zone = useTz()
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
   const [tries, setTries] = useState(0)
   const [db, setDb] = useState('')
@@ -204,7 +206,7 @@ export function NotionDialog({
         <p className="text-[14px] text-ink-2">{intro}</p>
         {s ? (
           <p className="rounded-md bg-warn-soft px-3 py-2 text-[13px] text-ink" data-testid="notion-was">
-            Already sent {s.n} to “{s.name || 'Notion'}” on {usDateText(s.at)}
+            Already sent {s.n} to “{s.name || 'Notion'}” on {usDateText(s.at, zone)}
             {s.by ? ' by ' + s.by : ''}. Sending again adds new entries.
           </p>
         ) : null}
@@ -282,6 +284,7 @@ export function NotionSend({
   only: string[]
   onClose: () => void
 }) {
+  const zone = useTz()
   const callName = call || 'the call'
   return (
     <NotionDialog
@@ -300,7 +303,7 @@ export function NotionSend({
         ),
       }))}
       followUp={{
-        title: entryTitle('Follow-up: ' + callName + (start ? ' (' + usDateText(start) + ')' : ''), ''),
+        title: entryTitle('Follow-up: ' + callName + (start ? ' (' + usDateText(start, zone) + ')' : ''), ''),
         label: 'Add a follow-up entry: “Follow-up: ' + callName + '”',
         on: true,
       }}

@@ -235,7 +235,7 @@ export function AllTab({ ctx }: { ctx: ACtx }) {
                           </small>
                         ) : null}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5 align-top">{a.up ? <Tag gold>Uploaded</Tag> : a.sw ? <Tag gold>From Notion</Tag> : <Tag>Ad Library</Tag>}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5 align-top">{a.up ? <Tag tone="info">Uploaded</Tag> : a.sw ? <Tag tone="info">From Notion</Tag> : <Tag>Ad Library</Tag>}</td>
                       <td className="px-3 py-2.5 text-right align-top">
                         {!a.up && a.days !== null ? <b className="text-ink">{a.days}</b> : <span className="text-ink-3">None yet</span>}
                       </td>
@@ -244,13 +244,13 @@ export function AllTab({ ctx }: { ctx: ACtx }) {
                           <span className="text-ink-3">Uploaded</span>
                         ) : a.sw ? (
                           <span className="flex flex-wrap gap-1">
-                            <Tag gold>From Notion</Tag>
-                            {!a.inBrief ? <Pill>Left out of briefs</Pill> : null}
+                            <Tag tone="info">From Notion</Tag>
+                            {!a.inBrief ? <Pill tone="warn">Left out of briefs</Pill> : null}
                           </span>
                         ) : (
                           <span className="flex flex-wrap gap-1">
                             <LiveTag a={a} tz={tz} />
-                            {!a.inBrief ? <Pill>Left out of briefs</Pill> : null}
+                            {!a.inBrief ? <Pill tone="warn">Left out of briefs</Pill> : null}
                           </span>
                         )}
                       </td>
@@ -620,7 +620,7 @@ export function FiveDrawer({ ctx, n, onClose, onAd }: { ctx: ACtx; n: number; on
                 const a = ctx.byId.get(x.id)
                 const body = (
                   <>
-                    {x.lib && x.score !== null ? <Ring score={x.score} val={bandOf(x.score)} size={34} /> : <Tag gold>{x.up || x.sw ? 'Uploaded' : 'Ad'}</Tag>}
+                    {x.lib && x.score !== null ? <Ring score={x.score} val={bandOf(x.score)} size={34} /> : <Tag tone={x.up || x.sw ? 'info' : 'gold'}>{x.up || x.sw ? 'Uploaded' : 'Ad'}</Tag>}
                     <span className="min-w-0">
                       <b className="block text-[14px] text-ink">{clip(clean(x.title), 90)}</b>
                       <small className="text-[12.5px] text-ink-3">
@@ -682,7 +682,7 @@ export function LibraryTab({ ctx }: { ctx: ACtx }) {
               {r.rule ? <span className="block text-[13px] text-ink-3">{r.rule}</span> : null}
             </div>
             <span className="flex flex-wrap gap-1.5">
-              {i === 0 ? <Tag gold>Latest</Tag> : r.runId === onScreen ? <Tag gold>On screen</Tag> : null}
+              {i === 0 ? <Tag tone="good">Latest</Tag> : r.runId === onScreen ? <Tag tone="info">On screen</Tag> : null}
               {r.running ? <Pill tone="info">Running</Pill> : r.ok ? null : <Pill tone="bad">Did not finish</Pill>}
             </span>
           </div>

@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Copy, Download, LayoutTemplate, Link2, Link as LinkIcon, PenLine, Plus, RefreshCw, Search, User, Users } from 'lucide-react'
 import { ErrorNotice, StripTile, Tabs } from '@/components/catalyst/bits'
-import { useHydrated } from '@/components/ui/local-date'
 import { type Page, PUBLIC_HOST, csvName, csvOf, goText, goUrl, hubspotOf, kindName, nums, plural, suFrom, suRows } from '@/lib/pipeline/landing'
 import type { LandingData } from '@/lib/pipeline/landing-load'
 import { whenText } from '@/lib/touchpoint/today'
 import { Empty, Tag, btn, ghost, inputCls, primary } from './bits'
 import { AdLinks, Picker, copyText, pagePill } from './landing-dialogs'
 import { Editor } from './landing-editor'
+import { useTz } from '@/components/ui/time-zone'
 
 // The Landing pages page (view e3landing: v115LpHtml, v115LpRow, v115SuTable as v116 left them): how many pages are
 // live, visits and sign-ups over 30 days, the pages with their numbers, Ad links, Copy link and Edit, and the sign-ups
@@ -23,8 +23,7 @@ const PER = 200
 export function LandingView({ data }: { data: LandingData }) {
   const router = useRouter()
   const sp = useSearchParams()
-  const hydrated = useHydrated()
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const tab: Tab = sp.get('tab') === 'signups' ? 'signups' : 'pages'
   const [q, setQ] = useState('')
   const [more, setMore] = useState(PER)
@@ -158,7 +157,7 @@ function PageRow({ p, data, onEdit, onAds }: { p: Page; data: LandingData; onEdi
   const N = nums(data.views, data.su, p.id, data.now)
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-panel px-3.5 py-3" data-testid="landing-row" data-id={p.id}>
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-sunk text-ink-2">
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${p.status === 'live' ? 'bg-good-soft text-good' : p.status === 'paused' ? 'bg-bad-soft text-bad' : 'bg-warn-soft text-warn'}`}>
         <LayoutTemplate size={19} aria-hidden="true" />
       </span>
       <div className="min-w-0 grow basis-[300px]">

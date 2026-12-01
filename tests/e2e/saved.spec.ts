@@ -19,7 +19,12 @@ const steps = (page: Page, name: string) => page.getByRole('list', { name }).get
 const setting = async (key: string) => (await stubRows<{ key: string; value: Record<string, unknown> }>('ai_settings')).find((r) => r.key === key)?.value
 const record = async (n: number) => (await stubRows<Record<string, unknown>>('ad_records')).find((r) => r.id === A(n))!
 const hooks = async (name: string) => (await stubCalls()).filter((c) => c.path === '/webhook/' + name)
-const brief1 = () => adsRows().agent_outputs[0].created_at as string
+// the time the seeded brief was written, read back from the stand-in: the fixtures count back from now, so making them
+// again after a minute turns over gives a minute later than the page shows (it failed CI on Dec 1: 12:43 against 12:42)
+const brief1 = async () => {
+  const id = adsRows().agent_outputs[0].id
+  return (await stubRows<{ id: unknown; created_at: string }>('agent_outputs')).find((r) => r.id === id)!.created_at
+}
 const ERICA = { by: 'Erica', at: '2026-11-29T09:00:00.000Z' }
 
 // the Intel Tracker ran twenty minutes before the newest Ad Strategist run (which it chains), and once long before
@@ -53,7 +58,7 @@ test('an ad’s panel starts with where it came from: the Intel Tracker run befo
   await expect(s).toHaveText([
     'Intel Tracker run' + trailWhen(INTEL_AT, 'UTC') + 'Open the run',
     'Ad Strategist run' + dayText(RUN1_AT, 'UTC') + 'See every ad it found',
-    'Brief copy' + trailWhen(brief1(), 'UTC') + 'Open the brief',
+    'Brief copy' + trailWhen(await brief1(), 'UTC') + 'Open the brief',
   ])
   // the steps come before everything else in the panel
   expect(

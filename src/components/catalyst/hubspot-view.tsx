@@ -9,6 +9,7 @@ import { ErrorNotice } from '@/components/catalyst/bits'
 import { LocalDateTime } from '@/components/ui/local-date'
 import type { HubspotData, HubspotRow } from '@/lib/catalyst/hubspot'
 import { leadHref } from '@/lib/catalyst/view'
+import { TONE, statusTone } from '@/components/ui/tone'
 
 const chip =
   'inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-panel px-2.5 py-1 text-[13px] font-semibold text-ink hover:border-line-2'
@@ -71,8 +72,13 @@ export function HubspotView({ data }: { data: HubspotData }) {
                 </p>
                 {c.company || c.title ? <p className="text-[13px] text-ink-2">{[c.company, c.title].filter(Boolean).join(' · ')}</p> : null}
               </div>
-              {c.lifecycle ? <span className="rounded-full bg-sunk px-2.5 py-1 text-[12.5px] font-semibold text-ink-2">{c.lifecycle}</span> : null}
-              {c.status ? <span className="rounded-full border border-line px-2.5 py-1 text-[12.5px] text-ink-2">{c.status}</span> : null}
+              {/* v162: the lifecycle stage in blue (information), the lead status by what it says */}
+              {c.lifecycle ? <span data-tone="info" className={`rounded-full px-2.5 py-1 text-[12.5px] font-semibold ${TONE.info}`}>{c.lifecycle}</span> : null}
+              {c.status ? (
+                <span data-tone={statusTone(c.status) === 'soft' ? 'info' : statusTone(c.status)} className={`rounded-full px-2.5 py-1 text-[12.5px] font-semibold ${TONE[statusTone(c.status) === 'soft' ? 'info' : statusTone(c.status)]}`}>
+                  {c.status}
+                </span>
+              ) : null}
               <button type="button" className={chip} title="Write the pre-meeting prospect brief for this contact" onClick={() => setRun(c)}>
                 ▶ Run Catalyst
               </button>

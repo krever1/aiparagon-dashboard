@@ -6,11 +6,12 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Send } from 'lucide-react'
 import { type AdPick, briefChoices, buildBrief, startCampaign } from '@/app/(app)/ad-strategist/upload-actions'
 import { Dialog } from '@/components/ui/dialog'
-import { dateText, useHydrated } from '@/components/ui/local-date'
+import { dateText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { briefHref } from '@/lib/touchpoint/approvals'
 import { btn, ghost, primary } from './bits'
 import { clip } from './ads-cards'
+import { useTz } from '@/components/ui/time-zone'
 
 // Build an ad strategy from your uploads (apOpenBuildBrief, apRunBuildBrief): the team's read uploads to pick from, the
 // high-value Intel Tracker findings if wanted, then Engine 3 · Custom Ad Strategy writes an ads brief from them. It
@@ -47,7 +48,7 @@ export function SendButton({ brief, onSent, className = btn }: { brief?: string;
 }
 
 export function BriefWindow({ onClose }: { onClose: () => void }) {
-  const tz = useHydrated() ? undefined : 'UTC'
+  const tz = useTz()
   const [ads, setAds] = useState<AdPick[] | null>(null)
   const [saved, setSaved] = useState<AdPick[]>([])
   const [posts, setPosts] = useState(0)

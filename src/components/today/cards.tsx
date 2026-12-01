@@ -143,7 +143,7 @@ export function NextUp({ x, tag }: { x: Item; tag: string }) {
 const RUN_ICON = { megaphone: Megaphone, radar: Radar, rocket: Rocket } as const
 const PILL = {
   done: ['bg-good-soft text-good', 'Done'],
-  running: ['bg-info-soft text-info', 'Running'],
+  running: ['bg-warn-soft text-warn', 'Running'],
   failed: ['bg-bad-soft text-bad', 'Failed'],
 } as const
 

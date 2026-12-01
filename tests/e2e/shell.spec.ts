@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test('every page has its address, heading and tab title; a page not moved yet links to it in the current dashboard', async ({ page }) => {
   await signIn(page, '/today')
-  expect(PAGES).toHaveLength(25)
+  expect(PAGES).toHaveLength(26)
   for (const p of PAGES) {
     await page.goto('/' + p.slug)
     await expect(page).toHaveTitle(p.title + ' · AI Paragon')
@@ -29,12 +29,15 @@ test('every page has its address, heading and tab title; a page not moved yet li
   }
 })
 
-test('the sidebar: the five products and Settings, the current one open, one open at a time', async ({ page }) => {
+test('the sidebar: Touchpoint’s pages, the four workspaces and Settings, the current one open, one open at a time', async ({ page }) => {
   await signIn(page, '/lead-pipeline')
   const nav = page.getByRole('navigation', { name: 'Main' })
-  for (const g of [...PRODUCTS, SETTINGS]) await expect(nav.locator(`button[data-product="${g.key}"]`)).toBeVisible()
+  // v161: Touchpoint's pages sit at the top as links; the workspaces and Settings open to their pages
+  for (const label of ['Today', 'Approvals', 'Tasks', 'Updates']) await expect(nav.getByRole('list', { name: 'Touchpoint' }).getByRole('link', { name: label })).toBeVisible()
+  for (const g of [...PRODUCTS.slice(1), SETTINGS]) await expect(nav.locator(`button[data-product="${g.key}"]`)).toBeVisible()
+  await expect(nav.locator('button[data-product="touchpoint"]')).toHaveCount(0)
   await expect(nav.locator('button[data-product="catalyst"]')).toHaveAttribute('aria-expanded', 'true')
-  await expect(nav.locator('button[data-product="touchpoint"]')).toHaveAttribute('aria-expanded', 'false')
+  await expect(nav.locator('button[data-product="pipeline"]')).toHaveAttribute('aria-expanded', 'false')
   await expect(nav.getByRole('link', { name: 'Lead pipeline' })).toHaveAttribute('aria-current', 'page')
   for (const label of ['Overview', 'Lead pipeline', 'HubSpot contacts', 'Calls']) await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible()
 

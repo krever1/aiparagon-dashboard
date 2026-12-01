@@ -10,6 +10,7 @@ import { dayText, useHydrated } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { type FbAnchor, byPage, fbKey, goHref, openRows, whoOf } from '@/lib/touchpoint/feedback'
 import { feedbackState, loadNotes, setFeedbackOn, useFeedback } from './feedback-store'
+import { useTz } from '@/components/ui/time-zone'
 
 // Feedback pinned to any part of a page (v144Fb*): Feedback in the top bar turns on feedback mode, where a click on any
 // part of the page (a card, a button, a row) opens a box to say what should change there instead of running it. Each
@@ -120,6 +121,7 @@ export function FeedbackLayer() {
   const [text, setText] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const zone = useTz()
   const boxOpen = useRef(false)
   useEffect(() => {
     boxOpen.current = !!(draft || show)
@@ -291,7 +293,7 @@ export function FeedbackLayer() {
       <div className="flex min-w-0 flex-col gap-0.5">
         <b className="text-[14px] font-semibold text-ink">{r.body}</b>
         <small className="text-[12px] text-ink-3">
-          {[whoOf(r.author), dayText(r.created_at), r.anchor.label ? 'on “' + r.anchor.label.slice(0, 60) + '”' : ''].filter(Boolean).join(' · ')}
+          {[whoOf(r.author), dayText(r.created_at, zone), r.anchor.label ? 'on “' + r.anchor.label.slice(0, 60) + '”' : ''].filter(Boolean).join(' · ')}
           {r.resolved ? ' · resolved' + (r.resolved_by ? ' by ' + r.resolved_by : '') : ''}
         </small>
       </div>
@@ -399,7 +401,7 @@ export function FeedbackLayer() {
                 >
                   <div className="mb-2 flex flex-col gap-0.5">
                     <b className="text-[14px] text-ink">{whoOf(shown.author)}</b>
-                    <small className="truncate text-[12px] text-ink-3">{dayText(shown.created_at) + ' · ' + (shown.anchor.label || '')}</small>
+                    <small className="truncate text-[12px] text-ink-3">{dayText(shown.created_at, zone) + ' · ' + (shown.anchor.label || '')}</small>
                   </div>
                   <p className="mb-2 whitespace-pre-wrap text-[14px] text-ink">{shown.body}</p>
                   <div className="flex items-center justify-end gap-2">

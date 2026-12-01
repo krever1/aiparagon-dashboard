@@ -6,7 +6,7 @@ import { AlertTriangle, Check, ChevronRight, FileText, Megaphone, Play, Sparkles
 import { suggestIndustries } from '@/app/(app)/ad-strategist/actions'
 import { ErrorNotice, Tabs } from '@/components/catalyst/bits'
 import { useNow } from '@/components/ui/clock'
-import { Ago, dayText, useHydrated } from '@/components/ui/local-date'
+import { Ago, dayText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import {
   type AdFilters, type AdTab, type AdView, type Cap, type SortKey, AD_TABS, NO_FILTERS, adTabOf, advertisers, capOfAd, fitOf, forAds, industryLine,
@@ -24,6 +24,7 @@ import { BriefWindow } from './brief-window'
 import { CopyWindow } from './copy-window'
 import { UploadWindow } from './upload-window'
 import { AllTab, FiveDrawer, LibraryTab, TakeawaysTab, TopTab, UploadsTab } from './ads-tabs'
+import { useTz } from '@/components/ui/time-zone'
 
 // The Ad Strategist (NW_PAGES['e3.ads'] as v109, v111 and v113 left it): the top ads, every ad with which brief it went
 // into, the team's uploads, the five things of an ads brief, the runs, and who and what it follows. The tab, the open
@@ -103,8 +104,7 @@ function addressOf(tab: AdTab, ad: string | null, brief: string, newest: string,
 export function AdsView({ data }: { data: AdsData }) {
   const params = useSearchParams()
   const router = useRouter()
-  const hydrated = useHydrated()
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const now = useNow(data.now)
   const [tab, setTab] = useState<AdTab>(() => adTabOf(params.get('tab')))
   // a run with no ads among those read shows the ads in a brief instead (nwBrAdsOf)
@@ -291,7 +291,7 @@ export function AdsView({ data }: { data: AdsData }) {
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 rounded-full ${
-                  s.tone === 'good' ? 'bg-good' : s.tone === 'bad' ? 'bg-bad' : s.tone === 'warn' ? 'bg-warn' : 'animate-pulse bg-info'
+                  s.tone === 'good' ? 'bg-good' : s.tone === 'bad' ? 'bg-bad' : s.tone === 'warn' ? 'bg-warn' : 'animate-pulse bg-warn'
                 }`}
               />
             ) : null}

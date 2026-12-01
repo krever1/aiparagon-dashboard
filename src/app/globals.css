@@ -13,22 +13,34 @@
   --color-action: #1c2647;
   --color-action-ink: #ffffff;
   --color-action-hover: #2a3765;
-  --color-accent: #b08a3e;
-  --color-accent-soft: #f4ecda;
-  --color-accent-text: #7a5e1e;
-  --color-good: #1d7a4c;
-  --color-good-soft: #e2f2e9;
-  --color-warn: #9c5f08;
-  --color-warn-soft: #fbeed6;
-  --color-bad: #b33a3a;
-  --color-bad-soft: #fbe6e5;
-  --color-info: #2f4a8a;
-  --color-info-soft: #e7ecf7;
-  /* v155: a reply's kind, and Under review */
-  --color-purple: #5b3b87;
-  --color-purple-soft: #efe7f7;
+  /* v162: Erica's mockup palette for every tone (src/components/ui/tone.tsx). Each text colour is the mockup's, darkened
+     just enough to read 4.5:1 or more on its own light background, on white and on the sunk grey. */
+  --color-accent: #b79351;
+  --color-accent-soft: #f7f0df;
+  --color-accent-text: #84662c;
+  --color-good: #397661;
+  --color-good-soft: #edf5ef;
+  --color-warn: #8c672b;
+  --color-warn-soft: #fdf5e6;
+  --color-bad: #a25747;
+  --color-bad-soft: #fcf0eb;
+  --color-info: #516f87;
+  --color-info-soft: #edf3f8;
+  /* v155: a reply's kind; v162: Canvas */
+  --color-purple: #786387;
+  --color-purple-soft: #f3eff7;
   --color-art: #131a35;
   --color-art-gold: #d9b66c;
+  /* v161: the sidebar from Erica's mockup (deep navy; text at least 4.5:1 on it, the small lines too) */
+  --color-navy: #172c3c;
+  --color-navy-2: #26465b;
+  --color-side-ink: #afc1cd;
+  --color-side-ink-2: #93aab9;
+  --color-side-strong: #e1e8ed;
+  --color-side-active: #f1dfb9;
+  --color-side-bar: #cfb075;
+  --color-side-hot: rgba(176, 144, 86, 0.22);
+  --color-side-hot-ink: #e7d0a2;
 
   --font-display: var(--font-newsreader), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-instrument-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -56,6 +68,11 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* on the navy sidebar the focus ring is the light gold, so it shows (v161) */
+[data-side] :focus-visible {
+  outline-color: var(--color-side-bar);
 }
 
 /* the brand mark: the logo once it has loaded, else the P (as in the current dashboard) */

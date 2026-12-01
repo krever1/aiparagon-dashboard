@@ -20,6 +20,7 @@ import { CopyBody } from './copy-cards'
 import { dismissCampaign, useDismissed } from './campaign-store'
 import { RunDialog } from './intel-run'
 import { UploadWindow } from './upload-window'
+import { useTz } from '@/components/ui/time-zone'
 
 // Runs & uploads (view e3history: apRenderHistory, apHistBody, the Intel runs added by its wrapper): one list, newest
 // first, of the ads the team uploaded, the ads briefs built from them, the ad copy written from them, the campaigns
@@ -29,12 +30,13 @@ import { UploadWindow } from './upload-window'
 type Tab = HistKind | 'all'
 const PER = 12
 
+// each kind of row in a colour of its own (v162: the Intel Tracker's runs were grey)
 const TAG: Record<HistKind, string> = {
   upload: 'bg-info-soft text-info',
   brief: 'bg-accent-soft text-accent-text',
   copy: 'bg-warn-soft text-warn',
   funnel: 'bg-good-soft text-good',
-  intel: 'bg-sunk text-ink-2',
+  intel: 'bg-purple-soft text-purple',
 }
 
 const addressOf = (tab: Tab) => '/runs' + (tab === 'all' ? '' : '?tab=' + tab)
@@ -42,7 +44,7 @@ const addressOf = (tab: Tab) => '/runs' + (tab === 'all' ? '' : '?tab=' + tab)
 export function RunsView({ data }: { data: RunsData }) {
   const params = useSearchParams()
   const hydrated = useHydrated()
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const [tab, setTab] = useState<Tab>(() => histTabOf(params.get('tab')))
   const [q, setQ] = useState('')
   const [page, setPage] = useState(0)
@@ -419,7 +421,7 @@ function RowBody({ r }: { r: HistRow }) {
     }
     return (
       <>
-        <span className={`mb-2 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${i.custom ? 'bg-accent-soft text-accent-text' : 'bg-sunk text-ink-2'}`}>
+        <span className={`mb-2 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${i.custom ? 'bg-accent-soft text-accent-text' : 'bg-info-soft text-info'}`}>
           {i.custom ? 'Custom run' : 'Agent run'}
         </span>
         {i.bullets.length ? (

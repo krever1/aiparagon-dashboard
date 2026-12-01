@@ -116,7 +116,7 @@ export function AdPanel({
           {a.days !== null ? <Tag>{plural(a.days, 'day') + ' running'}</Tag> : null}
         </>
       )}
-      {!a.inBrief ? <Pill>Left out of briefs</Pill> : null}
+      {!a.inBrief ? <Pill tone="warn">Left out of briefs</Pill> : null}
       {a.pend ? <Pill tone="warn">Not read yet</Pill> : null}
       <SaveButton kind="ads" id={a.id} saved={isSaved(data.saved, 'ads', a.id)} />
     </>

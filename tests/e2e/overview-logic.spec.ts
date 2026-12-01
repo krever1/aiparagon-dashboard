@@ -99,10 +99,10 @@ test('what the agents know: eight things, what is missing, and the context kept 
 
 test('a campaign’s approval line, a draft’s title and clipped text', () => {
   const img = (file: string) => ({ url: 'https://example.com/' + file, label: '', file })
-  expect(campStatus([], {})).toEqual({ tone: 'info', text: 'Waiting for approval' })
+  expect(campStatus([], {})).toEqual({ tone: 'warn', text: 'Waiting for approval' })
   expect(campStatus([img('a'), img('b')], { a: 'approved', b: 'approved' })).toEqual({ tone: 'good', text: 'All 2 approved' })
   expect(campStatus([img('a'), img('b'), { url: '', label: 'No file', file: '' }], { a: 'approved', b: 'reopened' })).toEqual({ tone: 'warn', text: '1 of 2 approved' })
-  expect(campStatus([img('a')], { a: 'rejected' })).toEqual({ tone: 'info', text: '0 of 1 approved' })
+  expect(campStatus([img('a')], { a: 'rejected' })).toEqual({ tone: 'warn', text: '0 of 1 approved' })
   expect(draftTitle('Draft title', { brief: { title: 'Why onboarding stalls' } })).toBe('Why onboarding stalls')
   expect(draftTitle(null, {})).toBe('Content draft')
   expect(draftTitle('Row title', { title: 'Its own title' })).toBe('Its own title')

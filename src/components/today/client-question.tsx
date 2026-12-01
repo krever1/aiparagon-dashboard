@@ -4,11 +4,12 @@ import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { answerClient } from '@/app/(app)/today/actions'
 import { Dialog } from '@/components/ui/dialog'
-import { usDayText, useHydrated } from '@/components/ui/local-date'
+import { usDayText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { companyOf } from '@/lib/catalyst/calls'
 import type { ClientItem } from '@/lib/catalyst/inbox'
 import type { Stage } from '@/lib/catalyst/stages'
+import { useTz } from '@/components/ui/time-zone'
 
 // A new contact on a call (v144AskClient): someone from outside on a recent call who is not a lead and matches no client
 // folder. Create client record puts them on the Lead pipeline in Prospect research and files the call in their folder
@@ -21,7 +22,7 @@ const primary =
   'inline-flex items-center gap-2 rounded-sm bg-action px-4 py-2 text-[14px] font-semibold text-action-ink hover:bg-action-hover disabled:opacity-60'
 
 export function ClientQuestion({ item, research, onClose }: { item: ClientItem; research: Stage; onClose: () => void }) {
-  const hydrated = useHydrated()
+  const zone = useTz()
   const first = item.people[0]
   const [who, setWho] = useState(0)
   const [f, setF] = useState(() => {
@@ -32,7 +33,7 @@ export function ClientQuestion({ item, research, onClose }: { item: ClientItem; 
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const shown = first?.name || first?.email || ''
-  const meta = [usDayText(item.start, hydrated ? undefined : 'UTC'), item.minutes ? item.minutes + ' min' : '', item.title].filter(Boolean).join(' · ')
+  const meta = [usDayText(item.start, zone), item.minutes ? item.minutes + ' min' : '', item.title].filter(Boolean).join(' · ')
 
   const pick = (i: number) => {
     const p = item.people[i]

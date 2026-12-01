@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Inbox, PenLine, Plus, Upload } from 'lucide-react'
 import { Tabs } from '@/components/catalyst/bits'
 import { useNow } from '@/components/ui/clock'
-import { useHydrated } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { LEGACY_DASHBOARD_URL } from '@/lib/config'
 import { legacyUrl, pageBySlug } from '@/lib/nav'
@@ -15,6 +14,7 @@ import { primary } from './bits'
 import { DraftsTab } from './content-drafts'
 import { IdeasTab } from './content-ideas'
 import { NewDraft } from './content-new'
+import { useTz } from '@/components/ui/time-zone'
 
 // The Content Transformation page (NW_PAGES['e3.create'] as v110 to v127 left it): the head says what is being
 // written and what waits for a review, then three tabs. New draft is the form that asks Content from Source for a
@@ -37,8 +37,7 @@ export function tabUrl(t: Tab, draft?: string) {
 
 export function ContentView({ data }: { data: ContentData }) {
   const sp = useSearchParams()
-  const hydrated = useHydrated()
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const tab = tabOf(sp.get('tab'))
   const asked = sp.get('draft')
   // a request whose workflow did not start, and why (window.__cfKick): kept while the page is open
@@ -58,7 +57,7 @@ export function ContentView({ data }: { data: ContentData }) {
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-ink-2" data-testid="content-status">
           <span className="inline-flex items-center gap-2">
-            <i aria-hidden="true" className={`h-2 w-2 rounded-full ${running ? 'animate-pulse bg-info' : 'bg-good'}`} />
+            <i aria-hidden="true" className={`h-2 w-2 rounded-full ${running ? 'animate-pulse bg-warn' : 'bg-good'}`} />
             {running ? 'Writing ' + plural(running, 'draft') : 'Ready'}
           </span>
           <span className="inline-flex items-center gap-2">

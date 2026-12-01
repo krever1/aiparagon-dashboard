@@ -396,7 +396,7 @@ function AdRow({ a, extra }: { a: Ad; extra: string[] }) {
   const url = web(a.url)
   const body = (
     <>
-      {a.lib && a.score !== null ? <Ring score={a.score} val={valOf(a.score, null)} size={34} /> : <Tag gold={a.up || a.sw}>{a.up || a.sw ? 'Uploaded' : 'Ad'}</Tag>}
+      {a.lib && a.score !== null ? <Ring score={a.score} val={valOf(a.score, null)} size={34} /> : <Tag tone={a.up || a.sw ? 'info' : 'gold'}>{a.up || a.sw ? 'Uploaded' : 'Ad'}</Tag>}
       <span className="min-w-0">
         <b className="block truncate text-[14px] text-ink">{clipTo(tidy(a.title), 90)}</b>
         <small className="block truncate text-[12.5px] text-ink-3">{[a.adv, ...extra].filter(Boolean).join(' · ')}</small>

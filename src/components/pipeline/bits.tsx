@@ -1,31 +1,28 @@
 import type { ReactNode } from 'react'
+import { TONE } from '@/components/ui/tone'
 import { VAL, type Val, hueOf, initialsOf } from '@/lib/pipeline/intel'
 
 // Small pieces the Pipeline pages share, drawn as the current dashboard draws them (nwPill, nwTag, nwRing, nwValPill,
 // the avatars).
 
-export type Tone = 'good' | 'warn' | 'bad' | 'info' | ''
+/** A pill's tone: the shared ones (tone.tsx); '' is the neutral one. */
+export type Tone = 'good' | 'warn' | 'bad' | 'info' | 'gold' | 'purple' | ''
 
-const TONES: Record<Tone, string> = {
-  good: 'bg-good-soft text-good',
-  warn: 'bg-warn-soft text-warn',
-  bad: 'bg-bad-soft text-bad',
-  info: 'bg-info-soft text-info',
-  '': 'bg-sunk text-ink-2',
-}
-
-/** A status pill (nwPill). */
+/** A status pill (nwPill), in the shared tones (v162). */
 export function Pill({ tone = '', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[12px] font-semibold ${TONES[tone]}`}>{children}</span>
+  const t = tone || 'soft'
+  return (
+    <span data-tone={t} className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[12px] font-semibold ${TONE[t]}`}>
+      {children}
+    </span>
+  )
 }
 
-/** A tag (nwTag); gold for what the agent marks. */
-export function Tag({ gold, children, title }: { gold?: boolean; children: ReactNode; title?: string }) {
+/** A tag (nwTag); gold for what the agent marks, or any shared tone (v162); neutral for a plain label. */
+export function Tag({ gold, tone, children, title }: { gold?: boolean; tone?: Tone; children: ReactNode; title?: string }) {
+  const t = tone || (gold ? 'gold' : 'soft')
   return (
-    <span
-      title={title}
-      className={`inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-[11.5px] font-semibold ${gold ? 'bg-accent-soft text-accent-text' : 'bg-sunk text-ink-2'}`}
-    >
+    <span data-tone={t} title={title} className={`inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-[11.5px] font-semibold ${TONE[t]}`}>
       {children}
     </span>
   )

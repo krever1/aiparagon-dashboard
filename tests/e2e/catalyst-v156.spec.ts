@@ -236,3 +236,37 @@ test('every move is logged for the team (v154): who, from where, to where; the n
     email: 'casey.review@example.com', name: 'Casey Review', company: 'Review Lane LLC', from: 'review', to: 'onboarding', by: TEAM.name,
   })
 })
+
+test('the board at 1440 and 1280 wide keeps every stage name’s words whole, with ✎ and the count inside the column', async ({ page }) => {
+  await signIn(page, '/lead-pipeline')
+  await expect(heads(page)).toHaveCount(6)
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    // a word broken over two lines has two boxes ("Assessme" / "nt" before)
+    const broken = await heads(page).evaluateAll((els) =>
+      els.flatMap((el) => {
+        const t = el.firstChild as Text
+        const out: string[] = []
+        for (const m of (t?.data ?? '').matchAll(/\S+/g)) {
+          const r = document.createRange()
+          r.setStart(t, m.index!)
+          r.setEnd(t, m.index! + m[0].length)
+          if (r.getClientRects().length > 1) out.push(m[0])
+        }
+        return out
+      }),
+    )
+    expect(broken, width + ' wide').toEqual([])
+    for (const key of ['research', 'assessment', 'onboarding', 'proposal']) {
+      const c = (await col(page, key).boundingBox())!
+      for (const el of [col(page, key).getByRole('button', { name: /^Rename / }), col(page, key).locator('[data-stage-name]')]) {
+        const b = (await el.boundingBox())!
+        expect(b.x + b.width, key + ' at ' + width).toBeLessThanOrEqual(c.x + c.width)
+      }
+    }
+  }
+  // a short name keeps ✎ and the count on its own line
+  const p = (await col(page, 'proposal').locator('[data-stage-name]').boundingBox())!
+  const pen = (await col(page, 'proposal').getByRole('button', { name: 'Rename Proposal' }).boundingBox())!
+  expect(Math.abs(pen.y - p.y)).toBeLessThan(8)
+})

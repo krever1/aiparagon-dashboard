@@ -6,7 +6,7 @@ export type IconName =
   | 'house' | 'lightbulb' | 'pen' | 'funnel' | 'globe' | 'sliders' | 'user-circle'
   | 'sun' | 'inbox' | 'circle-check' | 'overview' | 'users' | 'user' | 'message' | 'layers' | 'radar'
   | 'megaphone' | 'file-text' | 'repeat' | 'rocket' | 'panels' | 'flask' | 'history' | 'book' | 'folder'
-  | 'building' | 'copy' | 'plug' | 'sparkles' | 'scroll'
+  | 'building' | 'copy' | 'plug' | 'sparkles' | 'scroll' | 'bell'
 
 export type ProductKey = 'touchpoint' | 'catalyst' | 'canvas' | 'pipeline' | 'atlas' | 'settings' | 'account'
 
@@ -25,7 +25,10 @@ export type PageDef = {
 export type ProductDef = {
   key: ProductKey
   name: string
+  /** the line under the page headings ("Catalyst · Clients and meetings") */
   sub: string
+  /** the line under its name in the sidebar (v161, Erica's mockup), when it is not `sub` */
+  line?: string
   icon: IconName
   pages: PageDef[]
 }
@@ -40,10 +43,11 @@ export const PRODUCTS: ProductDef[] = [
       page('touchpoint', 'today', 'Today', 'sun'),
       page('touchpoint', 'approvals', 'Approvals', 'inbox'),
       page('touchpoint', 'tasks', 'Tasks', 'circle-check'),
+      page('touchpoint', 'updates', 'Updates', 'bell'),
     ],
   },
   {
-    key: 'catalyst', name: 'Catalyst', sub: 'Clients and meetings', icon: 'lightbulb',
+    key: 'catalyst', name: 'Catalyst', sub: 'Clients and meetings', line: 'Clients, contacts & calls', icon: 'lightbulb',
     pages: [
       page('catalyst', 'engine-1', 'Overview', 'overview', 'Catalyst overview'),
       page('catalyst', 'lead-pipeline', 'Lead pipeline', 'users'),
@@ -56,7 +60,7 @@ export const PRODUCTS: ProductDef[] = [
     pages: [page('canvas', 'deliverables', 'Deliverables', 'layers')],
   },
   {
-    key: 'pipeline', name: 'Pipeline', sub: 'Content and ads', icon: 'funnel',
+    key: 'pipeline', name: 'Pipeline', sub: 'Content and ads', line: 'Content & campaigns', icon: 'funnel',
     pages: [
       page('pipeline', 'engine-3', 'Overview', 'overview', 'Pipeline overview'),
       page('pipeline', 'intel-tracker', 'Intel Tracker', 'radar'),
@@ -70,7 +74,7 @@ export const PRODUCTS: ProductDef[] = [
     ],
   },
   {
-    key: 'atlas', name: 'Atlas', sub: 'Knowledge and files', icon: 'globe',
+    key: 'atlas', name: 'Atlas', sub: 'Knowledge and files', line: 'Knowledge & files', icon: 'globe',
     pages: [
       page('atlas', 'knowledge-base', 'Knowledge base', 'book'),
       page('atlas', 'files', 'Files', 'folder'),
@@ -126,7 +130,7 @@ export function safeNext(next: string | null | undefined, fallback = '/today'): 
 }
 
 /** Pages that have moved to this app; every other page shows a card that opens it in the current dashboard. */
-export const PORTED: ReadonlySet<string> = new Set(['today', 'approvals', 'tasks', 'engine-1', 'lead-pipeline', 'hubspot', 'calls', 'intel-tracker', 'ad-strategist', 'engine-3', 'briefs', 'runs', 'landing-pages', 'ad-testing', 'content-transformation'])
+export const PORTED: ReadonlySet<string> = new Set(['today', 'approvals', 'tasks', 'updates', 'engine-1', 'lead-pipeline', 'hubspot', 'calls', 'intel-tracker', 'ad-strategist', 'engine-3', 'briefs', 'runs', 'landing-pages', 'ad-testing', 'content-transformation'])
 
 /** A page's heading when it is not its title (the browser tab says "Catalyst overview", the page "Overview"). */
 export const HEADINGS: Readonly<Record<string, string>> = { 'engine-1': 'Overview' }

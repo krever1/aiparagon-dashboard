@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { saveProposal } from '@/app/(app)/lead-pipeline/doc-actions'
-import { dateText, useHydrated } from '@/components/ui/local-date'
+import { dateText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { INK, TXT, inkOf } from '@/lib/catalyst/charts'
 import {
@@ -12,6 +12,7 @@ import {
 } from '@/lib/catalyst/proposal'
 import { ChartFigure } from './chart'
 import { lineOf, toMd } from './proposal-dom'
+import { useTz } from '@/components/ui/time-zone'
 
 const btn = 'inline-flex items-center gap-1.5 rounded-sm border border-line bg-panel px-3 py-1.5 text-[13.5px] font-semibold text-ink hover:border-line-2'
 const primary =
@@ -28,10 +29,10 @@ const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 
 /** "Nov 4" in the viewer's own time zone (UTC while the server draws the page), for the chips' call date. */
 function useDay(): (iso: string) => string {
-  const hydrated = useHydrated()
+  const zone = useTz()
   return (iso: string) => {
     const d = new Date(iso)
-    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: hydrated ? undefined : 'UTC' })
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: zone })
   }
 }
 
@@ -262,12 +263,12 @@ export function ProposalDocument({ view }: { view: ProposalView }) {
   const [editKey, setEditKey] = useState<string | null>(null)
   const edit = editKey === docKey
   const box = useRef<HTMLDivElement>(null)
-  const hydrated = useHydrated()
+  const zone = useTz()
   useBrandFonts(view.brand)
   const pages = useMemo(() => <ProposalPages key={docKey} view={view} />, [view, docKey])
 
   const editedNote = view.edited
-    ? `Edited ${dateText(view.edited.at, hydrated ? undefined : 'UTC')} by ${view.edited.by.split('@')[0]}. Save as PDF prints this version.`
+    ? `Edited ${dateText(view.edited.at, zone)} by ${view.edited.by.split('@')[0]}. Save as PDF prints this version.`
     : 'Change anything in place. Save as PDF prints what you see.'
 
   const start = () => {

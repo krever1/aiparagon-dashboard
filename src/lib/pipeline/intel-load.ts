@@ -1,5 +1,7 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
+import { validZone } from '@/lib/tz'
+import { savedTimeZone } from '@/lib/tz-load'
 import { snapItems } from '@/lib/touchpoint/approvals'
 import { type SavedItems, savedOf } from './saved'
 import {
@@ -41,7 +43,7 @@ export type ReplyView = {
  * brief gives its link), and why it is in the brief or left out. `brief` is the run's organic brief, null when it has
  * none, undefined when the briefs could not be read.
  */
-export function postsOf(itemRows: Row[], compName: Record<string, string>, brief: Row | null | undefined): PostView[] {
+export function postsOf(itemRows: Row[], compName: Record<string, string>, brief: Row | null | undefined, timeZone = 'UTC'): PostView[] {
   const d0 = brief ? json(brief.data) : {}
   const briefName: Record<string, string> = {}
   for (const x of [...arr(d0.items), ...arr(d0.high_value_items)].map(json)) if (x.url && x.competitor && !briefName[str(x.url)]) briefName[str(x.url)] = str(x.competitor)
@@ -51,7 +53,7 @@ export function postsOf(itemRows: Row[], compName: Record<string, string>, brief
   const ranks = ranksOf(items)
   return items.map((i) => {
     const cap = capOf(i, B)
-    return { ...i, cap, short: whyShort(i, cap, B, ranks[i.id]), full: cap === 'wait' ? null : whyFull(i, cap, B, ranks[i.id]) }
+    return { ...i, cap, short: whyShort(i, cap, B, ranks[i.id]), full: cap === 'wait' ? null : whyFull(i, cap, B, ranks[i.id], timeZone) }
   })
 }
 
@@ -195,7 +197,7 @@ export async function loadIntel(asked: string | null, now = Date.now()): Promise
   for (const c of follow) compName[c.id] = c.name
   const B0 = briefOf(run)
   const d0 = B0 ? json(B0.data) : {}
-  const posts = postsOf(rowsOf(it), compName, br.error ? undefined : B0)
+  const posts = postsOf(rowsOf(it), compName, br.error ? undefined : B0, validZone(await savedTimeZone()) ?? 'UTC')
   const items: IntelItem[] = posts
   const replies = repliesOf(rowsOf(dr))
 
