@@ -8,6 +8,7 @@ import { approveItems, undoItems } from '@/app/(app)/approvals/actions'
 import { ItemIcon } from '@/components/approvals/item-icon'
 import { ReplyWindow, WhyWindow } from '@/components/approvals/reply-window'
 import { addSkips, removeSkips, useSkips } from '@/components/approvals/skips'
+import { publishCounts } from '@/components/shell/nav-counts'
 import { ErrorNotice } from '@/components/catalyst/bits'
 import { StatusPill, TONE, postSeen } from '@/components/approvals/status'
 import { useNow } from '@/components/ui/clock'
@@ -55,6 +56,14 @@ export function ApprovalsView({ data, me }: { data: ApprovalsData; me: string })
   const asked = tabFromWord(sp.get('tab'))
   const [more, setMore] = useState<{ tab: TabKey; n: number }>({ tab: asked, n: PAGE })
   const view = viewOf(data.items, skips, asked, more.tab === asked ? more.n : PAGE)
+  // the sidebar's Approvals count (v161): what waits for a decision; it takes this browser's skips off itself
+  const waitingKeys = data.items
+    .filter((x) => !x.stale && x.kind !== 'failed')
+    .map((x) => x.key)
+    .join('\n')
+  useEffect(() => {
+    publishCounts({ approvalKeys: waitingKeys ? waitingKeys.split('\n') : [] })
+  }, [waitingKeys])
   const [sel, setSel] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const [replyKey, setReplyKey] = useState<string | null>(null)

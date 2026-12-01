@@ -248,9 +248,8 @@ test('Latest updates: by day, newest first; opened or Mark all read, saved for t
   await expect(ups.nth(4)).toContainText('Needs approval')
   await expect(ups.nth(4)).toHaveAttribute('href', '/briefs?run=intel_run_new')
   await expect(feed).toContainText('9 updates in the last 30 days')
-  await feed.getByRole('button', { name: 'View all updates' }).click()
-  await expect(ups).toHaveCount(9)
-  await expect(ups.nth(7)).toContainText('New HubSpot contact: Tom Becker')
+  // View all updates opens the Updates page (v161; updates.spec.ts)
+  await expect(feed.getByRole('link', { name: 'View all updates' })).toHaveAttribute('href', '/updates')
 
   // opening one marks it read, for this person, and keeps the rest of their saved workspace
   await ups.nth(1).click()

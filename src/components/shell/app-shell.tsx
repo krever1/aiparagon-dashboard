@@ -28,17 +28,17 @@ export function AppShell({ userCard, children }: { userCard: ReactNode; children
   return (
     <div className="min-h-screen min-[900px]:grid min-[900px]:grid-cols-[252px_minmax(0,1fr)]">
       {/* sidebar: in the page from 900px, a drawer below */}
-      <div className="sticky top-0 hidden h-screen border-r border-line min-[900px]:block">{sidebar()}</div>
+      <div className="sticky top-0 hidden h-screen min-[900px]:block">{sidebar()}</div>
       {drawer ? (
         <div className="fixed inset-0 z-40 min-[900px]:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button type="button" aria-label="Close the menu" className="absolute inset-0 bg-[rgba(14,18,34,.36)]" onClick={() => setDrawer(false)} />
-          <div className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] border-r border-line shadow-pop">
+          <div className="absolute inset-y-0 left-0 w-[280px] max-w-[85vw] shadow-pop">
             {sidebar(() => setDrawer(false))}
             <button
               type="button"
               aria-label="Close the menu"
               onClick={() => setDrawer(false)}
-              className="absolute right-2 top-3 grid h-9 w-9 place-items-center rounded-sm text-ink-2 hover:bg-sunk"
+              className="absolute right-2 top-3 grid h-9 w-9 place-items-center rounded-[7px] text-side-ink hover:bg-white/[0.07] hover:text-white"
             >
               <X size={18} aria-hidden="true" />
             </button>

@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  AlertTriangle, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, Clock, FileText, FlaskConical, History, Inbox, LayoutTemplate, Megaphone, MessageSquare,
-  PenLine, Plus, Radar, Repeat, Rocket, Sparkles, Upload, User, Users,
+  AlertTriangle, ArrowRight, ArrowUpRight, Check, ChevronDown, Clock, FileText, FlaskConical, Inbox, LayoutTemplate, MessageSquare, Plus, Repeat, Rocket, Sparkles,
+  Upload, User, Users,
 } from 'lucide-react'
 import { ItemIcon } from '@/components/approvals/item-icon'
 import { useSkips } from '@/components/approvals/skips'
@@ -20,21 +20,23 @@ import { type CallItem, type ClientItem, type CrmItem, type InboxItem, itemText 
 import { stageOfKey } from '@/lib/catalyst/stages'
 import { type LeadView, leadHref } from '@/lib/catalyst/view'
 import type { Seen } from '@/lib/touchpoint/seen'
+import { publishCounts } from '@/components/shell/nav-counts'
+import { useTz } from '@/components/ui/time-zone'
 import {
-  ATTENTION_EMPTY, ATTENTION_SHOWN, ATTENTION_TABS, type AttTab, FEED_CATS, FEED_SHOWN, type FeedCat, type FeedIcon, type FeedItem, type Go, type HomeLead,
-  type HomePrefs, QUICK, QUICK_KEYS, QUICK_MAX, type QRow, type QuickIcon, type QuickKey, type RunLine, type TeamTask, agoShort, allRead, approvalWord,
-  attentionLine, catName, clientNames, dayLabel, decisions, feed, homeTasks, initials, isUnread, issues, leadBy, leadChoices, movesThisWeek, movesWord, prefsOf, queue,
-  quickKeys, quickPick, runCounts, runLines, stageName, taskCounts, tasksWord, unreadWord, whenShort, withQuick, withRead, ymdOf,
+  ATTENTION_EMPTY, ATTENTION_SHOWN, ATTENTION_TABS, type AttTab, type Go, type HomeLead, QUICK, QUICK_KEYS, QUICK_MAX, type QRow, type QuickIcon, type QuickKey,
+  type RunLine, type TeamTask, agoShort, approvalWord, attentionLine, clientNames, decisions, homeTasks, initials, isUnread, issues, leadBy, leadChoices,
+  movesThisWeek, movesWord, queue, quickKeys, quickPick, runCounts, runLines, stageName, taskCounts, tasksWord, unreadWord, whenShort, ymdOf,
 } from '@/lib/touchpoint/home'
 import { hello, plural, waiting } from '@/lib/touchpoint/today'
 import type { TodayData } from '@/lib/touchpoint/today-load'
+import { feedOf, homeLeads } from '@/lib/touchpoint/updates'
+import { hourIn } from '@/lib/tz'
 import { ClientQuestion } from './client-question'
 import { CrmQuestion } from './crm-question'
 import { Card, OUT_TIP, linkBtn, out } from './cards'
+import { FeedCard, useHomePrefs } from './feed'
 import { TaskDialog } from './team-tasks'
 import { TourButton } from './tour'
-import { useTz } from '@/components/ui/time-zone'
-import { hourIn } from '@/lib/tz'
 
 // Today, as Erica's homepage (v154Html): the greeting, four numbers, Catalyst's new clients and transcripts when there
 // are any, one list of what needs attention (overdue tasks, agent issues, the decisions, then the rest of the week),
@@ -66,17 +68,9 @@ const IconBox = ({ tone, children }: { tone: Tone; children: React.ReactNode }) 
   </span>
 )
 
-/** Saves a piece of the person's own Today state; it outlives the click's own navigation. Nothing waits on it. */
-function postToday(body: Record<string, unknown>): Promise<boolean> {
-  return fetch('/api/today', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-    .then((r) => r.ok)
-    .catch(() => false)
-}
-
 /** The moment of a click (not the page's clock, which goes by the minute). */
 const clickTime = () => Date.now()
 
-type Local = { read: Record<string, number>; base: string | null; quick: QuickKey[] | null | undefined }
 type Open = { kind: 'task'; task: TeamTask | null } | { kind: 'deliverable' } | { kind: 'doc' } | null
 
 export function TodayView({ data, name }: { data: TodayData; name: string }) {
@@ -100,13 +94,7 @@ export function TodayView({ data, name }: { data: TodayData; name: string }) {
   }, [router])
 
   // ---- the person's own: what they have read and their quick start (the server's copy, and what changed here since)
-  const [local, setLocal] = useState<Local>({ read: {}, base: null, quick: undefined })
-  const prefs: HomePrefs = useMemo(() => {
-    const p = prefsOf(data.prefs, data.now)
-    const base = local.base && Date.parse(local.base) > Date.parse(p.base) ? local.base : p.base
-    const quick = local.quick === undefined ? p.quick : (local.quick ?? undefined)
-    return { base, read: { ...p.read, ...local.read }, ...(quick ? { quick } : {}) }
-  }, [data.prefs, data.now, local])
+  const { prefs, readUpdate, markAllRead: allReadNow, saveQuick } = useHomePrefs(data.prefs, data.now)
 
   // ---- who has opened what (the team's, and what was opened here since)
   const [opened, setOpened] = useState<Seen>({})
@@ -120,9 +108,7 @@ export function TodayView({ data, name }: { data: TodayData; name: string }) {
 
   const [tab, setTab] = useState<AttTab>('all')
   const [allAtt, setAllAtt] = useState(false)
-  const [feedAll, setFeedAll] = useState(false)
   const [unreadOnly, setUnreadOnly] = useState(false)
-  const [cat, setCat] = useState<FeedCat | ''>('')
   const [open, setOpen] = useState<Open>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
   const [inboxOpen, setInboxOpen] = useState<InboxItem | null>(null)
@@ -137,34 +123,19 @@ export function TodayView({ data, name }: { data: TodayData; name: string }) {
   const tc = taskCounts(tasks, today)
 
   // ---- the latest updates
-  const leads: HomeLead[] = useMemo(() => data.leads.map((l) => ({ id: l.id, emails: l.emails.map((e) => e.trim().toLowerCase()), name: l.name, company: l.company })), [data.leads])
-  const F = feed({
-    moves: data.moves, docs: data.docs, calls: data.calls, contacts: data.contacts, intel: data.approvals.feed.intel, ads: data.approvals.feed.ads,
-    drafts: data.approvals.feed.drafts, campaigns: data.approvals.feed.campaigns, signups: data.signups, kb: data.kb, runs: data.runs, leads, stages: data.stages,
-    legacy: out, now: t,
-  })
+  const leads: HomeLead[] = useMemo(() => homeLeads(data.leads), [data.leads])
+  const F = feedOf(data, leads, out, t)
   const unread = F.filter((i) => isUnread(i, prefs))
-
-  const readUpdate = (key: string) => {
-    const now = clickTime()
-    setLocal((l) => ({ ...l, read: withRead({ base: '', read: l.read }, key, now).read }))
-    void postToday({ op: 'read', key })
-  }
   const markAllRead = () => {
-    const now = clickTime()
-    setLocal((l) => ({ ...l, ...allRead({ base: '', read: {} }, now) }))
     setUnreadOnly(false)
-    toast('Marked all read')
-    void postToday({ op: 'allRead' }).then((ok) => {
-      if (!ok) toast('Could not save that for next time. It is marked read on this page.', 'warn')
-    })
+    allReadNow()
   }
-  const saveQuick = (keys: QuickKey[] | null) => {
-    setLocal((l) => ({ ...l, quick: withQuick({ base: '', read: {} }, keys).quick ?? null }))
-    void postToday({ op: 'quick', keys }).then((ok) => {
-      if (!ok) toast('Could not save your quick start for next time.', 'warn')
-    })
-  }
+
+  // the sidebar's counts (v161) say what this page says
+  const nDecisions = dec.length
+  useEffect(() => {
+    publishCounts({ approvals: nDecisions, tasks: tc.open, updates: unread.length })
+  }, [nDecisions, tc.open, unread.length])
 
   const scrollTo = (id: string) => window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30)
 
@@ -255,22 +226,7 @@ export function TodayView({ data, name }: { data: TodayData; name: string }) {
               if (task) setOpen({ kind: 'task', task })
             }}
           />
-          <Feed
-            F={F}
-            prefs={prefs}
-            unread={unread.length}
-            missing={data.missing}
-            all={feedAll}
-            unreadOnly={unreadOnly}
-            cat={cat}
-            now={t}
-            tz={tz}
-            onAll={() => setFeedAll((v) => !v)}
-            onUnreadOnly={setUnreadOnly}
-            onCat={setCat}
-            onRead={readUpdate}
-            onAllRead={markAllRead}
-          />
+          <FeedCard F={F} prefs={prefs} missing={data.missing} now={t} tz={tz} unreadOnly={unreadOnly} onUnreadOnly={setUnreadOnly} onRead={readUpdate} onAllRead={markAllRead} />
         </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[18px]">
           <QuickStart keys={quickKeys(prefs)} onOpen={(k) => setOpen({ kind: k } as Open)} onNewTask={() => setOpen({ kind: 'task', task: null })} onSave={saveQuick} />
@@ -510,161 +466,6 @@ function Attention({
         ) : null}
         <span className="grow" />
         <span>Opening an item does not finish the work.</span>
-      </div>
-    </section>
-  )
-}
-
-// ---------- Latest updates (v154FeedHtml) ----------
-
-const FEED_ICON: Record<FeedIcon, typeof Users> = {
-  users: Users, file: FileText, msg: MessageSquare, user: User, radar: Radar, megaphone: Megaphone, pen: PenLine, rocket: Rocket, book: BookOpen, history: History,
-}
-
-function Feed({
-  F,
-  prefs,
-  unread,
-  missing,
-  all,
-  unreadOnly,
-  cat,
-  now,
-  tz,
-  onAll,
-  onUnreadOnly,
-  onCat,
-  onRead,
-  onAllRead,
-}: {
-  F: FeedItem[]
-  prefs: HomePrefs
-  unread: number
-  missing: string[]
-  all: boolean
-  unreadOnly: boolean
-  cat: FeedCat | ''
-  now: number
-  tz: string | undefined
-  onAll: () => void
-  onUnreadOnly: (v: boolean) => void
-  onCat: (c: FeedCat | '') => void
-  onRead: (key: string) => void
-  onAllRead: () => void
-}) {
-  let list = unreadOnly ? F.filter((i) => isUnread(i, prefs)) : F
-  if (cat) list = list.filter((i) => i.cat === cat)
-  const shown = all ? list : list.slice(0, FEED_SHOWN)
-  // grouped by day: Today, Yesterday, then the day itself
-  const days: { day: string; items: FeedItem[] }[] = []
-  for (const i of shown) {
-    const day = dayLabel(i.at, now, tz)
-    if (days.length && days[days.length - 1].day === day) days[days.length - 1].items.push(i)
-    else days.push({ day, items: [i] })
-  }
-  const seg = (on: boolean) => `px-3 py-1.5 text-[12.5px] ${on ? 'bg-sunk font-semibold text-ink' : 'bg-panel text-ink-2 hover:text-ink'}`
-  const rowCls = 'relative flex w-full items-start gap-3 border-b border-line px-5 py-[13px] text-left hover:bg-sunk max-[640px]:px-4'
-  return (
-    <section className={card} id="today-feed" aria-labelledby="feed-h" data-testid="feed">
-      <div className={head}>
-        <div>
-          <h2 id="feed-h" className={h2}>
-            Latest updates{' '}
-            <span className={count} data-testid="feed-unread">
-              {unread} unread
-            </span>
-          </h2>
-          <p className={lead}>What changed, where it happened, and a direct way in.</p>
-        </div>
-        <span className="grow" />
-        {unread ? (
-          <button type="button" className={linkBtn + ' shrink-0 whitespace-nowrap'} onClick={onAllRead}>
-            Mark all read
-          </button>
-        ) : null}
-      </div>
-      <div className="flex flex-wrap items-center gap-2.5 border-b border-line px-5 pb-3 max-[640px]:px-4">
-        <div role="group" aria-label="Which updates" className="inline-flex overflow-hidden rounded-[9px] border border-line">
-          <button type="button" aria-pressed={!unreadOnly} className={seg(!unreadOnly)} onClick={() => onUnreadOnly(false)}>
-            All updates
-          </button>
-          <button type="button" aria-pressed={unreadOnly} className={seg(unreadOnly) + ' border-l border-line'} onClick={() => onUnreadOnly(true)}>
-            Unread {unread}
-          </button>
-        </div>
-        <select
-          aria-label="Category"
-          value={cat}
-          onChange={(e) => onCat(e.target.value as FeedCat | '')}
-          className="max-w-full rounded-sm border border-line bg-panel px-2.5 py-1.5 text-[13px] text-ink min-[641px]:ml-auto min-[641px]:max-w-[220px]"
-        >
-          <option value="">All categories</option>
-          {FEED_CATS.map(([k, label]) => (
-            <option key={k} value={k}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
-      {missing.length ? (
-        <p role="status" className={empty + ' text-warn'} data-testid="feed-missing">
-          Could not load the {missing.join(', ')}. The rest is below.
-        </p>
-      ) : null}
-      {days.length ? (
-        days.map((g) => (
-          <div key={g.day} role="group" aria-label={g.day}>
-            <div className="px-5 pb-0.5 pt-3.5 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-ink-3 max-[640px]:px-4" data-testid="feed-day">
-              {g.day}
-            </div>
-            {g.items.map((i) => {
-              const un = isUnread(i, prefs)
-              const I = FEED_ICON[i.icon]
-              const body = (
-                <>
-                  {un ? <i role="img" aria-label="Unread" className="absolute left-2 top-6 h-1.5 w-1.5 rounded-full bg-info" /> : null}
-                  <IconBox tone={i.status?.[0] === 'bad' ? 'bad' : 'info'}>
-                    <I size={17} />
-                  </IconBox>
-                  <span className="min-w-0 grow">
-                    <b className={`block text-[14.5px] [overflow-wrap:anywhere] ${un ? 'font-semibold text-ink' : 'font-medium text-ink-2'}`}>{i.title}</b>
-                    {i.sub ? <span className="mt-0.5 block text-[13px] text-ink-2 [overflow-wrap:anywhere]">{i.sub}</span> : null}
-                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                      <Chip tone="soft">{i.prod}</Chip>
-                      <Chip tone="soft">{catName(i.cat)}</Chip>
-                      {i.status ? <Chip tone={i.status[0]}>{i.status[1]}</Chip> : null}
-                    </span>
-                  </span>
-                  <span className="shrink-0 whitespace-nowrap text-[12px] text-ink-3">{agoShort(i.at, now)}</span>
-                </>
-              )
-              const go = i.go as Exclude<Go, { task: string }>
-              return go.out ? (
-                <a key={i.key} href={go.href} title={OUT_TIP} className={rowCls} data-testid="update" data-key={i.key} data-unread={un} onClick={() => onRead(i.key)}>
-                  {body}
-                </a>
-              ) : (
-                <Link key={i.key} href={go.href} className={rowCls} data-testid="update" data-key={i.key} data-unread={un} onClick={() => onRead(i.key)}>
-                  {body}
-                </Link>
-              )
-            })}
-          </div>
-        ))
-      ) : (
-        <p className={empty} data-testid="feed-empty">
-          {unreadOnly ? 'Nothing unread.' : cat ? 'Nothing in this category in the last 30 days.' : 'No updates in the last 30 days.'}
-        </p>
-      )}
-      <div className={foot}>
-        {list.length > FEED_SHOWN ? (
-          <button type="button" className={linkBtn} aria-expanded={all} onClick={onAll}>
-            {all ? 'Show fewer' : 'View all updates'}
-            <ArrowRight size={15} aria-hidden="true" />
-          </button>
-        ) : null}
-        <span className="grow" />
-        <span>{plural(F.length, 'update')} in the last 30 days</span>
       </div>
     </section>
   )
