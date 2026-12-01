@@ -448,7 +448,8 @@ function Row({
           </span>
         ) : null}
       </div>
-      <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
+      {/* max-w-full: on a phone the actions take their own line and wrap inside it (Review ran off the card) */}
+      <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center gap-1.5">
         {x.when && !Number.isNaN(Date.parse(x.when)) ? (
           // v155: the day as a chip on the right, the whole date and time on hover
           <span

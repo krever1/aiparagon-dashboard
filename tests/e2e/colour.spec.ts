@@ -150,5 +150,15 @@ test.describe('on a phone', () => {
     await signIn(page, '/approvals')
     await expect(page.getByTestId('prod').first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    // every row's buttons inside its row (the card hides what runs over, so the page did not scroll but Review was cut)
+    const over = await page.locator('[data-testid="approval"]').evaluateAll((rows) =>
+      rows.flatMap((r) => {
+        const box = r.getBoundingClientRect()
+        return [...r.querySelectorAll('button')]
+          .filter((b) => b.getBoundingClientRect().right > box.right + 1)
+          .map((b) => (b.textContent || '').trim())
+      }),
+    )
+    expect(over).toEqual([])
   })
 })
