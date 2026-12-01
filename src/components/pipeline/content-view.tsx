@@ -57,7 +57,7 @@ export function ContentView({ data }: { data: ContentData }) {
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-ink-2" data-testid="content-status">
           <span className="inline-flex items-center gap-2">
-            <i aria-hidden="true" className={`h-2 w-2 rounded-full ${running ? 'animate-pulse bg-info' : 'bg-good'}`} />
+            <i aria-hidden="true" className={`h-2 w-2 rounded-full ${running ? 'animate-pulse bg-warn' : 'bg-good'}`} />
             {running ? 'Writing ' + plural(running, 'draft') : 'Ready'}
           </span>
           <span className="inline-flex items-center gap-2">

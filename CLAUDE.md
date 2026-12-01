@@ -12,7 +12,7 @@ until every page has moved; then aiparagon.vercel.app/dashboard forwards here.
 One repo per project (Kser, Nov 9): this repo is the internal dashboard only. The other projects (care portal, voice
 agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon until they get their own repos.
 
-## Where it stands (as of 2026-11-30)
+## Where it stands (as of 2026-12-01)
 - Phase 1 (Nov 9, on `dev`): sign-in (Supabase Auth, team accounts only), the sidebar by product, the top bar, and
   every current page address. A page not ported yet opens a card that links to it in the current dashboard.
 - Catalyst, in four parts (agreed with Kser Nov 9): 1. reading (the Overview, the Lead pipeline board and list, a lead's
@@ -102,6 +102,11 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   stage's and meeting type's inputs (named, Required or not, with an example file), output template document and When
   it runs, with the run question and New run asking "What do you want to add?". Storage rules on guide-files for
   signed-in teammates were added on Dec 1 (see Gotchas). Merged into `dev` (PR #42). See Catalyst below.
+- Erica's three pending items from her Loom of Nov 29 and her homepage mockup (Dec 1, branch `nx/sidebar-tz-color`; the
+  current dashboard's v160 to v162): each person's own time zone (Time zone in the user card, kept in their own
+  ap_profiles row, every date drawn in it, the server too), the dark sidebar from her mockup with Updates as a page of
+  its own (`/updates`) and the sidebar's counts, and more colour on chips and tags (one tone map, her palette). Needs
+  migration `ap_profiles_time_zone` before release (see Gotchas). See Shell, Touchpoint and the palette below.
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Canvas, Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -132,6 +137,10 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Shell | Back in the top bar | here (feedback round 1, not released) |
 | Shell | Back in gold, "Back to <page>" from 1640px wide; dates the US way across the app | here (v155, not released) |
 | Shell | Feedback pins (the top bar's Feedback, All feedback) | here (feedback round 2, not released) |
+| Shell | Each person's own time zone (Time zone in the user card; every date and time drawn in it) | here (v160, not released) |
+| Shell | The dark sidebar from Erica's mockup: Touchpoint's pages with their counts, Your workspaces, Settings at the foot | here (v161, not released) |
+| Shell | More colour, less grey: one tone map (status, product, stage, call type) on every ported page, Erica's palette | here (v162, not released) |
+| Touchpoint | Updates (every update of the last 30 days, the search, read and unread shared with Today) | here (v161, not released) |
 | Catalyst | Calls: the Calendar tab, Folders and types, filing by people; a lead's HubSpot tab read live | here (feedback round 2, not released) |
 | Catalyst | Calls: ✎ rename a call in place (a suggested name), Open client folder | here (v157, not released) |
 | Catalyst | Overview, Lead pipeline (board, list, a lead's page), New run | here (in production) |
@@ -223,8 +232,36 @@ signed-in teammate's token, as the current dashboard's do.
   signed out again), then `setPassword` (`updateUser`; at least 8 characters, typed twice). An expired or used link
   (`#error=...`) says so; opened with no link, the page says where links come from, or shows the form to a teammate
   already signed in. `src/components/auth-layout.tsx` is the sign-in pages' frame.
-- `src/components/shell`: the sidebar (one product open at a time; the page's product opens on arrival), the top bar
-  (Back, product, then page) and the user card. Below 900px wide the sidebar is a drawer.
+- `src/components/shell`: the sidebar, the top bar (Back, product, then page) and the user card. Below 900px wide the
+  sidebar is a drawer (the same sidebar).
+- The sidebar (v161, Erica's homepage mockup; `sidebar.tsx`, `nav-counts.ts`, GET /api/nav): deep navy (`--color-navy`
+  and the `side-*` tokens in globals.css, every word 4.5:1 or more on it, the small lines too), the brand at the top (the
+  logo on a gold edge, AI PARAGON, YOUR CONNECTED WORKSPACE), Touchpoint's pages first as links (Today, Approvals,
+  Tasks, Updates; the Touchpoint group has no button of its own), then YOUR WORKSPACES: Catalyst, Canvas, Pipeline and
+  Atlas, each with its icon and its mockup line (`line` in `nav.ts`; `sub` stays the page headings' line), opening to
+  their pages under the row, one at a time; the product of the page you are on opens when you get there. Settings sits
+  at the foot above the user card. The page you are on has the gold bar at the left edge and light gold words; the focus
+  ring on navy is the light gold (`[data-side] :focus-visible`).
+- The sidebar's counts: Approvals (what waits for a decision, less a request that failed and this browser's skips; in
+  the gold "hot" badge), Tasks (open post-call to-dos and team tasks) and Updates (the person's unread). The badge is
+  hidden from screen readers; the link's name stays the page's and its title says the count ("2 open"). Today, Updates
+  and Approvals say their counts (`publishCounts`), so the sidebar shows what the page shows; on any other page the
+  sidebar asks GET /api/nav (the same reads as Today, `navCountsOf` in `updates.ts`) 0.8 s after the page settles, at
+  most once a minute, and every 5 minutes while the tab is visible. Approvals' count comes as keys, so the browser takes
+  its own skips off. Sign out clears them.
+- Each person's own time zone (v160; `src/lib/tz.ts` pure rules, `tz-load.ts`, `src/components/ui/time-zone.tsx`,
+  `src/components/shell/time-zone-window.tsx`, `saveTimeZone` in `src/app/(app)/account/actions.ts`): Time zone (the
+  globe beside Sign out in the user card) opens a small window: Automatic (this computer: its zone), the US zones first
+  (Pacific, Mountain, Arizona, Central, Eastern, Alaska, Hawaii), then every zone the browser knows
+  (`Intl.supportedValuesOf('timeZone')`, with UTC), with a search by name, place or short name. Saving writes the
+  person's own ap_profiles row (`time_zone`: an IANA name, null for Automatic; the row rule lets each person change only
+  theirs), says "Times now show in Pacific Time (PST)." (or "Times now follow this computer: …") and applies at once
+  (`useSetZone`), then reads the page again. The (app) layout starts the read without waiting (`savedTimeZone()`, React
+  `cache`, quiet when the read fails) and hands the promise to `TimeZoneProvider`; `useTz()` gives every formatter the
+  zone: with one saved the server draws every date in it and the browser draws the same; Automatic is as before (UTC on
+  the server, then the browser's zone). A zone the browser does not know is Automatic, and the window says so. A
+  date-only value (a due date) is never shifted. The user card's Your account link still opens the current dashboard's
+  Your account (not ported); the window is the user card's own.
 - Back (v143, `back-store.ts`, `Back` in `app-shell.tsx`): the pages visited in this browser tab, a lead's own page
   included, in sessionStorage `ap.next.back.v1` (30 at most; this app is on another address, so the current dashboard's
   `ap.back.v1` is not shared). A place is a path; the address it was last at (its tab, its filters) is kept with it, so
@@ -253,6 +290,17 @@ signed-in teammate's token, as the current dashboard's do.
 - Styling: Tailwind with the current dashboard's tokens in `src/app/globals.css` (`@theme`: colors, Newsreader for
   headings, Instrument Sans for text, IBM Plex Mono). Use the theme names (`bg-panel`, `text-ink-2`, `bg-action`,
   `text-accent-text`, `rounded-lg`, `shadow-card`), not raw hex.
+- The palette and the tone map (v162, Erica's mockup; `src/components/ui/tone.tsx`): the tone tokens are her colours,
+  each text colour darkened just enough to read 4.5:1 or more on its light background, on white and on `sunk` (green
+  #397661 on #edf5ef, amber #8c672b on #fdf5e6, red #a25747 on #fcf0eb, blue #516f87 on #edf3f8, purple #786387 on
+  #f3eff7, gold #84662c on #f7f0df). One map, `TONE` (bad, warn, gold, info, good, purple, soft), for every chip, pill and
+  tag (`Chip`, Approvals' status pill, the Pipeline's `Pill` and `Tag`, the icon boxes), with what each colour means:
+  `statusTone` (done, approved, ready, live, sent green; waiting, needs review, draft, running, queued amber; failed,
+  overdue, sent back, rejected, needs attention, stopped red; new, under review and information blue), `PRODUCT_TONE`
+  (Touchpoint gold, Catalyst blue, Canvas purple, Pipeline green, Atlas amber; `productTone`), `callTypeTone` (close to
+  the current dashboard's mt-* chips), `StageChip` (a stage's name in the stage's own colour, its dot first). The kinds
+  keep v155's colours (`KIND_TONE`). A plain label with no meaning (a count, "12 posts", a platform, a theme) stays
+  `soft`. A new chip takes a tone from here, never its own hex.
 - `next.config.ts` redirects: `/` and `/home` to Today, a product's name to its first page, and
   `/dashboard/<page>` (an address copied from the current dashboard) to the same page here.
 - `PORTED` and `HEADINGS` in `src/lib/nav.ts`: the pages that have moved here (the shell test expects the "Still in
@@ -260,8 +308,8 @@ signed-in teammate's token, as the current dashboard's do.
 - `src/lib/n8n.ts` `callN8n()`: a POST to an n8n webhook from server code, with the signed-in teammate's access token as
   `auth`; errors in the current dashboard's words (a 404 says which workflow to switch on). `minLeftSec` renews the
   token first when less time is left on it (a call whose workflow hands the token on).
-- `src/components/ui`: dates in the viewer's own time zone (`LocalDay`, `LocalDate`, `LocalDateTime`: UTC while the
-  server renders, then the browser's zone, with no hydration mismatch), the toast, the dialog (the browser's
+- `src/components/ui`: dates in the person's own time zone (`LocalDay`, `LocalDate`, `LocalDateTime` and every
+  formatter, through `useTz()`: see the time zone above), the toast, the dialog (the browser's
   `<dialog>`) and the side panel (`drawer.tsx`, a `<dialog>` on the right). `useNow` (`clock.ts`) is the clock for
   words that change with the time ("Good morning", "12 days ago"): the server's time while it renders, then the
   browser's, by the minute (React's lint refuses `Date.now()` while drawing).
@@ -817,7 +865,8 @@ signed-in teammate's token, as the current dashboard's do.
     (`dateTimeText`), "Nov 20 to 21" (`spanText`), 12-hour times. No en-GB is left in `src`.
   - Back (`app-shell.tsx`) is filled in gold, and from 1640px wide says where it goes ("Back to Today"; `back-to`,
     `back-word` in the tests).
-  - Not ported: the current dashboard's top bar "Live · updated 4:07 PM". This app's top bar has no live indicator.
+  - Not ported: the current dashboard's top bar "Live · updated 4:07 PM" (v160 adds the zone's short name there). This
+    app's top bar has no live indicator.
 - Today, Erica's homepage since v154 (`home.ts` pure rules, `today-load.ts`, `prefs.ts`, `src/components/today/today-view.tsx`
   and `team-tasks.tsx`, `src/app/(app)/today`, `src/app/api/today/route.ts`; v154Html as v155 left it, with the older
   parts below):
@@ -866,6 +915,22 @@ signed-in teammate's token, as the current dashboard's do.
     has a Team tasks card above the post-call to-dos: the open ones with a tick and Open, the done ones folded; a tick
     says Task done with Undo.
   - The page reads its data again every 10 minutes while open (`html[data-today-refresh="on"]` while the timer is set).
+  - Latest updates shows the newest seven; View all updates opens the Updates page (v161). Today and Updates share the
+    card (`FeedCard` and `useHomePrefs` in `src/components/today/feed.tsx`, `feedOf` and `searchFeed` in
+    `src/lib/touchpoint/updates.ts`).
+- Updates (v161; `src/app/(app)/updates`, `updates-view.tsx`): the sidebar's Updates, `/updates` (the current
+  dashboard's `/dashboard/updates`). Every update Today's Latest updates lists, the last 30 days, newest first by day
+  (Today, Yesterday, the day, in the person's zone), with All updates or Unread, the category, a search (the words, the
+  product, the category and the status) and Mark all read; each update opens where it happened. What is read is each
+  person's own and the same as on Today (ap_prefs `prefs.rd.v154`, POST /api/today), so reading on one page reads on the
+  other. It reads the same data as Today (`loadToday`) and again every 10 minutes while open.
+- The colours on Touchpoint (v162): on Today and Updates each update is in its product's colour (its icon and its
+  product chip), a lead move or a Catalyst document shows its stage as a chip in the stage's colour (`FeedItem.stage`),
+  and a Catalyst document "To review" is amber; Needs your attention shows each row's product as a chip; Pipeline
+  changes draw both stages in their colours; a run still going is amber (Running); the quick start's icons and the
+  Catalyst card's are in their product's colour. On Approvals every row ends with its product (`KIND_PROD`), Under
+  review is blue (as New), and the kinds keep their colours. On Tasks the open count is amber, and a due date that has
+  passed is red, today's amber (the person's own day).
   - The Catalyst card (Catalyst · Before your next meetings; v137TodayCard and v137Load; `inbox.ts` pure rules,
     `inbox-load.ts`, `src/components/today/crm-question.tsx`, `src/app/(app)/today/actions.ts`), first when there is
     anything: new clients from HubSpot (hubspot_contacts first seen in the last 14 days, not a lead, not the team's,
@@ -895,6 +960,23 @@ signed-in teammate's token, as the current dashboard's do.
   dashboard (Canvas is not here yet); the updates say when the post-call to-dos or the agent runs could not be read too;
   Mark all read and a read mark are saved with the server's time; a team task that was deleted meanwhile says so on
   Save or Mark done. A to-do's row key carries its call (two calls can have a task t1).
+- Changed on purpose in v160 to v162 (reported to Kser): the Time zone field is a window from the user card (Your
+  account is not ported, and a page of its own for one field would be emptier than the window); the zone is kept in
+  ap_profiles, not ap_prefs (the current dashboard rewrites that row whole); the sidebar's Touchpoint pages have no
+  group button of their own (the mockup's), so the shell test counts four workspaces and Settings; the sidebar's counts
+  come from the page when it knows them, else from GET /api/nav (the mockup counted in the page); a sidebar count is the
+  link's description, not part of its name, so "Approvals" is still the link's name; the Updates page has a search (the
+  mockup's had none) and its card is headed "Every update"; Under review is blue, as New (it was purple, which is a
+  reply's kind); a Catalyst document "To review" in the updates, a content request being written and a campaign waiting
+  for approval are amber (they were blue); a request not picked up is red, as one that did not finish (it was amber); a
+  landing page's Draft is amber and Paused red (Draft was blue, Paused amber); an ad that stopped is red and one not
+  checked lately amber (both grey), and one left out of the briefs amber (grey); an upload or a Notion swipe-file ad is
+  tagged blue (gold, which is the ad kind's); In the brief on a post's card is green, as the list's column (gold); the
+  Runs page's Intel Tracker rows are purple and an agent run blue (grey); the Lead banner's tag is amber (the lead
+  kind's), Catalyst's banner tag blue (gold); HubSpot's lifecycle is blue and a lead status by what it says (grey);
+  a run, a strategy read or a tracker run still going is amber everywhere (Running, the pulsing dots; it was blue); the
+  Catalyst Overview's stage bars are in each stage's colour (gold), the Pipeline Overview's agent tiles green (grey), a
+  landing page's icon in its state's colour (grey); the Strategy read's Next priority is blue (grey).
 - A new contact on a call (v144NewCalls, v144AskClient, v144ClientGo; `clientItems` in `inbox.ts`, `client-question.tsx`,
   `answerClient` in the today actions): a recorded call from the last 14 days with someone from outside the team who is
   not a new HubSpot client already, not filed, with no folder or client set, not set aside (`catalyst_inbox.calls`) and
@@ -1702,7 +1784,15 @@ signed-in teammate's token, as the current dashboard's do.
   numbers, the list and its tabs, an opened decision in review_seen, the updates read and Mark all read in the person's
   ap_prefs row with the rest of it kept, the quick start, New task on Today and Tasks, Run a deliverable and Add a
   client document) and `today-catalyst.spec.ts` its Catalyst card (contacts and calls dated from now); `back.spec.ts`
-  also checks Back's gold and its words from 1640px; `intel-logic.spec.ts` (without a browser) and `intel.spec.ts`
+  also checks Back's gold and its words from 1640px; `tz-logic.spec.ts` (without a browser) and `tz.spec.ts` each
+  person's own time zone (the browser in Tokyo, so its zone is never the one picked; the server's own HTML read with
+  `page.request` to show it already has the zone's times; the window, the search, Automatic, a zone the browser does not
+  know, no profile row); `updates.spec.ts` the dark sidebar (its counts against Today's tiles, the contrast of every word
+  on the navy measured in the page, the focus ring, a page that does not say its counts, a skip on Approvals) and the
+  Updates page (read and unread shared with Today, the search, the category, Mark all read in ap_prefs, a phone);
+  `tone-logic.spec.ts` (without a browser: what each colour means, the palette's contrast from globals.css) and
+  `colour.spec.ts` the colours on Today, Updates, Approvals, Calls, the Lead pipeline and Content Transformation, every
+  coloured chip on them measured at 4.5:1 or more; `intel-logic.spec.ts` (without a browser) and `intel.spec.ts`
   the Intel Tracker, on the rows in `intel-fixtures.ts` (three runs: the newest with six posts and two replies, one
   whose posts are not stored, one that did not finish; JSON columns kept as text, as they are live);
   `overview-logic.spec.ts` (without a browser) and `overview.spec.ts` the Pipeline Overview, on `overview-fixtures.ts`
@@ -1769,6 +1859,8 @@ signed-in teammate's token, as the current dashboard's do.
   material on the form, the first library piece of 300 characters or more (none: no_material), and the briefs it was
   sent with their days; a test gives other answers with `stubHook`. The Fathom stand-in takes a test's own transcripts
   (`stubFathom({connected: true, items, transcripts})`).
+- The data stand-in keeps ap_profiles (each teammate's own row, by `id`, read and written only by that person, as
+  ap_prefs; the QA teammate's `time_zone` is null, Automatic) and answers GET /api/nav's reads like Today's.
 - The Storage stand-in (`/storage/v1`, buckets lead-files, creatives and guide-files): signs an upload address for a signed-in
   session, takes the upload, serves public reads and removes files, and answers the browser's CORS checks; creatives
   takes uploads under `uploads/` only, as the project's rule does; `/__storage` lists what lead-files keeps
@@ -1979,3 +2071,20 @@ signed-in teammate's token, as the current dashboard's do.
   page alive, panel and all, so Back would find it open).
 - A column header's accessible name takes in its info button's label ("Brief copy" holds "Captured in brief
   version"), so a test that checks a header's words reads its text (`filter({ hasText })`), not its name.
+- Each person's time zone is `ap_profiles.time_zone`, a column migration `ap_profiles_time_zone` adds (`alter table
+  public.ap_profiles add column if not exists time_zone text check (time_zone is null or length(time_zone) between 1
+  and 64);`). Until it runs, the read fails quietly (Automatic) and saving says "Could not save your time zone: …".
+- Anything that shows a date or a time takes `useTz()` (a component) or the zone passed down, never `hydrated ?
+  undefined : 'UTC'` and never the Date's own local methods (`getHours`, `getDate`): with a zone saved, the browser's
+  own zone is the wrong one. `useTz()` reads a promise from the (app) layout with `use()`, so it suspends while the
+  server draws the static shell: call it only inside a page's `<Suspense>` (every page's data part is), never in the
+  shell's static parts. A day to compare against ("today") is `ymdOf(now, tz)`; `hourIn` and `partsIn` give an hour or
+  a calendar day in the zone.
+- Next keeps the last pages alive, so Today and Updates can both be in the page: their feed card has no fixed ids (the
+  heading's is `useId`), and tests find the one on screen (`getByTestId('feed').filter({ visible: true })`).
+- The sidebar asks GET /api/nav on every page that does not say its counts, which reads what Today reads (Fathom's first
+  page too). A test that checks every read a page makes answers that route itself (`page.route('**/api/nav', …)`), as
+  catalyst.spec's does, and leaves ap_profiles out (the layout reads it on every page).
+- A chip that means something takes a tone from `src/components/ui/tone.tsx` (and `data-tone`, which colour.spec
+  reads); a stage's name is a `StageChip`. colour.spec measures every `[data-tone]`, `[data-stage-color]` and status pill
+  on the pages it opens, so a new tone colour that reads under 4.5:1 fails it.

@@ -136,7 +136,7 @@ function ProgList({ rows, setKicks }: { rows: Prog[]; setKicks: Dispatch<SetStat
           {p.tone === 'bad' ? (
             <AlertTriangle size={18} aria-hidden="true" className="shrink-0 text-bad" />
           ) : (
-            <Clock size={18} aria-hidden="true" className="shrink-0 text-ink-2" />
+            <Clock size={18} aria-hidden="true" className="shrink-0 text-warn" />
           )}
           <span className="min-w-0 grow basis-[220px]">
             <b className="block truncate text-[14.5px] font-semibold text-ink">{p.req.title || 'Untitled'}</b>

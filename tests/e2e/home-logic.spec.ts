@@ -227,8 +227,8 @@ test('the latest updates: what changed, newest first, read and unread for each p
     'Nia New moved to Prospect research',
   ])
   const by = (t: string) => F.find((i) => i.title === t)!
-  expect(by('Pat Example moved to Proposal')).toMatchObject({ sub: 'Example Ridge · Assessment → Proposal · by erica', cat: 'leads', prod: 'Catalyst', go: { href: '/lead-pipeline/pat-abc' } })
-  expect(by('Assessment report ready for Pat Example')).toMatchObject({ cat: 'docs', status: ['info', 'To review'], go: { href: '/lead-pipeline/pat-abc?tab=assessment' } })
+  expect(by('Pat Example moved to Proposal')).toMatchObject({ sub: 'Example Ridge · Assessment → Proposal · by erica', cat: 'leads', prod: 'Catalyst', stage: 'proposal', go: { href: '/lead-pipeline/pat-abc' } })
+  expect(by('Assessment report ready for Pat Example')).toMatchObject({ cat: 'docs', status: ['warn', 'To review'], stage: 'assessment', go: { href: '/lead-pipeline/pat-abc?tab=assessment' } })
   expect(by('Meeting recap ready for Pat Example')).toMatchObject({ cat: 'deliverables', prod: 'Canvas', go: { href: 'https://legacy.example/dashboard/deliverables', out: true } })
   expect(by('Ad Strategist run did not finish').status).toEqual(['bad', 'Needs attention'])
   expect(by('Organic brief ready')).toMatchObject({ status: ['good', 'Approved'], go: { href: '/briefs?run=run1' } })

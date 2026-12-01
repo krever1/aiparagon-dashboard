@@ -9,7 +9,8 @@ import {
 } from 'lucide-react'
 import { ItemIcon } from '@/components/approvals/item-icon'
 import { useSkips } from '@/components/approvals/skips'
-import { Chip, StatusPill, type Tone, postSeen } from '@/components/approvals/status'
+import { StatusPill, postSeen } from '@/components/approvals/status'
+import { Chip, StageChip, TONE, type Tone, productTone } from '@/components/ui/tone'
 import { CallQuestion } from '@/components/catalyst/call-question'
 import { type Ask, StageQuestion, moveOnly, stillWriting } from '@/components/catalyst/stage-question'
 import { useNow } from '@/components/ui/clock'
@@ -53,15 +54,7 @@ const lead = 'mt-0.5 text-[13px] text-ink-3'
 const foot = 'flex flex-wrap items-center gap-2.5 border-t border-line px-5 py-3 text-[12.5px] text-ink-3 max-[640px]:px-4'
 const empty = 'px-5 py-5 text-[13.5px] text-ink-2 max-[640px]:px-4'
 const smallBtn = 'inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-line bg-panel px-2.5 py-1.5 text-[13px] font-semibold text-ink hover:border-line-2'
-const ICON_BOX: Record<Tone, string> = {
-  bad: 'bg-bad-soft text-bad',
-  warn: 'bg-warn-soft text-warn',
-  gold: 'bg-accent-soft text-accent-text',
-  info: 'bg-info-soft text-info',
-  good: 'bg-good-soft text-good',
-  purple: 'bg-purple-soft text-purple',
-  soft: 'bg-sunk text-ink-2',
-}
+const ICON_BOX: Record<Tone, string> = TONE
 const IconBox = ({ tone, children }: { tone: Tone; children: React.ReactNode }) => (
   <span aria-hidden="true" className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] ${ICON_BOX[tone]}`}>
     {children}
@@ -226,7 +219,7 @@ export function TodayView({ data, name }: { data: TodayData; name: string }) {
               if (task) setOpen({ kind: 'task', task })
             }}
           />
-          <FeedCard F={F} prefs={prefs} missing={data.missing} now={t} tz={tz} unreadOnly={unreadOnly} onUnreadOnly={setUnreadOnly} onRead={readUpdate} onAllRead={markAllRead} />
+          <FeedCard F={F} stages={data.stages} prefs={prefs} missing={data.missing} now={t} tz={tz} unreadOnly={unreadOnly} onUnreadOnly={setUnreadOnly} onRead={readUpdate} onAllRead={markAllRead} />
         </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[18px]">
           <QuickStart keys={quickKeys(prefs)} onOpen={(k) => setOpen({ kind: k } as Open)} onNewTask={() => setOpen({ kind: 'task', task: null })} onSave={saveQuick} />
@@ -330,7 +323,7 @@ function CatalystCard({ data, tz, onOpen }: { data: TodayData; tz: string | unde
           const t = itemText(x, data.stages, x.kind !== 'crm' ? usDayText(x.at, tz) : '')
           return (
             <li key={x.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md px-2.5 py-2 hover:bg-sunk/60" data-testid="inbox-item" data-key={x.key}>
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-sunk text-ink-2">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-info-soft text-info">
                 {x.kind === 'crm' ? <User size={17} aria-hidden="true" /> : <MessageSquare size={17} aria-hidden="true" />}
               </span>
               <span className="min-w-0 flex-[1_1_240px]">
@@ -388,6 +381,21 @@ function GoButton({ go, label, onClick, onTask }: { go: Go; label: string; onCli
   )
 }
 
+/** A row's line, its product (the last part) as a chip in the product's colour (v162). */
+function SubWithProduct({ sub }: { sub: string }) {
+  const parts = sub.split(' · ')
+  const last = parts[parts.length - 1] ?? ''
+  const tone = productTone(last)
+  if (tone === 'soft') return <span className="[overflow-wrap:anywhere]">{sub}</span>
+  const rest = parts.slice(0, -1).join(' · ')
+  return (
+    <>
+      {rest ? <span className="[overflow-wrap:anywhere]">{rest}</span> : null}
+      <Chip tone={tone}>{last}</Chip>
+    </>
+  )
+}
+
 function Attention({
   Q,
   error,
@@ -417,7 +425,7 @@ function Attention({
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12.5px] text-ink-3" data-testid="att-meta">
           {x.chip ? <Chip tone={x.chip.tone}>{x.chip.text}</Chip> : null}
           {x.status ? <StatusPill status={x.status} small /> : null}
-          <span className="[overflow-wrap:anywhere]">{x.sub}</span>
+          <SubWithProduct sub={x.sub} />
         </div>
       </div>
       <span className="max-[640px]:ml-[46px]">
@@ -563,7 +571,7 @@ function QuickStart({
           const I = QUICK_ICON[q.icon]
           const body = (
             <>
-              <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-panel text-accent-text">
+              <span className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] ${TONE[productTone(q.sub.split(' · ')[0])]}`} data-tone={productTone(q.sub.split(' · ')[0])}>
                 <I size={18} aria-hidden="true" />
               </span>
               <span className="min-w-0">
@@ -633,10 +641,10 @@ function Moves({ data, leads, now }: { data: TodayData; leads: HomeLead[]; now: 
                     <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-3">
                       {m.from ? (
                         <>
-                          <Chip tone="soft">{stageName(data.stages, m.from)}</Chip>→
+                          <StageChip small name={stageName(data.stages, m.from)} color={data.stages.find((x) => x.key === m.from)?.color} />→
                         </>
                       ) : null}
-                      <Chip tone="good">{stageName(data.stages, m.to)}</Chip>
+                      <StageChip small name={stageName(data.stages, m.to)} color={data.stages.find((x) => x.key === m.to)?.color} />
                     </span>
                   </span>
                   <span className="shrink-0 whitespace-nowrap text-[12px] text-ink-3">{agoShort(m.at, now)}</span>
@@ -660,7 +668,7 @@ function Moves({ data, leads, now }: { data: TodayData; leads: HomeLead[]; now: 
 
 // ---------- Recent agent runs (v154RunsHtml) ----------
 
-const RUN_PILL = { done: ['good', 'Done'], run: ['info', 'Running'], bad: ['bad', 'Needs attention'] } as const
+const RUN_PILL = { done: ['good', 'Done'], run: ['warn', 'Running'], bad: ['bad', 'Needs attention'] } as const
 
 function RunsCard({ R, now, tz }: { R: RunLine[]; now: number; tz: string | undefined }) {
   const n = runCounts(R)
@@ -687,7 +695,7 @@ function RunsCard({ R, now, tz }: { R: RunLine[]; now: number; tz: string | unde
             return (
               <li key={r.key} className="border-b border-line last:border-b-0">
                 <Link href={go.href} className="flex items-center gap-[11px] py-[11px] hover:bg-sunk/60" data-testid="run">
-                  <IconBox tone={r.st === 'bad' ? 'bad' : r.st === 'run' ? 'info' : 'good'}>{r.st === 'bad' ? <AlertTriangle size={16} /> : <Sparkles size={16} />}</IconBox>
+                  <IconBox tone={r.st === 'bad' ? 'bad' : r.st === 'run' ? 'warn' : 'good'}>{r.st === 'bad' ? <AlertTriangle size={16} /> : <Sparkles size={16} />}</IconBox>
                   <span className="min-w-0 grow">
                     <b className="block text-[14px] font-semibold text-ink">{r.name}</b>
                     <small className="block text-[12.5px] text-ink-3 [overflow-wrap:anywhere]">

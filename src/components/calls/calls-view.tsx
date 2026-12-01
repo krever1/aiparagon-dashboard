@@ -22,6 +22,7 @@ import { FathomKeyDialog, FathomSetup } from './fathom-key'
 import type { WriteRequest } from './post-call'
 import { useTz } from '@/components/ui/time-zone'
 import { partsIn } from '@/lib/tz'
+import { TONE, callTypeTone } from '@/components/ui/tone'
 
 // Calls (apRenderCalls and the rounds after it): the team's Fathom recordings, read live through n8n. The tab, the type
 // button, the open call and its section are the address's (?tab= ?type= ?call= ?seg=), so a link opens the same view.
@@ -468,7 +469,8 @@ export function CallsView({ data }: { data: CallsData }) {
                       <span className="mt-1 flex flex-wrap gap-1">
                         {r.type ? (
                           <span
-                            className={`rounded-full px-1.5 py-px text-[11.5px] font-semibold ${typeGuessed(r.meta, r.out) ? 'border border-dashed border-line-2 text-ink-2' : 'bg-sunk text-ink-2'}`}
+                            data-tone={callTypeTone(r.type)}
+                            className={`rounded-full px-1.5 py-px text-[11.5px] font-semibold ${TONE[callTypeTone(r.type)]} ${typeGuessed(r.meta, r.out) ? 'border border-dashed border-current' : ''}`}
                             title={typeGuessed(r.meta, r.out) ? 'Picked by the AI from the call. Pick a call type to set it.' : 'Call type'}
                           >
                             {typeShort(r.type, data.names)}

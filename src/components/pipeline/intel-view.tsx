@@ -195,7 +195,7 @@ export function IntelView({ data }: { data: IntelData }) {
             {s.tone ? (
               <span
                 aria-hidden="true"
-                className={`h-2 w-2 rounded-full ${s.tone === 'good' ? 'bg-good' : s.tone === 'bad' ? 'bg-bad' : 'animate-pulse bg-info'}`}
+                className={`h-2 w-2 rounded-full ${s.tone === 'good' ? 'bg-good' : s.tone === 'bad' ? 'bg-bad' : 'animate-pulse bg-warn'}`}
               />
             ) : null}
             {s.node}

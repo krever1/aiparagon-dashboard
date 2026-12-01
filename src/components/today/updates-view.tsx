@@ -48,6 +48,7 @@ export function UpdatesView({ data }: { data: TodayData }) {
       <FeedCard
         page
         F={F}
+        stages={data.stages}
         prefs={prefs}
         missing={data.missing}
         now={t}

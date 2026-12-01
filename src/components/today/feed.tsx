@@ -3,7 +3,7 @@
 import { useId, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, BookOpen, FileText, History, Megaphone, MessageSquare, PenLine, Radar, Rocket, Search, User, Users } from 'lucide-react'
-import { Chip } from '@/components/approvals/status'
+import { Chip, StageChip, TONE, productTone } from '@/components/ui/tone'
 import { toast } from '@/components/ui/toast'
 import {
   FEED_CATS, FEED_SHOWN, type FeedCat, type FeedIcon, type FeedItem, type Go, type HomePrefs, type QuickKey, agoShort, allRead, catName, dayLabel, isUnread, prefsOf,
@@ -70,7 +70,7 @@ const FEED_ICON: Record<FeedIcon, typeof Users> = {
 const card = 'min-w-0 overflow-hidden rounded-lg border border-line bg-panel shadow-card'
 const head = 'flex items-start gap-2.5 px-5 pb-2.5 pt-[18px] max-[640px]:px-4'
 const h2 = 'flex flex-wrap items-center gap-2 text-[17px] font-semibold text-ink'
-const count = 'rounded-full bg-sunk px-2 py-px text-[12px] font-medium text-ink-2'
+const count = 'rounded-full bg-info-soft px-2 py-px text-[12px] font-semibold text-info'
 const lead = 'mt-0.5 text-[13px] text-ink-3'
 const foot = 'flex flex-wrap items-center gap-2.5 border-t border-line px-5 py-3 text-[12.5px] text-ink-3 max-[640px]:px-4'
 const empty = 'px-5 py-5 text-[13.5px] text-ink-2 max-[640px]:px-4'
@@ -81,6 +81,7 @@ const empty = 'px-5 py-5 text-[13.5px] text-ink-2 max-[640px]:px-4'
  */
 export function FeedCard({
   F,
+  stages,
   prefs,
   missing,
   now,
@@ -92,6 +93,8 @@ export function FeedCard({
   onAllRead,
 }: {
   F: FeedItem[]
+  /** the board's stages: a move's or a document's stage as a chip in its colour */
+  stages: readonly { key: string; name: string; color?: string }[]
   prefs: HomePrefs
   missing: string[]
   now: number
@@ -119,7 +122,7 @@ export function FeedCard({
     if (days.length && days[days.length - 1].day === day) days[days.length - 1].items.push(i)
     else days.push({ day, items: [i] })
   }
-  const seg = (on: boolean) => `px-3 py-1.5 text-[12.5px] ${on ? 'bg-sunk font-semibold text-ink' : 'bg-panel text-ink-2 hover:text-ink'}`
+  const seg = (on: boolean) => `px-3 py-1.5 text-[12.5px] ${on ? 'bg-accent-soft font-semibold text-accent-text' : 'bg-panel text-ink-2 hover:text-ink'}`
   const rowCls = 'relative flex w-full items-start gap-3 border-b border-line px-5 py-[13px] text-left hover:bg-sunk max-[640px]:px-4'
   return (
     <section className={card} id={page ? undefined : 'today-feed'} aria-labelledby={hid} data-testid="feed">
@@ -190,17 +193,21 @@ export function FeedCard({
             {g.items.map((i) => {
               const un = isUnread(i, prefs)
               const I = FEED_ICON[i.icon]
+              // v162: each update in its product's colour; a stage in its own
+              const tone = productTone(i.prod)
+              const st = i.stage ? stages.find((x) => x.key === i.stage) : undefined
               const body = (
                 <>
                   {un ? <i role="img" aria-label="Unread" className="absolute left-2 top-6 h-1.5 w-1.5 rounded-full bg-info" /> : null}
-                  <span aria-hidden="true" className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] ${i.status?.[0] === 'bad' ? 'bg-bad-soft text-bad' : 'bg-info-soft text-info'}`}>
+                  <span aria-hidden="true" className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] ${i.status?.[0] === 'bad' ? TONE.bad : TONE[tone]}`}>
                     <I size={17} />
                   </span>
                   <span className="min-w-0 grow">
                     <b className={`block text-[14.5px] [overflow-wrap:anywhere] ${un ? 'font-semibold text-ink' : 'font-medium text-ink-2'}`}>{i.title}</b>
                     {i.sub ? <span className="mt-0.5 block text-[13px] text-ink-2 [overflow-wrap:anywhere]">{i.sub}</span> : null}
                     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                      <Chip tone="soft">{i.prod}</Chip>
+                      <Chip tone={tone}>{i.prod}</Chip>
+                      {st ? <StageChip small name={st.name} color={st.color} testid="update-stage" /> : null}
                       <Chip tone="soft">{catName(i.cat)}</Chip>
                       {i.status ? <Chip tone={i.status[0]}>{i.status[1]}</Chip> : null}
                     </span>

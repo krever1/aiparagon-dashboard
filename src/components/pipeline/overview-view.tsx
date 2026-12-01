@@ -229,7 +229,7 @@ function Agents({
             className="flex min-w-0 flex-col gap-1 rounded-md border border-line bg-panel p-3.5 text-left hover:border-line-2 hover:bg-sunk"
           >
             <span className="flex items-center gap-2">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-sunk text-ink-2">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-good-soft text-good">
                 <Icon name={TILE_ICON[t.slug] ?? 'overview'} size={17} />
               </span>
               <span className="min-w-0 grow truncate text-[14px] font-semibold text-ink">{t.name}</span>

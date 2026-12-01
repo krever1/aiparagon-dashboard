@@ -157,7 +157,7 @@ function PageRow({ p, data, onEdit, onAds }: { p: Page; data: LandingData; onEdi
   const N = nums(data.views, data.su, p.id, data.now)
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-panel px-3.5 py-3" data-testid="landing-row" data-id={p.id}>
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-sunk text-ink-2">
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${p.status === 'live' ? 'bg-good-soft text-good' : p.status === 'paused' ? 'bg-bad-soft text-bad' : 'bg-warn-soft text-warn'}`}>
         <LayoutTemplate size={19} aria-hidden="true" />
       </span>
       <div className="min-w-0 grow basis-[300px]">

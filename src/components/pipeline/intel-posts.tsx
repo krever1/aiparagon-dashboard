@@ -23,11 +23,11 @@ import { SaveButton, Trail, type TrailStep } from './trail'
 const OUT_TIP = 'Opens in the current dashboard'
 const legacy = (slug: string) => legacyUrl(LEGACY_DASHBOARD_URL, pageBySlug(slug))
 
-/** In the brief (gold) or Not used, with why on hover. */
+/** In the brief (green, as the list's column, v162) or Not used, with why on hover. */
 function CapTag({ p }: { p: PostView }) {
   if (p.cap !== 'in' && p.cap !== 'out') return null
   return (
-    <Tag gold={p.cap === 'in'} title={p.short || undefined}>
+    <Tag tone={p.cap === 'in' ? 'good' : undefined} title={p.short || undefined}>
       {p.cap === 'in' ? 'In the brief' : 'Not used'}
     </Tag>
   )

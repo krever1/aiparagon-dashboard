@@ -149,12 +149,14 @@ test('Needs your attention: overdue and due today first, then agent issues, the 
   await att.getByRole('button', { name: 'View all 18 items' }).click()
   await expect(rowsOf(page).locator('b')).toHaveText(ALL)
   const meta = rowsOf(page).getByTestId('att-meta')
-  await expect(meta.nth(0)).toHaveText('Overdue · ' + mdText(plusDays(TODAY, -1)) + 'Onboarding call with Ria · Catalyst')
-  await expect(meta.nth(1)).toHaveText('Overdue · ' + mdText(plusDays(TODAY, -2)) + 'Review Example LLC · Touchpoint')
-  await expect(meta.nth(2)).toHaveText('Due todayOnboarding call with Ria · QA Teammate · Catalyst')
+  await expect(meta.nth(0)).toHaveText('Overdue · ' + mdText(plusDays(TODAY, -1)) + 'Onboarding call with RiaCatalyst')
+  await expect(meta.nth(1)).toHaveText('Overdue · ' + mdText(plusDays(TODAY, -2)) + 'Review Example LLCTouchpoint')
+  await expect(meta.nth(2)).toHaveText('Due todayOnboarding call with Ria · QA TeammateCatalyst')
   await expect(meta.nth(3)).toContainText('Agent issue')
-  await expect(meta.nth(4)).toHaveText('Agent issueClaude did not answer · Catalyst')
-  await expect(meta.nth(5)).toHaveText('Agent issueLast ran 30 hours ago. It runs every 6 hours. · Catalyst')
+  await expect(meta.nth(4)).toHaveText('Agent issueClaude did not answerCatalyst')
+  await expect(meta.nth(5)).toHaveText('Agent issueLast ran 30 hours ago. It runs every 6 hours.Catalyst')
+  // v162: each row's product is a chip of its own, in the product's colour
+  await expect(meta.nth(0).locator('[data-tone="info"]', { hasText: 'Catalyst' })).toBeVisible()
   // the decisions: the kind first in its colour, then the status (v155)
   await expect(meta.nth(6)).toContainText('BriefNeeds review')
   await expect(meta.nth(6).locator('[data-tone]').first()).toHaveAttribute('data-tone', 'info')
@@ -164,9 +166,9 @@ test('Needs your attention: overdue and due today first, then agent issues, the 
   await expect(meta.nth(10).getByTestId('status')).toHaveText('Under review')
   await expect(meta.nth(10).getByTestId('status')).toHaveAttribute('title', /^Opened by erica on .+ at 11:00 AM$/)
   // a lead waiting on its next run has no status
-  await expect(meta.nth(14)).toHaveText('LeadClient review · Catalyst')
-  await expect(meta.nth(16)).toHaveText('Due ' + mdText(plusDays(TODAY, 3)) + 'Team task · Touchpoint')
-  await expect(meta.nth(17)).toHaveText('No due dateNew Example Partners · Touchpoint')
+  await expect(meta.nth(14)).toHaveText('LeadClient reviewCatalyst')
+  await expect(meta.nth(16)).toHaveText('Due ' + mdText(plusDays(TODAY, 3)) + 'Team taskTouchpoint')
+  await expect(meta.nth(17)).toHaveText('No due dateNew Example PartnersTouchpoint')
   await expect(att.getByRole('button', { name: 'Show fewer' })).toBeVisible()
 
   // where each opens
@@ -239,7 +241,8 @@ test('Latest updates: by day, newest first; opened or Mark all read, saved for t
   ])
   await expect(feed.getByTestId('feed-day').first()).toHaveText('Today')
   await expect(ups.nth(1)).toContainText('Review Example LLC · Proposal → Client review · by erica')
-  await expect(ups.nth(1)).toContainText('CatalystLead pipeline')
+  // v162: the product in its colour, then the stage it moved to in the stage's own, then the category
+  await expect(ups.nth(1)).toContainText('CatalystClient reviewLead pipeline')
   await expect(ups.nth(1)).toHaveAttribute('data-unread', 'true')
   await expect(ups.nth(1)).toHaveAttribute('href', /^\/lead-pipeline\/ria-review-[0-9a-f]{10}$/)
   await expect(ups.nth(2)).toContainText('Needs attention')
@@ -359,7 +362,7 @@ test('New task: saved for the team, on Today and on Tasks; done with Undo, then 
   expect(String(first.id)).toMatch(/^tt-/)
   expect((await items()).length).toBe(5)
   // on Today, due today
-  await expect(rowsOf(page).filter({ hasText: 'Call Ria about the pilot' }).getByTestId('att-meta')).toHaveText('Due todayReview Example LLC · Touchpoint')
+  await expect(rowsOf(page).filter({ hasText: 'Call Ria about the pilot' }).getByTestId('att-meta')).toHaveText('Due todayReview Example LLCTouchpoint')
   await expect(card(page, 'tiles').getByTestId('tile').nth(1)).toContainText('7Open tasks3 overdue · 2 due today')
 
   // on Tasks, above the post-call to-dos

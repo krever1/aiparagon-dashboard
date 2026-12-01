@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/toast'
 import { nameOf } from '@/lib/catalyst/setup'
 import { type Stage, firmTypeLabel, runLabel } from '@/lib/catalyst/stages'
 import { type LeadView, type PipelineData, type PipelineTab, hasDoc, leadHref, matchesSearch, pipelineTab, viewStage } from '@/lib/catalyst/view'
+import { StageChip } from '@/components/ui/tone'
 import { Banner, ErrorNotice, FitPill, StageDot, Tabs, plural } from './bits'
 import { useCheckBack } from './check-back'
 import { StageSetup, StagesEdit } from './setup-dialogs'
@@ -467,10 +468,7 @@ function LeadList({ leads, stages, q, setQ }: { leads: LeadView[]; stages: Stage
                     {l.firmType ? <small className="block text-[12.5px] text-ink-3">{l.firmType}</small> : null}
                   </td>
                   <td className="px-3 py-3 align-top">
-                    <span className="inline-flex items-center gap-2 text-ink">
-                      <StageDot color={s.color} />
-                      {s.name}
-                    </span>
+                    <StageChip small name={s.name} color={s.color} />
                     <small className="block text-[12.5px] text-ink-3">{plural(l.docCount, 'document')}</small>
                   </td>
                   {anyFit ? (

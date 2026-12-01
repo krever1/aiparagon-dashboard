@@ -165,7 +165,7 @@ export function TestingView({ data }: { data: TestingData }) {
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-ink-2" data-testid="testing-status" aria-label="Where it stands">
           {reading ? (
             <li className="flex items-center gap-2">
-              <i aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-info" />
+              <i aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-warn" />
               A strategy read is running
             </li>
           ) : null}

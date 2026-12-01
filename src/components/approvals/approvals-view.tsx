@@ -11,6 +11,8 @@ import { addSkips, removeSkips, useSkips } from '@/components/approvals/skips'
 import { publishCounts } from '@/components/shell/nav-counts'
 import { ErrorNotice } from '@/components/catalyst/bits'
 import { StatusPill, TONE, postSeen } from '@/components/approvals/status'
+import { productTone } from '@/components/ui/tone'
+import { KIND_PROD } from '@/lib/touchpoint/home'
 import { useNow } from '@/components/ui/clock'
 import { LocalDay, longText, timeText, useHydrated } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
@@ -439,6 +441,10 @@ function Row({
                 )}
               </span>
             ))}
+            {/* v162: the product it belongs to, in the product's colour */}
+            <span data-testid="prod" data-tone={productTone(KIND_PROD[x.kind])} className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${TONE[productTone(KIND_PROD[x.kind])]}`}>
+              {KIND_PROD[x.kind]}
+            </span>
           </span>
         ) : null}
       </div>

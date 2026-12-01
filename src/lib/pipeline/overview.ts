@@ -249,10 +249,11 @@ export type CampImage = { url: string; label: string; file: string }
 /** "All 3 approved", "1 of 3 approved" or "Waiting for approval", with its tone. */
 export function campStatus(images: CampImage[], fb: Record<string, string>): { tone: 'good' | 'warn' | 'info'; text: string } {
   const all = images.filter((i) => i.file)
-  if (!all.length) return { tone: 'info', text: 'Waiting for approval' }
+  // v162: anything still waiting for a person is amber
+  if (!all.length) return { tone: 'warn', text: 'Waiting for approval' }
   const ok = all.filter((i) => fb[i.file] === 'approved').length
   if (ok === all.length) return { tone: 'good', text: 'All ' + all.length + ' approved' }
-  return { tone: ok ? 'warn' : 'info', text: ok + ' of ' + all.length + ' approved' }
+  return { tone: 'warn', text: ok + ' of ' + all.length + ' approved' }
 }
 
 /** A campaign's kind, as Marketing Generation names it (V97_PK). */

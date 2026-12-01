@@ -291,7 +291,7 @@ export function AdsView({ data }: { data: AdsData }) {
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 rounded-full ${
-                  s.tone === 'good' ? 'bg-good' : s.tone === 'bad' ? 'bg-bad' : s.tone === 'warn' ? 'bg-warn' : 'animate-pulse bg-info'
+                  s.tone === 'good' ? 'bg-good' : s.tone === 'bad' ? 'bg-bad' : s.tone === 'warn' ? 'bg-warn' : 'animate-pulse bg-warn'
                 }`}
               />
             ) : null}

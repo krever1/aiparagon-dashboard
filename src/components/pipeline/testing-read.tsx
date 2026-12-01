@@ -136,7 +136,7 @@ function RecItem({ r, i, refs, onResults }: { r: Rec; i: number; refs: Record<st
       <div className="grid min-w-0 flex-1 gap-1.5">
         <span className="text-[15px] font-semibold text-ink">{r.title}</span>
         <span className="flex flex-wrap gap-1.5">
-          {r.priority ? <Tag gold={r.priority === 'now'}>{PRIORITY[r.priority] || r.priority}</Tag> : null}
+          {r.priority ? <Tag tone={r.priority === 'now' ? 'gold' : r.priority === 'next' ? 'info' : undefined}>{PRIORITY[r.priority] || r.priority}</Tag> : null}
           <Tag>{formatName(r.format)}</Tag>
         </span>
         {more ? (

@@ -16,7 +16,8 @@ import { useTz } from '@/components/ui/time-zone'
 const OFF = 'Could not reach the dashboard. Try again in a minute.'
 
 export const pagePill = (p: Pick<Page, 'status'>) =>
-  p.status === 'live' ? <Pill tone="good">Live</Pill> : p.status === 'paused' ? <Pill tone="warn">Paused</Pill> : <Pill tone="info">Draft</Pill>
+  // v162: live green, a draft amber (waiting), paused red (stopped)
+  p.status === 'live' ? <Pill tone="good">Live</Pill> : p.status === 'paused' ? <Pill tone="bad">Paused</Pill> : <Pill tone="warn">Draft</Pill>
 
 /** Copy a link (nwCopy). */
 export async function copyText(t: string) {

@@ -30,12 +30,13 @@ import { useTz } from '@/components/ui/time-zone'
 type Tab = HistKind | 'all'
 const PER = 12
 
+// each kind of row in a colour of its own (v162: the Intel Tracker's runs were grey)
 const TAG: Record<HistKind, string> = {
   upload: 'bg-info-soft text-info',
   brief: 'bg-accent-soft text-accent-text',
   copy: 'bg-warn-soft text-warn',
   funnel: 'bg-good-soft text-good',
-  intel: 'bg-sunk text-ink-2',
+  intel: 'bg-purple-soft text-purple',
 }
 
 const addressOf = (tab: Tab) => '/runs' + (tab === 'all' ? '' : '?tab=' + tab)
@@ -420,7 +421,7 @@ function RowBody({ r }: { r: HistRow }) {
     }
     return (
       <>
-        <span className={`mb-2 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${i.custom ? 'bg-accent-soft text-accent-text' : 'bg-sunk text-ink-2'}`}>
+        <span className={`mb-2 inline-block rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${i.custom ? 'bg-accent-soft text-accent-text' : 'bg-info-soft text-info'}`}>
           {i.custom ? 'Custom run' : 'Agent run'}
         </span>
         {i.bullets.length ? (

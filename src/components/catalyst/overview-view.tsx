@@ -12,6 +12,7 @@ import {
 import { Banner, ErrorNotice, StripTile, Tabs, initials, plural } from './bits'
 import { TypeSetup } from './setup-dialogs'
 import { useTz } from '@/components/ui/time-zone'
+import { StageChip, stageColor } from '@/components/ui/tone'
 
 /**
  * Catalyst's Overview: the meetings a client goes through and the prep for each, Client 360 (every client, the stage
@@ -167,7 +168,8 @@ export function OverviewView({ data }: { data: PipelineData }) {
                 <li key={s.key} data-s={s.key} className="grid grid-cols-[minmax(0,150px)_minmax(0,1fr)_auto] items-center gap-3 text-[14px]">
                   <span className="truncate text-ink">{s.short}</span>
                   <span aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-sunk">
-                    <span className="block h-full rounded-full bg-accent" style={{ width: pct + '%' }} />
+                    {/* v162: each stage's bar in the stage's own colour */}
+                    <span className="block h-full rounded-full" data-stage-bar={stageColor(s.color)} style={{ width: pct + '%', background: stageColor(s.color) }} />
                   </span>
                   <span className="tabular-nums text-ink-2">
                     {done}/{total}
@@ -235,17 +237,7 @@ function Client360({ leads, stages }: { leads: LeadView[]; stages: Stage[] }) {
                     {named && l.company ? <span className="font-medium text-ink-3"> · {l.company}</span> : null}
                   </b>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {st ? (
-                      <span
-                        data-testid="stage-chip"
-                        title="The stage this client is in"
-                        className="inline-flex max-w-full items-center gap-1.5 rounded-[7px] px-2.5 py-[3px] text-[12px] font-semibold [overflow-wrap:anywhere]"
-                        style={{ background: c + '1f', color: `color-mix(in srgb, ${c} 72%, #000)` }}
-                      >
-                        <i aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: c }} />
-                        {st.name}
-                      </span>
-                    ) : null}
+                    {st ? <StageChip name={st.name} color={c} title="The stage this client is in" /> : null}
                     {at ? (
                       <span data-testid="last-updated" className="inline-flex items-center rounded-[7px] bg-info-soft px-2.5 py-[3px] text-[12px] font-semibold text-info">
                         Last updated&nbsp;

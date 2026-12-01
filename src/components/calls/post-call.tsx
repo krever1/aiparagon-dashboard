@@ -9,6 +9,7 @@ import { type CallRow, type Task, deliverableOf, guestsOf, tasksText, typeLabel 
 import { SlackShare, TypeOptions } from './call-dialogs'
 import { useTypeNames } from './names'
 import { MiniMd } from './mini-md'
+import { TONE, callTypeTone } from '@/components/ui/tone'
 
 // A call's post-call actions (apCxPostPaint): a summary, next steps, the deliverable its call type calls for and a
 // follow-up email, written by Meetings · Post-call Actions. They stay here, and can go to Slack or HubSpot.
@@ -159,7 +160,7 @@ export function PostCall({
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            {row.type ? <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[12.5px] font-semibold text-accent-text">{typeLabel(row.type, names)}</span> : null}
+            {row.type ? <span data-tone={callTypeTone(row.type)} className={`rounded-full px-2.5 py-1 text-[12.5px] font-semibold ${TONE[callTypeTone(row.type)]}`}>{typeLabel(row.type, names)}</span> : null}
             <span className="text-[13.5px] text-ink-2">
               Written <Ago iso={o.created_at} />
               {o.source === 'auto' ? ' automatically' : o.created_by ? ' by ' + o.created_by.split('@')[0] : ''}

@@ -82,14 +82,14 @@ export function LiveTag({ a, tz, stoppedDay }: { a: AdView; tz: string | undefin
   if (a.live === 'stopped')
     return (
       <span title="Not running when it was last pulled">
-        <Pill>{stoppedDay && a.lastSeen ? 'Stopped ' + dayText(a.lastSeen + 'T12:00:00Z', tz) : 'Stopped'}</Pill>
+        <Pill tone="bad">{stoppedDay && a.lastSeen ? 'Stopped ' + dayText(a.lastSeen + 'T12:00:00Z', tz) : 'Stopped'}</Pill>
       </span>
     )
   if (a.live === 'unknown') {
     const d = a.lastSeen ? dayText(a.lastSeen + 'T12:00:00Z', tz) : ''
     return (
       <span title={'No pull has checked it since ' + (d || 'it was found')}>
-        <Pill>{d ? 'Last seen ' + d : 'Not checked yet'}</Pill>
+        <Pill tone="warn">{d ? 'Last seen ' + d : 'Not checked yet'}</Pill>
       </span>
     )
   }
@@ -108,10 +108,10 @@ export function StateRow({ a, tz }: { a: AdView; tz: string | undefined }) {
       ) : (
         <>
           {a.pend ? <Pill tone="warn">Not read yet</Pill> : null}
-          <Tag gold>{a.sw ? 'From Notion' : 'Uploaded'}</Tag>
+          <Tag tone="info">{a.sw ? 'From Notion' : 'Uploaded'}</Tag>
         </>
       )}
-      {!a.inBrief ? <Pill>Left out of briefs</Pill> : null}
+      {!a.inBrief ? <Pill tone="warn">Left out of briefs</Pill> : null}
     </span>
   )
 }

@@ -71,7 +71,8 @@ test('everything waiting: the tabs, the counts and what each row says', async ({
   await expect(row(page, ADS)).toContainText('Onboarding should take days, not weeks')
   await expect(row(page, ADS)).toContainText('20 days old')
   await expect(row(page, R(1)).locator('b').first()).toHaveText('Reply to Northwind Advisors')
-  await expect(row(page, R(1))).toContainText('ReplyLinkedIn' + long(rows.engagement_drafts[0].created_at))
+  // v162: the product last among the tags, in its colour
+  await expect(row(page, R(1))).toContainText('ReplyLinkedInPipeline' + long(rows.engagement_drafts[0].created_at))
   await expect(row(page, R(2)).locator('b').first()).toHaveText('Quote post on Sample Peak Partners')
   await expect(row(page, R(1)).getByRole('button', { name: 'Review' })).toBeVisible()
 
@@ -366,7 +367,7 @@ test('failed requests, ad images and content drafts: their tabs, rows and where 
   const failed = row(page, 'req:' + RQ(1))
   await expect(failed.locator('b').first()).toHaveText('LinkedIn post from the webinar did not finish')
   await expect(failed).toContainText('The transcript could not be read.')
-  await expect(failed).toContainText('FailedContent Transformation' + long(b.content_requests[0].created_at))
+  await expect(failed).toContainText('FailedContent TransformationPipeline' + long(b.content_requests[0].created_at))
   // a request that failed has no review status
   await expect(failed.getByTestId('status')).toHaveCount(0)
   // made from the team's own material: it opens on Content Transformation's Drafts, where Try again is

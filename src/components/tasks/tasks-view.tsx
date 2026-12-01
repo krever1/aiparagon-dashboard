@@ -9,7 +9,8 @@ import { EditDetails, NewTypeDialog, TypeOptions } from '@/components/calls/call
 import { FoldersTypes } from '@/components/calls/folders-types'
 import { TypeNamesProvider } from '@/components/calls/names'
 import { ErrorNotice } from '@/components/catalyst/bits'
-import { LocalUsDate, dueText } from '@/components/ui/local-date'
+import { useNow } from '@/components/ui/clock'
+import { LocalUsDate, dueText, useTz } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import {
   type CallRow, type FtCall, type Task, type TypeNames, callsByFolder, catLabel, fathomLink, filedFolder, folderChoices, isOutside, keptAfterDelete, leadOf, tagChoices,
@@ -19,6 +20,7 @@ import { AsanaSend } from './asana-send'
 import { NotionSend } from './notion-send'
 import { type TaskCard, openOf, shownCat, taskButtons, taskFolders } from '@/lib/catalyst/tasks'
 import type { TasksData } from '@/lib/catalyst/tasks-load'
+import { ymdOf } from '@/lib/touchpoint/home'
 
 // Tasks' post-call to-dos (apTkHtml as v121 redefined it): the next steps written after each recorded call, filed by
 // client. Tick them off, set each call's type, change its people and client, or open the call on Calls. The type button
@@ -80,6 +82,9 @@ function subscribeShut(l: () => void) {
 const ghost = 'inline-flex items-center gap-1.5 rounded-sm border border-line bg-panel px-3 py-1.5 text-[13.5px] font-semibold text-ink hover:border-line-2'
 
 /** Edit details needs a call: a call Fathom did not list is what its post-call actions say (apCxEdit). */
+/** A due date's colour against today (both YYYY-MM-DD): red when it has passed, amber today. */
+const dueTone = (due: string, today: string) => (!/^\d{4}-\d{2}-\d{2}$/.test(due) || today < '2000' ? '' : due < today ? 'font-semibold text-bad' : due === today ? 'font-semibold text-warn' : '')
+
 function rowOf(c: TaskCard): CallRow {
   const call: FtCall = c.call ?? {
     id: c.id, title: c.out.call_title || 'Call', start: c.out.call_start, end: '', shareUrl: '', url: '', recordedBy: null, invitees: [], summary: '', actions: [],
@@ -272,7 +277,7 @@ export function TasksView({ data }: { data: TasksData }) {
           <button type="button" className={ghost} onClick={() => setManage(true)}>
             Folders and types
           </button>
-          <span className="rounded-full bg-sunk px-2.5 py-1 text-[13px] font-semibold text-ink-2" data-testid="open-count">
+          <span className="rounded-full bg-warn-soft px-2.5 py-1 text-[13px] font-semibold text-warn" data-testid="open-count">
             {open} open
           </span>
         </span>
@@ -395,6 +400,8 @@ function TaskCallCard({
   shut: boolean
   onFold: () => void
 }) {
+  // v162: a due date says how it stands: red once it has passed, amber today (the person's own day)
+  const today = ymdOf(useNow(0), useTz())
   const set = card.meta?.meeting_type ?? ''
   const people = card.people
   const named = people.some((p) => p.name || p.email)
@@ -479,7 +486,19 @@ function TaskCallCard({
               <span className="min-w-0">
                 <span className={t.done ? 'text-ink-3 line-through' : ''}>{t.text}</span>
                 {t.owner || t.due || t.why ? (
-                  <small className="block text-[12.5px] text-ink-3">{[t.owner, t.due ? 'due ' + dueText(t.due) : '', t.why].filter(Boolean).join(' · ')}</small>
+                  <small className="block text-[12.5px] text-ink-3">
+                    {[t.owner, t.due ? 'due ' + dueText(t.due) : '', t.why]
+                      .filter(Boolean)
+                      .map((x, i, all) => {
+                        const due = t.due && x === 'due ' + dueText(t.due) && !t.done ? dueTone(t.due.slice(0, 10), today) : ''
+                        return (
+                          <span key={i}>
+                            {due ? <span className={due} data-testid="task-due">{x}</span> : x}
+                            {i < all.length - 1 ? ' · ' : ''}
+                          </span>
+                        )
+                      })}
+                  </small>
                 ) : null}
               </span>
             </label>
