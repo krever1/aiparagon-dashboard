@@ -11,7 +11,7 @@ import { notionDatabases } from '@/app/(app)/tasks/actions'
 import { AsanaDialog } from '@/components/tasks/asana-send'
 import { NotionDialog, entryTitle } from '@/components/tasks/notion-send'
 import { Dialog } from '@/components/ui/dialog'
-import { LocalDay, usDateText, useHydrated } from '@/components/ui/local-date'
+import { LocalDay, usDateText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { SUPABASE_ANON_KEY } from '@/lib/config'
 import { MAX_UPLOAD } from '@/lib/catalyst/files'
@@ -23,6 +23,7 @@ import {
 import { plural } from './bits'
 import { WsPreview, WsSuggest } from './ws-preview'
 import { typeLabel } from '@/lib/catalyst/calls'
+import { useTz } from '@/components/ui/time-zone'
 
 type Found = Extract<LeadPageData, { found: true }>
 type Msg = { text: string; bad?: boolean } | null
@@ -37,10 +38,9 @@ const fail = { ok: false as const, error: 'Could not reach the dashboard. Try ag
 
 /** A call's date, as a small calendar page: the month and the day, in the viewer's zone once the page is in it. */
 function DateBlock({ at }: { at: string }) {
-  const h = useHydrated()
   const d = new Date(at)
   const ok = !Number.isNaN(d.getTime())
-  const tz = h ? undefined : 'UTC'
+  const tz = useTz()
   return (
     <span aria-hidden="true" className="flex h-10 w-9 shrink-0 flex-col items-center justify-center rounded-md bg-sunk">
       <small className="text-[9px] uppercase text-ink-3">{ok ? d.toLocaleDateString('en-US', { month: 'short', timeZone: tz }) : ''}</small>
@@ -119,7 +119,7 @@ export function Workspace({
   const [open, setOpen] = useState<string | null>(null)
   const [suggest, setSuggest] = useState(false)
   const search = useRef<HTMLInputElement>(null)
-  const hydrated = useHydrated()
+  const zone = useTz()
 
   // "/" puts the cursor in the workspace search (not while typing, nor with a window open)
   useEffect(() => {
@@ -249,7 +249,7 @@ export function Workspace({
             <span
               key={x.to}
               data-testid="ws-sent"
-              title={'Sent to ' + x.to + ' on ' + usDateText(x.at, hydrated ? undefined : 'UTC')}
+              title={'Sent to ' + x.to + ' on ' + usDateText(x.at, zone)}
               className="max-w-full truncate whitespace-nowrap rounded-full bg-accent-soft px-2 text-[12px] text-accent-text"
             >
               In {x.to} · {x.name}
@@ -516,7 +516,7 @@ export function Workspace({
             docAt: docAt,
             current: cur,
             typeName: (t) => typeLabel(t, data.typeNames),
-            day: (iso) => usDateText(iso, hydrated ? undefined : 'UTC'),
+            day: (iso) => usDateText(iso, zone),
           }}
           onClose={() => setSuggest(false)}
           onDone={(ws) => {
@@ -589,7 +589,7 @@ export function Workspace({
             editable: true,
             on: true,
             due: '',
-            notes: asanaNotes(i, client, fname(i.folder), usDateText(i.at)),
+            notes: asanaNotes(i, client, fname(i.folder), usDateText(i.at, zone)),
           }))}
           nothing="Tick at least one item, with a name."
           onSent={async (x) => {

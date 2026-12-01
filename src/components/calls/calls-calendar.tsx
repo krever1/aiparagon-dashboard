@@ -2,28 +2,31 @@
 
 import { useState } from 'react'
 import { useNow } from '@/components/ui/clock'
-import { useHydrated } from '@/components/ui/local-date'
+import { useHydrated, useTz } from '@/components/ui/local-date'
 import { type CallRow, ftGuests, minutesOf } from '@/lib/catalyst/calls'
+import { ymdOf } from '@/lib/touchpoint/home'
 
 // Calls' Calendar tab (v144Cal): a month at a time, weeks from Monday, today marked, each day with how many recordings it
 // has and the first ones. A click on a day lists that day's calls beside the month, and a call opens on the All tab.
-// Older months read older pages from Fathom (Load older calls) as they are asked for. Days are the viewer's own, so the
-// month is drawn once the page is in the browser.
+// Older months read older pages from Fathom (Load older calls) as they are asked for. Days are the person's own (v160:
+// their time zone, else this computer's), so the month is drawn once the page is in the browser.
 
-const pad = (n: number) => String(n).padStart(2, '0')
-/** "2026-11-25", in the viewer's time zone. */
-export const ymd = (d: Date) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
-const dayOf = (iso: string) => {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '' : ymd(d)
+/** "2026-11-25" from a calendar day (month 0 to 11; days past the month's end roll over). */
+const ymdFrom = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10)
+/** "2026-11-25": the day a call falls on, in the zone. */
+const dayOf = (iso: string, tz?: string) => {
+  const t = Date.parse(iso)
+  return Number.isFinite(t) ? ymdOf(t, tz) : ''
 }
-const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+const timeOf = (iso: string, tz?: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz })
+/** A calendar day's own words ("Tuesday, November 25"), whatever the zone. */
+const dayWords = (k: string, o: Intl.DateTimeFormatOptions) => new Date(k + 'T12:00:00Z').toLocaleDateString('en-US', { ...o, timeZone: 'UTC' })
 const btn = 'rounded-sm border border-line bg-panel px-2.5 py-1 text-[13px] font-semibold text-ink hover:border-line-2 disabled:opacity-50'
 
 /** The oldest day among the calls. */
-export const oldestDay = (rows: { call: { start: string } }[]) =>
+export const oldestDay = (rows: { call: { start: string } }[], tz?: string) =>
   rows.reduce((o, r) => {
-    const k = dayOf(r.call.start)
+    const k = dayOf(r.call.start, tz)
     return k && (!o || k < o) ? k : o
   }, '')
 
@@ -53,34 +56,33 @@ export function CallsCalendar({
 }
 
 function Month({ rows, more, onMore, onOpen }: { rows: CallRow[]; more: boolean; onMore: (until: string) => Promise<void>; onOpen: (id: string) => void }) {
-  const now = new Date(useNow(0))
+  const tz = useTz()
+  const today = ymdOf(useNow(0), tz)
+  const [ty, tm] = [Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1]
   const [cal, setCal] = useState<{ y: number; m: number; day: string | null }>(() => {
-    const s = rows[0] ? new Date(rows[0].call.start) : now
-    const d = Number.isNaN(s.getTime()) ? now : s
-    return { y: d.getFullYear(), m: d.getMonth(), day: null }
+    const k = (rows[0] && dayOf(rows[0].call.start, tz)) || today
+    return { y: Number(k.slice(0, 4)), m: Number(k.slice(5, 7)) - 1, day: null }
   })
   const [busy, setBusy] = useState(false)
 
   const byDay: Record<string, CallRow[]> = {}
   for (const r of rows) {
-    const k = dayOf(r.call.start)
+    const k = dayOf(r.call.start, tz)
     if (k) (byDay[k] ??= []).push(r)
   }
   for (const k of Object.keys(byDay)) byDay[k].sort((a, b) => a.call.start.localeCompare(b.call.start))
-  const first = new Date(cal.y, cal.m, 1)
-  const days = new Date(cal.y, cal.m + 1, 0).getDate()
-  const lead = (first.getDay() + 6) % 7
-  const today = ymd(now)
-  const label = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-  const monthStart = ymd(first)
+  const monthStart = ymdFrom(cal.y, cal.m, 1)
+  const days = Number(ymdFrom(cal.y, cal.m + 1, 0).slice(8, 10))
+  const lead = (new Date(monthStart + 'T12:00:00Z').getUTCDay() + 6) % 7
+  const label = dayWords(monthStart, { month: 'long', year: 'numeric' })
   const ym = monthStart.slice(0, 7)
-  const oldest = oldestDay(rows)
+  const oldest = oldestDay(rows, tz)
   const showMore = more && (!oldest || oldest > monthStart)
   const inMonth = Object.keys(byDay).filter((k) => k.slice(0, 7) === ym).sort()
   const n = inMonth.reduce((a, k) => a + byDay[k].length, 0)
   // the day picked: the one asked for in this month, else today when it has calls, else the last day with calls
   const day = cal.day && cal.day.slice(0, 7) === ym ? cal.day : inMonth.includes(today) ? today : (inMonth[inMonth.length - 1] ?? '')
-  const lastMonth = cal.y > now.getFullYear() || (cal.y === now.getFullYear() && cal.m >= now.getMonth())
+  const lastMonth = cal.y > ty || (cal.y === ty && cal.m >= tm)
 
   const go = (step: number) => {
     let m = cal.m + step
@@ -104,11 +106,10 @@ function Month({ rows, more, onMore, onOpen }: { rows: CallRow[]; more: boolean;
   const cells: React.ReactNode[] = []
   for (let i = 0; i < lead; i++) cells.push(<div key={'pad' + i} aria-hidden="true" />)
   for (let d = 1; d <= days; d++) {
-    const date = new Date(cal.y, cal.m, d)
-    const k = ymd(date)
+    const k = ymdFrom(cal.y, cal.m, d)
     const L = byDay[k] ?? []
     const on = k === day
-    const aria = date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + (L.length ? ', ' + L.length + ' call' + (L.length === 1 ? '' : 's') : ', no calls')
+    const aria = dayWords(k, { weekday: 'long', month: 'long', day: 'numeric' }) + (L.length ? ', ' + L.length + ' call' + (L.length === 1 ? '' : 's') : ', no calls')
     cells.push(
       <button
         key={k}
@@ -125,7 +126,7 @@ function Month({ rows, more, onMore, onOpen }: { rows: CallRow[]; more: boolean;
         <span className={`self-start text-[12.5px] font-semibold ${k === today ? 'rounded-full bg-action px-1.5 text-action-ink' : 'text-ink'}`}>{d}</span>
         {L.slice(0, 2).map((r) => (
           <span key={r.call.id} className={`hidden truncate rounded-[4px] px-1 py-px text-[11.5px] leading-snug text-ink sm:block ${r.call.external ? 'bg-accent-soft' : 'bg-info-soft'}`}>
-            {timeOf(r.call.start) + ' ' + r.title}
+            {timeOf(r.call.start, tz) + ' ' + r.title}
           </span>
         ))}
         {L.length > 2 ? <span className="hidden text-[11px] text-ink-3 sm:block">+{L.length - 2} more</span> : null}
@@ -134,7 +135,7 @@ function Month({ rows, more, onMore, onOpen }: { rows: CallRow[]; more: boolean;
     )
   }
   const dayRows = day ? (byDay[day] ?? []) : []
-  const dayHead = day ? new Date(day + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''
+  const dayHead = day ? dayWords(day, { weekday: 'long', month: 'long', day: 'numeric' }) : ''
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 min-[1001px]:grid-cols-[minmax(0,1fr)_300px]" data-testid="calls-calendar">
@@ -150,7 +151,7 @@ function Month({ rows, more, onMore, onOpen }: { rows: CallRow[]; more: boolean;
           <span className="ml-auto text-[12.5px] text-ink-3" data-testid="cal-count">
             {n} call{n === 1 ? '' : 's'}
           </span>
-          <button type="button" className={btn} onClick={() => setCal({ y: now.getFullYear(), m: now.getMonth(), day: today })}>
+          <button type="button" className={btn} onClick={() => setCal({ y: ty, m: tm, day: today })}>
             Today
           </button>
         </div>
@@ -193,7 +194,7 @@ function Month({ rows, more, onMore, onOpen }: { rows: CallRow[]; more: boolean;
                           {r.title}
                           {r.call.external ? <span className="rounded-full bg-accent-soft px-1.5 py-px text-[11px] font-semibold text-accent-text">Client</span> : null}
                         </b>
-                        <small className="text-[12px] text-ink-3">{timeOf(r.call.start) + (m ? ' · ' + m + ' min' : '') + ' · ' + r.folder}</small>
+                        <small className="text-[12px] text-ink-3">{timeOf(r.call.start, tz) + (m ? ' · ' + m + ' min' : '') + ' · ' + r.folder}</small>
                         {g.length ? (
                           <small className="text-[12px] text-ink-3">
                             {g

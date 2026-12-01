@@ -1,6 +1,8 @@
 import 'server-only'
 import { type Seen, seenOf } from '@/lib/touchpoint/seen'
 import { createClient } from '@/lib/supabase/server'
+import { validZone } from '@/lib/tz'
+import { savedTimeZone } from '@/lib/tz-load'
 import { type SnapItem, adFallback, clip, snapItems, tidy, tldr } from '@/lib/touchpoint/approvals'
 import { type Ad, type Cand, type Source, adOf, adSources, hookSource, idsOf, runDateOf } from './ads'
 import {
@@ -252,7 +254,7 @@ export async function loadBriefs(tab: Tab, asked: string | null, now = Date.now(
     const compName: Record<string, string> = {}
     for (const c of rowsOf(co).map(competitorOf)) compName[c.id] = c.name
     const removed = new Set(review?.removed ?? [])
-    const posts = postsOf(rowsOf(it), compName, o)
+    const posts = postsOf(rowsOf(it), compName, o, validZone(await savedTimeZone()) ?? 'UTC')
     const kept = posts.filter((p) => !removed.has(p.url))
     const items = orgFive(snaps[o.run_id], str(o.content_md), !!review?.hidden.includes('five'))
     const r0 = rowsOf(rn)[0]

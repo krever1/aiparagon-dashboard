@@ -10,6 +10,7 @@ import {
   tokenCreate, tokenSetup,
 } from '@/lib/asana-browser'
 import type { Task } from '@/lib/catalyst/calls'
+import { useTz } from '@/components/ui/time-zone'
 
 // Send to Asana (v143's apCxAsana and apCxAsanaSend, v151Asana and v151AsanaSend for the client workspace): the project
 // (the one used last), an assignee from the Asana workspace, and each picked row's name, due date and description, then
@@ -463,9 +464,9 @@ export function AsanaDialog({
 }
 
 /** A task's description (apCxAsanaSend's noteOf): the call, the owner, why, the recording. */
-export function taskNotes(t: Pick<Task, 'owner' | 'why'>, call: string, start: string, recording: string): string {
+export function taskNotes(t: Pick<Task, 'owner' | 'why'>, call: string, start: string, recording: string, timeZone?: string): string {
   return [
-    'From the call “' + (call || 'the call') + '”' + (start ? ' on ' + usDateText(start) : ''),
+    'From the call “' + (call || 'the call') + '”' + (start ? ' on ' + usDateText(start, timeZone) : ''),
     t.owner ? 'Owner: ' + t.owner : '',
     t.why ? 'Why: ' + t.why : '',
     recording ? 'Recording: ' + recording : '',
@@ -496,6 +497,7 @@ export function AsanaSend({
   onDone: () => void
   onClose: () => void
 }) {
+  const zone = useTz()
   return (
     <AsanaDialog
       title="Send tasks to Asana"
@@ -507,7 +509,7 @@ export function AsanaSend({
           title: t.text,
           on: only.length ? only.includes(t.id) : !t.done,
           due: t.due,
-          notes: taskNotes(t, call, start, recording),
+          notes: taskNotes(t, call, start, recording, zone),
         }))}
       nothing="Tick at least one task."
       onSent={async (x) => {

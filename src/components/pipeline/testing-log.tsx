@@ -6,6 +6,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { toast } from '@/components/ui/toast'
 import { type Kind, type NumKey, type Result, PLATFORMS, boxesFor, clip, dayText, noDash, pickOf } from '@/lib/pipeline/ad-testing'
 import { btn, inputCls, primary } from './bits'
+import { useTz } from '@/components/ui/time-zone'
 
 // Log a result (v98ResOpen with v106's qualified leads and booked calls, and the clients won and revenue the Ad
 // Testing page added): an organic post or an ad, the piece it was (a campaign and which of its ads, a draft or a
@@ -42,6 +43,7 @@ export function LogDialog({ result: r, onClose, onSaved }: { result: Result | nu
   )
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const zone = useTz()
   const first = useRef<HTMLSelectElement>(null)
   const firstNum = useRef<HTMLInputElement>(null)
 
@@ -174,7 +176,7 @@ export function LogDialog({ result: r, onClose, onSaved }: { result: Result | nu
               <optgroup label="Campaigns from Marketing Generation">
                 {choices.camps.map((c) => (
                   <option key={c.runId} value={'c:' + c.runId}>
-                    {'Campaign · ' + dayText(c.createdAt, true) + (c.offer ? ' · ' + c.offer : '')}
+                    {'Campaign · ' + dayText(c.createdAt, true, zone) + (c.offer ? ' · ' + c.offer : '')}
                   </option>
                 ))}
               </optgroup>
@@ -183,7 +185,7 @@ export function LogDialog({ result: r, onClose, onSaved }: { result: Result | nu
               <optgroup label="Drafts">
                 {choices.drafts.map((d) => (
                   <option key={d.id} value={'d:' + d.id}>
-                    {clip(noDash(d.title || 'Untitled draft'), 70) + ' · ' + dayText(d.createdAt)}
+                    {clip(noDash(d.title || 'Untitled draft'), 70) + ' · ' + dayText(d.createdAt, false, zone)}
                   </option>
                 ))}
               </optgroup>

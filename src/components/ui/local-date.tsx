@@ -1,18 +1,14 @@
 'use client'
 
-import { useSyncExternalStore } from 'react'
 import { agoText } from '@/lib/catalyst/calls'
+import { useHydrated } from './hydrated'
+import { useTz } from './time-zone'
 
-const noop = () => () => {}
+export { useHydrated } from './hydrated'
+export { useTz } from './time-zone'
 
-/**
- * True in the browser once the page has hydrated, false while the server renders. Dates are shown in the viewer's
- * own time zone, as the current dashboard does; the server (UTC) draws them in UTC first, and the browser redraws
- * them in its own zone, with no hydration mismatch.
- */
-export function useHydrated(): boolean {
-  return useSyncExternalStore(noop, () => true, () => false)
-}
+// Dates in the person's own time zone (v160: useTz), else the viewer's computer's. With no zone saved the server
+// (UTC) draws them in UTC first and the browser redraws them in its own zone, with no hydration mismatch.
 
 function parse(iso: string | null | undefined): Date | null {
   if (!iso) return null
@@ -54,8 +50,7 @@ export function longText(iso: string | null | undefined, timeZone?: string): str
 }
 
 export function LocalDay({ iso, className }: { iso: string | null | undefined; className?: string }) {
-  const hydrated = useHydrated()
-  const text = dayText(iso, hydrated ? undefined : 'UTC')
+  const text = dayText(iso, useTz())
   if (!text) return null
   return (
     <time dateTime={iso ?? undefined} className={className}>
@@ -65,8 +60,7 @@ export function LocalDay({ iso, className }: { iso: string | null | undefined; c
 }
 
 export function LocalDate({ iso, className }: { iso: string | null | undefined; className?: string }) {
-  const hydrated = useHydrated()
-  const text = dateText(iso, hydrated ? undefined : 'UTC')
+  const text = dateText(iso, useTz())
   if (!text) return null
   return (
     <time dateTime={iso ?? undefined} className={className}>
@@ -85,8 +79,7 @@ export function dateTimeText(iso: string | null | undefined, timeZone?: string):
 }
 
 export function LocalDateTime({ iso, className }: { iso: string | null | undefined; className?: string }) {
-  const hydrated = useHydrated()
-  const text = dateTimeText(iso, hydrated ? undefined : 'UTC')
+  const text = dateTimeText(iso, useTz())
   if (!text) return null
   return (
     <time dateTime={iso ?? undefined} className={className}>
@@ -106,8 +99,7 @@ export function usDayText(iso: string | null | undefined, timeZone?: string): st
 }
 
 export function LocalUsDay({ iso }: { iso: string | null | undefined }) {
-  const hydrated = useHydrated()
-  const text = usDayText(iso, hydrated ? undefined : 'UTC')
+  const text = usDayText(iso, useTz())
   return text ? <time dateTime={iso ?? undefined}>{text}</time> : null
 }
 
@@ -125,8 +117,7 @@ export function callWhenText(iso: string | null | undefined, timeZone?: string):
 }
 
 export function LocalCallWhen({ iso }: { iso: string | null | undefined }) {
-  const hydrated = useHydrated()
-  const text = callWhenText(iso, hydrated ? undefined : 'UTC')
+  const text = callWhenText(iso, useTz())
   return text ? <time dateTime={iso ?? undefined}>{text}</time> : null
 }
 
@@ -146,14 +137,14 @@ export function dueText(v: string): string {
 
 /** "Nov 4, 2026" in the viewer's own time zone (apCxDay), UTC while the server draws it. */
 export function LocalUsDate({ iso }: { iso: string | null | undefined }) {
-  const hydrated = useHydrated()
-  const text = usDateText(iso, hydrated ? undefined : 'UTC')
+  const text = usDateText(iso, useTz())
   return text ? <time dateTime={iso ?? undefined}>{text}</time> : null
 }
 
 /** "3h ago" in the browser (the current dashboard's apAgo); the day while the server draws the page. */
 export function Ago({ iso }: { iso: string | null | undefined }) {
   const hydrated = useHydrated()
+  const tz = useTz()
   if (!iso) return null
-  return <time dateTime={iso}>{hydrated ? agoText(iso) : usDateText(iso, 'UTC')}</time>
+  return <time dateTime={iso}>{hydrated ? agoText(iso) : usDateText(iso, tz)}</time>
 }

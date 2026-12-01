@@ -7,7 +7,6 @@ import { ArrowRight, ArrowUpRight, BarChart3, Download, Layers, Plus, RefreshCw,
 import { syncNow, syncStatus } from '@/app/(app)/ad-testing/actions'
 import { ErrorNotice, StripTile, Tabs } from '@/components/catalyst/bits'
 import { Dialog } from '@/components/ui/dialog'
-import { useHydrated } from '@/components/ui/local-date'
 import { useNow } from '@/components/ui/clock'
 import { toast } from '@/components/ui/toast'
 import {
@@ -21,6 +20,7 @@ import { ImportDialog } from './testing-import'
 import { LogDialog, removeResult } from './testing-log'
 import { ReadTab, useStrategyRun } from './testing-read'
 import { dayShort } from '@/lib/pipeline/strategy'
+import { useTz } from '@/components/ui/time-zone'
 
 // The Ad Testing page (NW_PAGES['e3.testing'] with v98, v106, v113, v115 and v116 in the current dashboard): what is
 // logged, the six numbers, where the daily numbers come from (Sync now), the Strategy read (the newest read, New read,
@@ -106,9 +106,8 @@ function downloadTemplate() {
 export function TestingView({ data }: { data: TestingData }) {
   const router = useRouter()
   const sp = useSearchParams()
-  const hydrated = useHydrated()
   const now = useNow(data.now)
-  const tz = hydrated ? undefined : 'UTC'
+  const tz = useTz()
   const want = sp.get('tab')
   const tab: Tab = want === 'board' ? 'board' : want === 'results' ? 'results' : 'read'
   const pick = (t: Tab) => window.history.replaceState(null, '', TAB_URL[t])
@@ -166,7 +165,7 @@ export function TestingView({ data }: { data: TestingData }) {
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-ink-2" data-testid="testing-status" aria-label="Where it stands">
           {reading ? (
             <li className="flex items-center gap-2">
-              <i aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-info" />
+              <i aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-warn" />
               A strategy read is running
             </li>
           ) : null}

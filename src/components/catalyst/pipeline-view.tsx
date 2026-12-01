@@ -10,6 +10,7 @@ import { toast } from '@/components/ui/toast'
 import { nameOf } from '@/lib/catalyst/setup'
 import { type Stage, firmTypeLabel, runLabel } from '@/lib/catalyst/stages'
 import { type LeadView, type PipelineData, type PipelineTab, hasDoc, leadHref, matchesSearch, pipelineTab, viewStage } from '@/lib/catalyst/view'
+import { StageChip } from '@/components/ui/tone'
 import { Banner, ErrorNotice, FitPill, StageDot, Tabs, plural } from './bits'
 import { useCheckBack } from './check-back'
 import { StageSetup, StagesEdit } from './setup-dialogs'
@@ -284,18 +285,23 @@ function ColumnHead({ stage: s, stages, count, onSetup }: { stage: Stage; stages
     )
   }
   return (
-    <div className="flex items-start gap-1.5 px-1 pt-1">
-      <StageDot color={s.color} className="mt-[7px]" />
-      <button
-        type="button"
-        data-stage-name=""
-        onClick={() => onSetup(s.key)}
-        title={'Set up ' + s.name}
-        aria-label={'Set up the ' + s.name + ' stage'}
-        className="min-w-0 flex-1 rounded-sm text-left text-[14.5px] font-semibold leading-snug text-ink [overflow-wrap:anywhere] hover:underline hover:underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-accent"
-      >
-        {s.name}
-      </button>
+    // the dot and the name come first and take the whole width when they need it, so a stage's name keeps its words
+    // whole; ✎ and the count follow, on the next line when there is no room beside the name, the count on the right
+    // ("Assessment" broke mid-word at 1280 and 1440 wide when ✎ and the count sat beside it, as on dev before Dec 1)
+    <div className="flex flex-wrap items-start gap-x-1.5 gap-y-0.5 px-1 pt-1">
+      <div className="flex min-w-0 max-w-full items-start gap-1.5">
+        <StageDot color={s.color} className="mt-[7px] shrink-0" />
+        <button
+          type="button"
+          data-stage-name=""
+          onClick={() => onSetup(s.key)}
+          title={'Set up ' + s.name}
+          aria-label={'Set up the ' + s.name + ' stage'}
+          className="min-w-0 rounded-sm text-left text-[14.5px] font-semibold leading-snug text-ink [overflow-wrap:break-word] hover:underline hover:underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {s.name}
+        </button>
+      </div>
       <button
         type="button"
         onClick={() => {
@@ -309,7 +315,7 @@ function ColumnHead({ stage: s, stages, count, onSetup }: { stage: Stage; stages
       >
         <PenLine size={13} aria-hidden="true" />
       </button>
-      <span className="rounded-full bg-panel px-2 py-0.5 text-[11.5px] font-semibold text-ink-2">{count}</span>
+      <span className="ml-auto shrink-0 rounded-full bg-panel px-2 py-0.5 text-[11.5px] font-semibold text-ink-2">{count}</span>
     </div>
   )
 }
@@ -467,10 +473,7 @@ function LeadList({ leads, stages, q, setQ }: { leads: LeadView[]; stages: Stage
                     {l.firmType ? <small className="block text-[12.5px] text-ink-3">{l.firmType}</small> : null}
                   </td>
                   <td className="px-3 py-3 align-top">
-                    <span className="inline-flex items-center gap-2 text-ink">
-                      <StageDot color={s.color} />
-                      {s.name}
-                    </span>
+                    <StageChip small name={s.name} color={s.color} />
                     <small className="block text-[12.5px] text-ink-3">{plural(l.docCount, 'document')}</small>
                   </td>
                   {anyFit ? (

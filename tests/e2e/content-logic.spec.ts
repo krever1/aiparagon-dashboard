@@ -110,15 +110,15 @@ test('the requests still being written, and the ones that did not finish or were
   const R = reqs().filter((r) => r.sourceType !== 'brief')
   const P = progRows(R, NOW, {}, day)
   expect(P.map((p) => [p.req.title, p.tone, p.pill, p.retry])).toEqual([
-    ['Client story: Halvern', 'info', 'Reading', false],
+    ['Client story: Halvern', 'warn', 'Reading', false],
     ['Podcast episode 14', 'bad', 'Did not finish', true],
-    ['Year-end checklist', 'warn', 'Not picked up', true],
+    ['Year-end checklist', 'bad', 'Not picked up', true],
   ])
   expect(P[0].line).toBe('Newsletter · ' + day(R.find((r) => r.id === RQ.story)!.createdAt))
   expect(P[1].line).toBe('The transcript could not be read.')
   // a request whose workflow did not start says why, until it is done
   const K = progRows(R, NOW, { [RQ.story]: 'The Content from Source workflow in n8n is switched off.' }, day)
-  expect(K[0]).toMatchObject({ tone: 'warn', pill: 'Not picked up', retry: true, line: 'The workflow did not start: The Content from Source workflow in n8n is switched off.' })
+  expect(K[0]).toMatchObject({ tone: 'bad', pill: 'Not picked up', retry: true, line: 'The workflow did not start: The Content from Source workflow in n8n is switched off.' })
   expect(progRows(R, NOW, { [RQ.post]: 'x' }, day).some((p) => p.req.id === RQ.post)).toBe(false)
   // a request still marked running after 12 minutes is no longer shown
   expect(progRows(R, NOW + 13 * M, {}, day).map((p) => p.req.title)).toEqual(['Podcast episode 14'])

@@ -222,11 +222,16 @@ test.describe('the Lead pipeline', () => {
   })
 
   test('every read goes out as the signed-in teammate', async ({ page }) => {
+    // the sidebar's counts (v161) read what Today reads, from every page: kept out of this test
+    await page.route('**/api/nav', (r) => r.fulfill({ status: 200, json: { ok: false } }))
     await signIn(page, '/lead-pipeline')
     await expect(card(page, 'proposal', 'pat-example')).toBeVisible()
     // the stand-in turns away any read without the person's session, so the board showing at all proves the point
-    // (the top bar's Feedback reads its notes from dashboard_comments on every page, v144)
-    const reads = (await stubCalls()).filter((c) => c.method === 'GET' && c.path.startsWith('/rest/v1/') && c.path !== '/rest/v1/dashboard_comments')
+    // (the top bar's Feedback reads its notes from dashboard_comments on every page, v144, and the layout reads the
+    // person's own time zone from ap_profiles, v160)
+    const reads = (await stubCalls()).filter(
+      (c) => c.method === 'GET' && c.path.startsWith('/rest/v1/') && c.path !== '/rest/v1/dashboard_comments' && c.path !== '/rest/v1/ap_profiles',
+    )
     expect(new Set(reads.map((c) => c.path))).toEqual(new Set(['/rest/v1/agent_outputs', '/rest/v1/ai_settings', '/rest/v1/e1_leads']))
     // the board never reads the documents' text
     for (const c of reads.filter((x) => x.path === '/rest/v1/agent_outputs')) expect(decodeURIComponent(c.query)).not.toContain('content_md')

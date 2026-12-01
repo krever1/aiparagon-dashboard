@@ -323,7 +323,8 @@ export function issues(x: { runs: HomeRun[]; outs: CallOut[]; failed: Item[]; hs
   return out
 }
 
-const KIND_PROD: Record<Item['kind'], string> = { brief: 'Pipeline', ad: 'Pipeline', draft: 'Pipeline', reply: 'Pipeline', lead: 'Catalyst', comment: 'Touchpoint', failed: 'Pipeline' }
+/** The product each kind of waiting thing belongs to (v154; v162 shows it on Approvals too). */
+export const KIND_PROD: Record<Item['kind'], string> = { brief: 'Pipeline', ad: 'Pipeline', draft: 'Pipeline', reply: 'Pipeline', lead: 'Catalyst', comment: 'Touchpoint', failed: 'Pipeline' }
 
 /** A tag's words: a day in the viewer's time zone. */
 export type TagText = (t: Item['tags'][number]) => string
@@ -430,6 +431,8 @@ export type FeedItem = {
   sub: string
   go: Go
   status?: [Tone, string]
+  /** a lead move's stage, or a Catalyst document's: shown as a chip in the stage's colour (v162) */
+  stage?: string
 }
 
 export type FeedInput = {
@@ -499,6 +502,7 @@ export function feed(x: FeedInput): FeedItem[] {
       title: w.name + ' moved to ' + to,
       sub: [w.company, from ? from + ' → ' + to : '', m.by ? 'by ' + m.by : ''].filter(Boolean).join(' · '),
       go: leadGo(w.lead),
+      stage: m.to,
     })
   }
   for (const o of x.docs) {
@@ -515,7 +519,9 @@ export function feed(x: FeedInput): FeedItem[] {
       title: d.doc + ' ready for ' + w.name,
       sub: [w.company, 'Written by Catalyst'].filter(Boolean).join(' · '),
       go: d.canvas ? { href: x.legacy('deliverables'), out: true } : leadGo(w.lead, d.tab),
-      status: ['info', 'To review'],
+      // v162: waiting for a person to read it is amber, as every "needs review" is
+      status: ['warn', 'To review'],
+      ...(d.cat === 'docs' && d.tab && x.stages.some((s) => s.key === d.tab) ? { stage: d.tab } : {}),
     })
   }
   for (const c of x.calls.slice(0, 20)) {

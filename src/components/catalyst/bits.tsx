@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { TONE, type Tone, productTone, stageColor } from '@/components/ui/tone'
 import { fitTone } from '@/lib/catalyst/stages'
 
 // Small pieces the Catalyst pages share, drawn as the current dashboard draws them.
@@ -20,11 +21,12 @@ export function StageDot({ color, className = '' }: { color: string; className?:
   return <span aria-hidden="true" className={`inline-block h-2 w-2 shrink-0 rounded-full ${className}`} style={{ background: color }} />
 }
 
-/** The line under a page's heading: a gold tag, what the page is, and anything on the right. */
-export function Banner({ tag, text, tip, right }: { tag: string; text: string; tip?: string; right?: ReactNode }) {
+/** The line under a page's heading: a tag (a product's in its colour, v162; else gold), what the page is, and anything on the right. */
+export function Banner({ tag, text, tip, right, tone: asked }: { tag: string; text: string; tip?: string; right?: ReactNode; tone?: Tone }) {
+  const tone = asked ?? productTone(tag)
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-accent-text">
+      <span data-tone={tone === 'soft' ? 'gold' : tone} className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${TONE[tone === 'soft' ? 'gold' : tone]}`}>
         {tag}
       </span>
       <span className="text-[15px] font-medium text-ink-2" title={tip}>
@@ -42,12 +44,15 @@ export function StripTile({
   tip,
   active,
   onClick,
+  color,
 }: {
   n: ReactNode
   label: string
   tip?: string
   active?: boolean
   onClick?: () => void
+  /** a stage's own colour for the number (v162: a lead's stage) */
+  color?: string
 }) {
   return (
     <button
@@ -59,7 +64,12 @@ export function StripTile({
         active ? 'border-accent bg-accent-soft' : 'border-line bg-panel hover:border-line-2'
       }`}
     >
-      <span className="font-display text-[22px] font-semibold leading-none text-ink">{n}</span>{' '}
+      <span
+        className="font-display text-[22px] font-semibold leading-none text-ink"
+        style={color ? { color: `color-mix(in srgb, ${stageColor(color)} 64%, #000)` } : undefined}
+      >
+        {n}
+      </span>{' '}
       <span className={`text-[14px] ${active ? 'text-accent-text' : 'text-ink-2'}`}>{label}</span>
     </button>
   )

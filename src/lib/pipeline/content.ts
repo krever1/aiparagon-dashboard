@@ -305,7 +305,8 @@ export function progRows(reqs: Req[], now: number, kicks: Record<string, string>
       const failed = r.status === 'error'
       return {
         req: r,
-        tone: failed ? 'bad' : stale || kick ? 'warn' : 'info',
+        // v162: one still being written is amber (running); one that did not finish or was not picked up needs a person: red
+        tone: failed || stale || kick ? 'bad' : 'warn',
         pill: failed ? 'Did not finish' : stale || kick ? 'Not picked up' : RUN_WORD[r.status] || 'Working',
         line: failed && r.error ? r.error : kick ? 'The workflow did not start: ' + kick : fmtName(r.format, r.contentType) + ' · ' + day(r.createdAt),
         retry: failed || stale || !!kick,

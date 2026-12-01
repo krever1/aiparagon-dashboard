@@ -1,26 +1,18 @@
 'use client'
 
 import type { Status, StatusKey } from '@/lib/touchpoint/seen'
+import { Chip as ToneChip, TONE, type Tone } from '@/components/ui/tone'
 
 // v155's marks on what waits for a person: the status pill (New, Needs review, Under review; on a brief also Approved
 // and Changes requested), a chip in a tone (each kind in its own colour), and telling the team a thing was opened.
 
-export type Tone = 'bad' | 'warn' | 'gold' | 'info' | 'good' | 'purple' | 'soft'
-
-export const TONE: Record<Tone, string> = {
-  bad: 'bg-bad-soft text-bad',
-  warn: 'bg-warn-soft text-warn',
-  gold: 'bg-accent-soft text-accent-text',
-  info: 'bg-info-soft text-info',
-  good: 'bg-good-soft text-good',
-  purple: 'bg-purple-soft text-purple',
-  soft: 'bg-sunk text-ink-2',
-}
+export { type Tone, TONE } from '@/components/ui/tone'
 
 const STATUS: Record<StatusKey, string> = {
   new: TONE.info,
   need: TONE.warn,
-  under: TONE.purple,
+  // v162: under review is blue, as new is (information); purple is a reply's kind and Canvas
+  under: TONE.info,
   ok: TONE.good,
   bad: TONE.bad,
 }
@@ -39,13 +31,9 @@ export function StatusPill({ status, small }: { status: Status; small?: boolean 
   )
 }
 
-/** A small chip in a tone (v154Chip). */
+/** A small chip in a tone (v154Chip; the one in tone.tsx). */
 export function Chip({ tone, children }: { tone: Tone; children: React.ReactNode }) {
-  return (
-    <span data-tone={tone} className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-[6px] px-2 py-0.5 text-[12px] ${tone === 'soft' ? 'font-medium' : 'font-semibold'} ${TONE[tone]}`}>
-      {children}
-    </span>
-  )
+  return <ToneChip tone={tone}>{children}</ToneChip>
 }
 
 /**

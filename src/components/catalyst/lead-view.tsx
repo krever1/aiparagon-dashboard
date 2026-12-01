@@ -27,6 +27,7 @@ import { HubspotLive } from './hubspot-live'
 import { Md } from './markdown'
 import { ProposalCard } from './proposal-card'
 import { type Ask, StageQuestion, moveOnly, stillWriting } from './stage-question'
+import { StageChip } from '@/components/ui/tone'
 
 type Found = Extract<LeadPageData, { found: true }>
 
@@ -114,8 +115,8 @@ export function LeadView({ data }: { data: Found }) {
       .filter(Boolean)
       .join(' · ') || 'No firm details recorded yet.'
 
-  const tiles: { n: string | number; label: string; tip: string; to: LeadTab }[] = [
-    { n: st.name, label: 'Stage', tip: st.norun ? 'runs nothing yet' : ready ? `${st.doc} ready` : 'prep not written yet', to: home },
+  const tiles: { n: string | number; label: string; tip: string; to: LeadTab; color?: string }[] = [
+    { n: st.name, label: 'Stage', tip: st.norun ? 'runs nothing yet' : ready ? `${st.doc} ready` : 'prep not written yet', to: home, color: st.color },
     { n: lead.docCount, label: 'Documents', tip: 'written for this lead', to: 'research' },
     { n: wsCount, label: 'Files', tip: 'attached to this lead', to: 'files' },
     { n: lead.fit || '—', label: 'Fit', tip: 'rated before the call', to: 'research' },
@@ -133,6 +134,7 @@ export function LeadView({ data }: { data: Found }) {
       />
       <Banner
         tag="Lead"
+        tone="warn"
         text={st.norun ? `Stage: ${st.name}` : `Stage: ${st.name} · ${st.doc} ${ready ? 'ready' : 'not written yet'}`}
         tip={firm}
         right={
@@ -164,7 +166,7 @@ export function LeadView({ data }: { data: Found }) {
       />
       <div className="mb-4 flex flex-wrap gap-2" data-testid="strip">
         {tiles.map((t, i) => (
-          <StripTile key={t.label} n={t.n} label={t.label} tip={t.tip} active={i === lit} onClick={() => go(t.to)} />
+          <StripTile key={t.label} n={t.n} label={t.label} tip={t.tip} active={i === lit} onClick={() => go(t.to)} color={t.color} />
         ))}
       </div>
       <StageChecklist key={data.stage + JSON.stringify(data.ticks)} rec={data.rec} email={lead.email} ticks={data.ticks} onSetup={() => setSetupOpen(true)} />
@@ -220,7 +222,7 @@ function Panel({ kicker, title, extra, children, id }: { kicker?: string; title:
   )
 }
 
-const notRun = <span className="rounded-full bg-sunk px-2.5 py-0.5 font-sans text-[12.5px] font-semibold text-ink-3">not run yet</span>
+const notRun = <span className="rounded-full bg-warn-soft px-2.5 py-0.5 font-sans text-[12.5px] font-semibold text-warn">not run yet</span>
 
 /** What should change? calls each document this (V125_DOC). */
 const ASK_DOC: Record<string, string> = {
@@ -538,9 +540,13 @@ function CallsPanel({
                       {c.minutes ? ` · ${c.minutes} min` : ''}
                     </small>
                   </span>
-                  <span className={`rounded-full px-2.5 py-1 text-[12.5px] ${st ? 'bg-sunk text-ink-2' : 'bg-warn-soft text-warn'}`}>
-                    {st ? 'Filed under ' + st.name : c.stage === 'none' ? 'Set aside' : 'Not filed yet'}
-                  </span>
+                  {st ? (
+                    <StageChip name={'Filed under ' + st.name} color={st.color} testid="filed-stage" />
+                  ) : (
+                    <span className={`rounded-full px-2.5 py-1 text-[12.5px] ${c.stage === 'none' ? 'bg-sunk text-ink-2' : 'bg-warn-soft text-warn'}`}>
+                      {c.stage === 'none' ? 'Set aside' : 'Not filed yet'}
+                    </span>
+                  )}
                   {c.stage ? null : (
                     <button type="button" className={btn} onClick={() => onFile(c)}>
                       File it

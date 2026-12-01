@@ -8,6 +8,7 @@ import { toast } from '@/components/ui/toast'
 import { type Page, adUrl, dayOf, kindName } from '@/lib/pipeline/landing'
 import { Empty, Pill, Tag, btn, primary } from './bits'
 import { OUT_TIP, legacy } from './briefs-parts'
+import { useTz } from '@/components/ui/time-zone'
 
 // The two windows of the Landing pages page: which page goes live (v115LpNew, v115LpFromPkg; v120's pill for where its
 // campaign stands), and an ad's code and links (v115LpAds).
@@ -15,7 +16,8 @@ import { OUT_TIP, legacy } from './briefs-parts'
 const OFF = 'Could not reach the dashboard. Try again in a minute.'
 
 export const pagePill = (p: Pick<Page, 'status'>) =>
-  p.status === 'live' ? <Pill tone="good">Live</Pill> : p.status === 'paused' ? <Pill tone="warn">Paused</Pill> : <Pill tone="info">Draft</Pill>
+  // v162: live green, a draft amber (waiting), paused red (stopped)
+  p.status === 'live' ? <Pill tone="good">Live</Pill> : p.status === 'paused' ? <Pill tone="bad">Paused</Pill> : <Pill tone="warn">Draft</Pill>
 
 /** Copy a link (nwCopy). */
 export async function copyText(t: string) {
@@ -30,6 +32,7 @@ export async function copyText(t: string) {
 export function Picker({ onClose, onOpen }: { onClose: () => void; onOpen: (id: string) => void }) {
   const [choices, setChoices] = useState<Choice[] | null>(null)
   const [err, setErr] = useState('')
+  const zone = useTz()
   const [making, setMaking] = useState<string | null>(null)
   useEffect(() => {
     let live = true
@@ -49,9 +52,10 @@ export function Picker({ onClose, onOpen }: { onClose: () => void; onOpen: (id: 
     if (c.page) return onOpen(c.page.id)
     if (making) return
     setMaking(c.id)
-    let tz = ''
+    // the page's name carries the day in the person's own zone (v160), else this computer's
+    let tz = zone ?? ''
     try {
-      tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+      if (!tz) tz = Intl.DateTimeFormat().resolvedOptions().timeZone
     } catch {}
     const r = await makePage({ id: c.id, tz }).catch(() => ({ ok: false as const, error: 'Could not make the page: ' + OFF }))
     setMaking(null)
@@ -91,7 +95,7 @@ export function Picker({ onClose, onOpen }: { onClose: () => void; onOpen: (id: 
                   <b className="block break-words text-[14.5px] font-semibold text-ink">{c.name}</b>
                   <span className="mt-1 flex flex-wrap items-center gap-1.5">
                     <Tag>{kindName(c.kind)}</Tag>
-                    <Tag>{dayOf(c.createdAt)}</Tag>
+                    <Tag>{dayOf(c.createdAt, zone)}</Tag>
                     <Pill tone={c.approval === 'Approved' ? 'good' : c.approval === 'Sent back' ? 'bad' : 'warn'}>{c.approval}</Pill>
                     {c.page ? pagePill(c.page) : null}
                   </span>
