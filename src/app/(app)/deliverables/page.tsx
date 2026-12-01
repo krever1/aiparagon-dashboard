@@ -7,6 +7,7 @@ import { PageHeader, pageMetadata } from '@/components/moving-page'
 import { getCurrentUser } from '@/lib/auth'
 import { loadDeliverables } from '@/lib/canvas/deliverables-load'
 import { pageBySlug } from '@/lib/nav'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('deliverables')
 
@@ -30,5 +31,11 @@ export default function Page() {
 async function Deliverables() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Fdeliverables')
-  return <DeliverablesView data={await loadDeliverables()} />
+  const data = await loadDeliverables()
+  return (
+    <>
+      <ReadTime />
+      <DeliverablesView data={data} />
+    </>
+  )
 }

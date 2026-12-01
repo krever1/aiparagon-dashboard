@@ -7,6 +7,7 @@ import { PipelineSkeleton } from '@/components/catalyst/skeletons'
 import { getCurrentUser } from '@/lib/auth'
 import { loadPipeline } from '@/lib/catalyst/load'
 import { pageBySlug } from '@/lib/nav'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('lead-pipeline')
 
@@ -28,5 +29,11 @@ export default function Page() {
 async function Pipeline() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Flead-pipeline')
-  return <PipelineView data={await loadPipeline()} />
+  const data = await loadPipeline()
+  return (
+    <>
+      <ReadTime />
+      <PipelineView data={data} />
+    </>
+  )
 }

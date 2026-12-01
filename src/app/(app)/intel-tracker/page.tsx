@@ -6,6 +6,7 @@ import { IntelView } from '@/components/pipeline/intel-view'
 import { getCurrentUser } from '@/lib/auth'
 import { pageBySlug } from '@/lib/nav'
 import { loadIntel } from '@/lib/pipeline/intel-load'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('intel-tracker')
 
@@ -27,5 +28,10 @@ async function Intel({ searchParams }: { searchParams: PageProps<'/intel-tracker
   if (!user) redirect('/login?next=%2Fintel-tracker')
   const run = typeof sp.run === 'string' && /^[\w.:-]{1,120}$/.test(sp.run) ? sp.run : null
   const data = await loadIntel(run)
-  return <IntelView key={data.run} data={data} />
+  return (
+    <>
+      <ReadTime />
+      <IntelView key={data.run} data={data} />
+    </>
+  )
 }

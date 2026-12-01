@@ -7,6 +7,7 @@ import { PipelineSkeleton } from '@/components/catalyst/skeletons'
 import { getCurrentUser } from '@/lib/auth'
 import { loadPipeline } from '@/lib/catalyst/load'
 import { HEADINGS, pageBySlug } from '@/lib/nav'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('engine-1')
 
@@ -29,5 +30,11 @@ export default function Page() {
 async function Overview() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Fengine-1')
-  return <OverviewView data={await loadPipeline()} />
+  const data = await loadPipeline()
+  return (
+    <>
+      <ReadTime />
+      <OverviewView data={data} />
+    </>
+  )
 }

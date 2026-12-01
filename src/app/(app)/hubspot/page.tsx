@@ -6,6 +6,7 @@ import { ListSkeleton } from '@/components/catalyst/skeletons'
 import { getCurrentUser } from '@/lib/auth'
 import { loadHubspot } from '@/lib/catalyst/hubspot'
 import { pageBySlug } from '@/lib/nav'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('hubspot')
 
@@ -23,5 +24,11 @@ export default function Page() {
 async function Contacts() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Fhubspot')
-  return <HubspotView data={await loadHubspot()} />
+  const data = await loadHubspot()
+  return (
+    <>
+      <ReadTime />
+      <HubspotView data={data} />
+    </>
+  )
 }

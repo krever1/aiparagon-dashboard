@@ -6,6 +6,7 @@ import { AdsView } from '@/components/pipeline/ads-view'
 import { getCurrentUser } from '@/lib/auth'
 import { pageBySlug } from '@/lib/nav'
 import { loadAds } from '@/lib/pipeline/ads-load'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('ad-strategist')
 
@@ -28,5 +29,10 @@ async function Ads({ searchParams }: { searchParams: PageProps<'/ad-strategist'>
   const brief = typeof sp.brief === 'string' && /^[\w.:-]{1,120}$/.test(sp.brief) ? sp.brief : null
   const ad = typeof sp.ad === 'string' && /^[0-9a-f-]{36}$/i.test(sp.ad) ? sp.ad : null
   const data = await loadAds(brief, user.email, ad)
-  return <AdsView key={data.take?.runId ?? ''} data={data} />
+  return (
+    <>
+      <ReadTime />
+      <AdsView key={data.take?.runId ?? ''} data={data} />
+    </>
+  )
 }

@@ -6,6 +6,7 @@ import { ContentView } from '@/components/pipeline/content-view'
 import { getCurrentUser } from '@/lib/auth'
 import { pageBySlug } from '@/lib/nav'
 import { loadContent } from '@/lib/pipeline/content-load'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('content-transformation')
 
@@ -24,5 +25,11 @@ export default function Page() {
 async function Content() {
   const user = await getCurrentUser()
   if (!user) redirect('/login?next=%2Fcontent-transformation')
-  return <ContentView data={await loadContent()} />
+  const data = await loadContent()
+  return (
+    <>
+      <ReadTime />
+      <ContentView data={data} />
+    </>
+  )
 }

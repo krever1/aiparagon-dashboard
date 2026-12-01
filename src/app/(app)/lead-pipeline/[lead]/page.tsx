@@ -8,6 +8,7 @@ import { LeadSkeleton } from '@/components/catalyst/skeletons'
 import { getCurrentUser } from '@/lib/auth'
 import { loadLeadPage } from '@/lib/catalyst/lead-page'
 import { pageBySlug } from '@/lib/nav'
+import { ReadTime } from '@/components/shell/read-time'
 
 export const metadata = pageMetadata('lead-pipeline')
 
@@ -28,6 +29,7 @@ async function Lead({ params }: { params: PageProps<'/lead-pipeline/[lead]'>['pa
   if (!data.found) {
     return (
       <>
+        <ReadTime />
         <PageHeader page={pageBySlug('lead-pipeline')} eyebrow="Catalyst · Lead pipeline" title="Lead not found" />
         {data.error ? <ErrorNotice>{data.error}</ErrorNotice> : null}
         <section className="max-w-[640px] rounded-lg border border-line bg-panel p-6 shadow-card">
@@ -44,5 +46,10 @@ async function Lead({ params }: { params: PageProps<'/lead-pipeline/[lead]'>['pa
       </>
     )
   }
-  return <LeadView key={data.lead.id} data={data} />
+  return (
+    <>
+      <ReadTime />
+      <LeadView key={data.lead.id} data={data} />
+    </>
+  )
 }
