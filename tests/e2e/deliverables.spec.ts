@@ -244,7 +244,8 @@ test('Make a deliverable from a lead: its calls, what it reads, the recap reques
   await expect(w.locator('[data-tone]')).toHaveText(['Canvas · Meeting recap', 'Writing…'])
   await expect(w.getByRole('button')).toHaveCount(0)
   await expect(page.getByText('1 recap being written')).toBeVisible()
-  await expect(page.getByTestId('dl-strip').getByRole('button', { name: '1 for clients' })).toBeVisible()
+  // the numbers count finished reports: a recap being written is not one yet (v164)
+  await expect(page.getByTestId('dl-strip').getByRole('button', { name: '0 for clients' })).toBeVisible()
 
   // one at a time for a lead
   const d2 = await openMake(page)
@@ -383,6 +384,10 @@ test('a recap being written is followed until it lands; one older than 10 minute
   await expect(rows(page).first()).toHaveAttribute('data-key', 'run:robin.sample@example.com')
   await expect(page.locator('[data-key="run:pat.example@example.com"]')).toHaveCount(0)
   await expect(page.getByText('1 recap being written')).toBeVisible()
+  // every number counts finished reports, as the status line does: the recap being written is said apart (v164)
+  await expect(page.getByTestId('dl-status')).toHaveText('8 reports')
+  await expect(page.getByTestId('dl-strip').getByRole('button')).toHaveText(['8 reports', '0 for clients', '8 from Catalyst'])
+  await expect(page.getByRole('tablist', { name: 'Show' }).getByRole('tab')).toHaveText(['All 8', 'For clients 0', 'Catalyst 8'])
   await expect(page.locator('html')).toHaveAttribute('data-recap-check', 'on')
 
   // Meeting Prep saves the recap (as the workflow does, with its own credentials)
@@ -400,6 +405,9 @@ test('a recap being written is followed until it lands; one older than 10 minute
   const got = row(page, 'Recap: Sample Peak Partners')
   await expect(got.locator('[data-tone]').nth(1)).toHaveText('Draft · check before sending')
   await expect(page.getByText('1 recap being written')).toHaveCount(0)
+  // once it lands it is a report, and every number counts it
+  await expect(page.getByTestId('dl-status')).toHaveText('9 reports')
+  await expect(page.getByTestId('dl-strip').getByRole('button')).toHaveText(['9 reports', '1 for clients', '8 from Catalyst'])
   await expect(page.locator('html')).not.toHaveAttribute('data-recap-check', 'on')
 })
 
