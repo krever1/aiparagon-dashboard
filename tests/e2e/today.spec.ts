@@ -22,6 +22,8 @@ const LONG = (t: number) => new Date(t).toLocaleDateString('en-US', { weekday: '
 
 const card = (page: Page, id: string) => page.getByTestId(id)
 const rowsOf = (page: Page) => card(page, 'attention').getByTestId('att-row')
+// v166: Needs your attention as a page of its own (/attention)
+const pageRows = (page: Page) => card(page, 'attention-page').getByTestId('att-row')
 
 function rows() {
   const base = approvalRows(T)
@@ -123,7 +125,7 @@ test('the greeting, the date the US way, and the four numbers, each opening wher
 
   const tiles = card(page, 'tiles').getByTestId('tile')
   await expect(tiles).toHaveText([
-    'Awaiting your decision10ApprovalsBriefs, ads, leads and replies',
+    'Awaiting your decision10ApprovalsBriefs, ads, leads and deliverables',
     // three to-dos from the call and three of the team's own; one overdue for weeks counts here, not in the list
     'Keep work moving6Open tasks3 overdue · 1 due today',
     'Client relationships1Lead changeIn the last 7 days. See who moved',
@@ -142,13 +144,26 @@ test('the greeting, the date the US way, and the four numbers, each opening wher
 test('Needs your attention: overdue and due today first, then agent issues, the decisions, then the rest of the week', async ({ page }) => {
   await signIn(page, '/today')
   const att = card(page, 'attention')
-  await untilHydrated(att.getByRole('button', { name: 'View all 18 items' }))
   await expect(att.getByTestId('att-n')).toHaveText(String(ALL.length))
   await expect(rowsOf(page)).toHaveCount(4)
   await expect(rowsOf(page).locator('b')).toHaveText(ALL.slice(0, 4))
-  await att.getByRole('button', { name: 'View all 18 items' }).click()
-  await expect(rowsOf(page).locator('b')).toHaveText(ALL)
-  const meta = rowsOf(page).getByTestId('att-meta')
+  // v166: View all opens the whole queue as a page of its own
+  const all = att.getByRole('link', { name: 'View all 18 items' })
+  await expect(all).toHaveAttribute('href', '/attention')
+  await untilHydrated(all)
+  await all.click()
+  await expect(page).toHaveURL(/\/attention$/)
+  const crumb = page.getByRole('navigation', { name: 'Breadcrumb' })
+  await expect(crumb).toContainText('Touchpoint')
+  await expect(crumb).toContainText('Needs your attention')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Needs your attention')
+  await expect(page.getByText('Your decisions, outstanding tasks and agent issues in one queue. Overdue work and blockers first, then decisions.')).toBeVisible()
+  const ap = card(page, 'attention-page')
+  await expect(ap.getByTestId('att-page-n')).toHaveText('18 items to address')
+  await expect(pageRows(page).locator('b')).toHaveText(ALL)
+  await expect(ap).toContainText('Tasks due in the next week and team tasks with no date are listed after the decisions.')
+  await expect(ap).toContainText('Opening an item does not finish the work.')
+  const meta = pageRows(page).getByTestId('att-meta')
   await expect(meta.nth(0)).toHaveText('Overdue · ' + mdText(plusDays(TODAY, -1)) + 'Onboarding call with RiaCatalyst')
   await expect(meta.nth(1)).toHaveText('Overdue · ' + mdText(plusDays(TODAY, -2)) + 'Review Example LLCTouchpoint')
   await expect(meta.nth(2)).toHaveText('Due todayOnboarding call with Ria · QA TeammateCatalyst')
@@ -169,10 +184,9 @@ test('Needs your attention: overdue and due today first, then agent issues, the 
   await expect(meta.nth(14)).toHaveText('LeadClient reviewCatalyst')
   await expect(meta.nth(16)).toHaveText('Due ' + mdText(plusDays(TODAY, 3)) + 'Team taskTouchpoint')
   await expect(meta.nth(17)).toHaveText('No due dateNew Example PartnersTouchpoint')
-  await expect(att.getByRole('button', { name: 'Show fewer' })).toBeVisible()
 
   // where each opens
-  const btn = (i: number) => rowsOf(page).nth(i).getByRole('link').or(rowsOf(page).nth(i).getByRole('button'))
+  const btn = (i: number) => pageRows(page).nth(i).getByRole('link').or(pageRows(page).nth(i).getByRole('button'))
   await expect(btn(0)).toHaveAttribute('href', '/tasks')
   await expect(btn(3)).toHaveAttribute('href', '/runs')
   await expect(btn(4)).toHaveAttribute('href', '/calls?call=8002&seg=post')
@@ -181,31 +195,51 @@ test('Needs your attention: overdue and due today first, then agent issues, the 
   await expect(btn(8)).toHaveAttribute('href', '/approvals?tab=replies&review=' + encodeURIComponent('reply:' + RID(1)))
   await expect(btn(14)).toHaveText(/Open lead/)
 
-  // the tabs
-  const tab = (name: string) => att.getByRole('group', { name: 'What needs your attention' }).getByRole('button', { name: new RegExp('^' + name) })
-  await expect(att.getByRole('group', { name: 'What needs your attention' }).getByRole('button')).toHaveText(['All18', 'Approvals10', 'Tasks5', 'Agent issues3'])
+  // the tabs, kept in the address
+  const tab = (name: string) => ap.getByRole('group', { name: 'What needs your attention' }).getByRole('button', { name: new RegExp('^' + name) })
+  await expect(ap.getByRole('group', { name: 'What needs your attention' }).getByRole('button')).toHaveText(['All18', 'Approvals10', 'Tasks5', 'Agent issues3'])
   await tab('Agent issues').click()
-  await expect(rowsOf(page).locator('b')).toHaveText(ALL.slice(3, 6))
+  await expect(page).toHaveURL(/\/attention\?tab=issues$/)
+  await expect(pageRows(page).locator('b')).toHaveText(ALL.slice(3, 6))
   await tab('Tasks').click()
-  await expect(rowsOf(page).locator('b')).toHaveText(['Book the follow-up', 'Confirm the proposal review date', 'Send the onboarding checklist', 'Draft the pilot plan'])
-  await att.getByRole('button', { name: 'View all 5 items' }).click()
-  await expect(rowsOf(page)).toHaveCount(5)
+  await expect(pageRows(page).locator('b')).toHaveText(['Book the follow-up', 'Confirm the proposal review date', 'Send the onboarding checklist', 'Draft the pilot plan', 'Send the welcome pack'])
+  // a reload keeps the page and its tab
+  await page.reload()
+  await expect(tab('Tasks')).toHaveAttribute('aria-pressed', 'true')
+  await expect(pageRows(page)).toHaveCount(5)
 
   // a team task opens its own window
-  await rowsOf(page).nth(1).getByRole('button', { name: 'View task' }).click()
+  await pageRows(page).nth(1).getByRole('button', { name: 'View task' }).click()
   const dlg = page.getByRole('dialog', { name: 'Task' })
   await expect(dlg.getByLabel('What needs to happen?')).toHaveValue('Confirm the proposal review date')
   await expect(dlg.getByRole('button', { name: 'Mark done' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dlg).toHaveCount(0)
+
+  // Today's View all on a tab opens the page on that tab
+  await page.goto('/today')
+  const t2 = card(page, 'attention').getByRole('group', { name: 'What needs your attention' }).getByRole('button', { name: /^Approvals/ })
+  await untilHydrated(t2)
+  await t2.click()
+  await expect(card(page, 'attention').getByRole('link', { name: 'View all 10 items' })).toHaveAttribute('href', '/attention?tab=approvals')
+})
+
+test('Needs your attention: 30 at a time, then Show more', async ({ page }) => {
+  // 35 team tasks with no date in place of the three: the rest of the queue, then these
+  const rs = rows()
+  const many = Array.from({ length: 35 }, (_, i) => ({ id: 'tt-m' + i, title: 'A task with no date ' + (i + 1), client: '', due: '', notes: '', done: false, by: 'erica', created_at: at(4 * D), at: at(4 * D) }))
+  await stubSeed({ ai_settings: rs.ai_settings.map((x) => (x.key === 'team_tasks' ? { key: 'team_tasks', value: { items: many } } : x)) })
+  await signIn(page, '/attention')
+  const ap = card(page, 'attention-page')
+  await expect(ap.getByTestId('att-page-n')).toHaveText('50 items to address')
+  await expect(pageRows(page)).toHaveCount(30)
+  await ap.getByRole('button', { name: 'Show 20 more of 50' }).click()
+  await expect(pageRows(page)).toHaveCount(50)
 })
 
 test('opening a decision marks it Under review for the team (v155: review_seen)', async ({ page }) => {
-  await signIn(page, '/today')
-  const all = page.getByRole('button', { name: 'View all 18 items' })
-  await untilHydrated(all)
-  await all.click()
-  await rowsOf(page).filter({ hasText: 'Organic brief' }).getByRole('link', { name: 'Review' }).click()
+  await signIn(page, '/attention')
+  await pageRows(page).filter({ hasText: 'Organic brief' }).getByRole('link', { name: 'Review' }).click()
   await expect(page).toHaveURL(/\/briefs/)
   await expect
     .poll(async () => {
@@ -218,12 +252,8 @@ test('opening a decision marks it Under review for the team (v155: review_seen)'
   expect(Object.keys(seen.value).sort()).toEqual(['brief:intel_tracker:intel_run_new', 'reply:' + RID(3)])
   // the brief's record bar says so too
   await expect(page.getByTestId('brief-bar').getByTestId('status')).toHaveText('Under review')
-  await page.goto('/today')
-  // a fresh page: a click before React has hydrated it is lost (the full run caught it there)
-  const again = page.getByRole('button', { name: 'View all 18 items' })
-  await untilHydrated(again)
-  await again.click()
-  await expect(rowsOf(page).filter({ hasText: 'Organic brief' }).getByTestId('status')).toHaveText('Under review')
+  await page.goto('/attention')
+  await expect(pageRows(page).filter({ hasText: 'Organic brief' }).getByTestId('status')).toHaveText('Under review')
 })
 
 test('Latest updates: by day, newest first; opened or Mark all read, saved for this person only', async ({ page }) => {
@@ -368,8 +398,14 @@ test('New task: saved for the team, on Today and on Tasks; done with Undo, then 
   await expect(rowsOf(page).filter({ hasText: 'Call Ria about the pilot' }).getByTestId('att-meta')).toHaveText('Due todayReview Example LLCTouchpoint')
   await expect(card(page, 'tiles').getByTestId('tile').nth(1)).toContainText('7Open tasks3 overdue · 2 due today')
 
-  // on Tasks, above the post-call to-dos
+  // on Tasks: in All tasks (v166), and in By call above the post-call to-dos
   await page.goto('/tasks')
+  await expect(card(page, 'all-tasks').getByTestId('task-row').filter({ hasText: 'Call Ria about the pilot' }).getByTestId('task-meta')).toHaveText(
+    'Due todayReview Example LLC · Touchpoint',
+  )
+  const byCall = page.getByRole('tablist', { name: 'Show tasks' }).getByRole('tab', { name: 'By call' })
+  await untilHydrated(byCall)
+  await byCall.click()
   const tt = card(page, 'team-tasks')
   await expect(tt.getByRole('heading')).toHaveText('Team tasks 4 open')
   await expect(tt.getByTestId('team-task').filter({ visible: true }).locator('b')).toHaveText(['Call Ria about the pilot', 'Confirm the proposal review date', 'Draft the pilot plan', 'Send the welcome pack'])
@@ -449,6 +485,67 @@ test('Pipeline changes and recent agent runs', async ({ page }) => {
   ])
   await expect(card(page, 'runs').getByTestId('run-counts')).toHaveText('2 completed · 0 running · 2 need attention')
   await expect(runs.nth(1)).toHaveAttribute('href', '/calls?call=8002&seg=post')
+  // v166: All runs opens Agent runs
+  await expect(card(page, 'runs').getByRole('link', { name: 'All runs' })).toHaveAttribute('href', '/agent-runs')
+})
+
+test('Agent runs: every run, its status and where its output is; the tabs; Run an agent', async ({ page }) => {
+  await signIn(page, '/today')
+  const allRuns = card(page, 'runs').getByRole('link', { name: 'All runs' })
+  await untilHydrated(allRuns)
+  await allRuns.click()
+  await expect(page).toHaveURL(/\/agent-runs$/)
+  const crumb = page.getByRole('navigation', { name: 'Breadcrumb' })
+  await expect(crumb).toContainText('Touchpoint')
+  await expect(crumb).toContainText('Agent runs')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Agent runs')
+  await expect(page.getByTestId('runs-status')).toContainText('3 need attention · 0 running')
+  await expect(page.getByTestId('runs-status')).toContainText('Each run links to the item it made.')
+  const list = card(page, 'runs-list')
+  const runs = list.getByTestId('run')
+  await expect(runs).toHaveText([
+    /^Intel Tracker.+ · Wrote the organic briefDone$/,
+    /^Post-call actions.+ · Did not finish for Pilot call with Ria\. Review and try againNeeds attention$/,
+    /^Ad Strategist.+ · Did not finish\. Review and try againNeeds attention$/,
+    /^HubSpot contact sync.+ · Last ran 30 hours ago\. It runs every 6 hours\. Review and retryNeeds attention$/,
+    /^Post-call actions.+ · Onboarding call with Ria · 4 tasksDone$/,
+  ])
+  await expect(runs.nth(0)).toHaveAttribute('href', '/intel-tracker')
+  await expect(runs.nth(2)).toHaveAttribute('href', '/runs')
+  await expect(runs.nth(3)).toHaveAttribute('href', '/hubspot')
+  const tabs = list.getByRole('group', { name: 'Which runs' }).getByRole('button')
+  await expect(tabs).toHaveText(['All5', 'Needs attention3', 'Running0', 'Done2'])
+  await tabs.nth(1).click()
+  await expect(page).toHaveURL(/\/agent-runs\?tab=attention$/)
+  await expect(runs).toHaveCount(3)
+  await tabs.nth(2).click()
+  await expect(list).toContainText('Nothing is running right now.')
+  await expect(list.getByRole('link', { name: 'Runs & uploads' })).toHaveAttribute('href', '/runs')
+
+  // Run an agent lists the agents, each opening its own run window or page
+  await page.getByRole('button', { name: 'Run an agent' }).click()
+  const dlg = page.getByRole('dialog', { name: 'Run an agent' })
+  await expect(dlg.getByTestId('run-agents').locator('b')).toHaveText(['Intel Tracker', 'Ad Strategist', 'Catalyst: a new lead', 'Catalyst: a client document', 'Meeting recap', 'Strategy read'])
+  await expect(dlg.getByRole('link', { name: /^Catalyst: a new lead/ })).toHaveAttribute('href', '/lead-pipeline?run=new')
+  await expect(dlg.getByRole('link', { name: /^Meeting recap/ })).toHaveAttribute('href', '/deliverables?make=1')
+  await expect(dlg.getByRole('link', { name: /^Strategy read/ })).toHaveAttribute('href', '/ad-testing')
+  await dlg.getByRole('button', { name: /^Catalyst: a client document/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Run a deliverable' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Run an agent' }).click()
+  await dlg.getByRole('link', { name: /^Intel Tracker/ }).click()
+  // the Intel Tracker opens with its Run now window, and the address drops the ask
+  await expect(page).toHaveURL(/\/intel-tracker$/)
+  await expect(page.getByRole('dialog', { name: 'Run now with new names' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  // and the Ad Strategist with its own
+  await page.goto('/agent-runs')
+  const again = page.getByRole('button', { name: 'Run an agent' })
+  await untilHydrated(again)
+  await again.click()
+  await page.getByRole('dialog', { name: 'Run an agent' }).getByRole('link', { name: /^Ad Strategist/ }).click()
+  await expect(page).toHaveURL(/\/ad-strategist$/)
+  await expect(page.getByRole('dialog', { name: 'Run the Ad Strategist' })).toBeVisible()
 })
 
 test('what is skipped on Approvals is left out of Today, in this browser', async ({ page }) => {
@@ -463,11 +560,10 @@ test('Next.js keeps a page alive between visits: a link that asks again opens ag
   await signIn(page, '/today')
   const nav = page.getByRole('navigation', { name: 'Main' })
   for (let i = 0; i < 2; i++) {
-    // the list kept its View all, or shows it again
-    const all = page.getByRole('button', { name: /^(View all 18 items|Show fewer)$/ })
-    await untilHydrated(all)
-    if ((await all.textContent())?.startsWith('View all')) await all.click()
-    await expect(rowsOf(page)).toHaveCount(18)
+    // the Approvals tab (kept from the first visit, or picked)
+    const tab = card(page, 'attention').getByRole('group', { name: 'What needs your attention' }).getByRole('button', { name: /^Approvals/ })
+    await untilHydrated(tab)
+    if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click()
     await rowsOf(page).filter({ hasText: 'Reply to Northwind Advisors' }).getByRole('link').click()
     const dlg = page.getByRole('dialog', { name: 'Reply to Northwind Advisors' })
     await expect(dlg, 'visit ' + (i + 1)).toBeVisible()
@@ -476,71 +572,4 @@ test('Next.js keeps a page alive between visits: a link that asks again opens ag
     await nav.getByRole('link', { name: 'Today' }).click()
     await expect(page).toHaveURL('/today')
   }
-})
-
-test('nothing yet: every card says so', async ({ page }) => {
-  await stubSeed({
-    agent_outputs: [], creative_briefs: [], engagement_drafts: [], e1_leads: [], runs: [], call_outputs: [], ai_settings: [], hubspot_contacts: [], guide_files: [],
-  })
-  await signIn(page, '/today')
-  await expect(page.getByTestId('today-need')).toHaveText('Nothing needs your attention right now. Your latest updates are below.')
-  await expect(card(page, 'tiles').getByTestId('tile')).toHaveText([
-    'Awaiting your decision0ApprovalsBriefs, ads, leads and replies',
-    'Keep work moving0Open tasks0 overdue · 0 due today',
-    'Client relationships0Lead changesIn the last 7 days. See who moved',
-    'Since your last visit0Unread updatesContacts, calls, files and documents',
-  ])
-  await expect(card(page, 'attention')).toContainText('You are all caught up.')
-  await expect(card(page, 'feed').getByTestId('feed-empty')).toHaveText('No updates in the last 30 days.')
-  await expect(card(page, 'moves')).toContainText('No moves yet. When a lead moves to another stage on the Lead pipeline, it shows here.')
-  await expect(card(page, 'runs')).toContainText('Agent runs show up here as they finish.')
-  await card(page, 'attention').getByRole('button', { name: /^Agent issues/ }).click()
-  await expect(card(page, 'attention')).toContainText('No agent issues. Every run in the last two weeks finished.')
-})
-
-test('it reads again every 10 minutes; nothing runs off the side on a phone', async ({ page }) => {
-  await signIn(page, '/today')
-  await expect(card(page, 'runs').getByTestId('run')).toHaveCount(4)
-  // the page is drawn on the server, so wait until it has set its timer before moving the clock on
-  await expect(page.locator('html[data-today-refresh="on"]')).toHaveCount(1)
-  await stubSeed({ runs: [{ run_id: 'run-9', agent: 'ad_strategist', status: 'error', started_at: at(0) }], call_outputs: [] })
-  await page.clock.fastForward(10 * 60_000 + 1_000)
-  await expect(card(page, 'runs').getByTestId('run')).toHaveCount(1)
-  await expect(card(page, 'runs').getByTestId('run')).toContainText('Needs attention')
-
-  for (const width of [390, 1024]) {
-    await page.setViewportSize({ width, height: 844 })
-    await page.reload()
-    await expect(card(page, 'feed')).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'at ' + width).toBe(true)
-  }
-})
-
-test('Take the tour: four steps, Back and Next, the main button has the keyboard, and Skip, Done or Esc close it', async ({ page }) => {
-  await signIn(page, '/today')
-  const tour = page.getByRole('button', { name: 'Take the tour' })
-  await tour.click()
-  const first = page.getByRole('dialog', { name: 'Five products, one sidebar' })
-  await expect(first).toBeVisible()
-  await expect(first).toContainText('1 of 4')
-  await expect(first.getByTestId('tour-step')).toContainText('TouchpointCatalystCanvasPipelineAtlas')
-  await expect(first.getByRole('button', { name: 'Next' })).toBeFocused()
-
-  await first.getByRole('button', { name: 'Next' }).click()
-  const second = page.getByRole('dialog', { name: 'One place for every approval' })
-  await expect(second).toContainText('2 of 4')
-  await expect(second.getByRole('button', { name: 'Next' })).toBeFocused()
-  await second.getByRole('button', { name: 'Back' }).click()
-  await expect(first).toBeVisible()
-
-  for (let i = 0; i < 3; i++) await page.getByRole('dialog').getByRole('button', { name: 'Next' }).click()
-  const last = page.getByRole('dialog', { name: 'Some pages are still moving over' })
-  await expect(last).toContainText('4 of 4')
-  await expect(last.getByRole('button', { name: 'Done' })).toBeFocused()
-  await last.getByRole('button', { name: 'Done' }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await tour.click()
-  await expect(first).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
 })

@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test'
 import { fixtures } from '../stub/fixtures.mjs'
-import { STUB, TEAM, serveLogo, signIn, stubHook, stubReset, stubRows, stubSeed } from './helpers'
+import { STUB, TEAM, serveLogo, signIn, stubHook, stubReset, stubRows, stubSeed, byCall } from './helpers'
 import { TASK_METAS, TASK_OUTPUTS } from './tasks-fixtures'
 
 // Tasks' Select and Send to Notion (the current dashboard's v143 and v144): pick a call's tasks, then send them to a
@@ -19,6 +19,7 @@ const notion = async (state?: Record<string, unknown>) =>
   ).json() as Promise<{ added: { db: string; title: string }[] }>
 
 test.beforeEach(async ({ page }) => {
+  await byCall(page)
   await stubReset()
   await serveLogo(page)
   await stubSeed({ call_outputs: TASK_OUTPUTS, call_meta: TASK_METAS })

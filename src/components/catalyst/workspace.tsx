@@ -115,8 +115,15 @@ export function Workspace({
   const [sel, setSel] = useState<Record<string, boolean>>({})
   const [notion, setNotion] = useState<WsItem[] | null>(null)
   const [asana, setAsana] = useState<WsItem[] | null>(null)
-  // v153: the item open in the preview panel, and the folder suggestions for calls
-  const [open, setOpen] = useState<string | null>(null)
+  // v153: the item open in the preview panel, and the folder suggestions for calls; v166: Client files' Preview opens
+  // a file here in the panel (?file=f:<id>), once, and a link that asks again opens it again
+  const fileAsk = useSearchParams().get('file')
+  const [open, setOpen] = useState<string | null>(fileAsk)
+  const [seenFile, setSeenFile] = useState(fileAsk)
+  if (fileAsk !== seenFile) {
+    setSeenFile(fileAsk)
+    if (fileAsk) setOpen(fileAsk)
+  }
   const [suggest, setSuggest] = useState(false)
   const search = useRef<HTMLInputElement>(null)
   const zone = useTz()
@@ -163,6 +170,19 @@ export function Workspace({
   const picked = pick ? pickedOf(files, callItems, sel) : []
   const client = lead.company || lead.name || lead.email || 'the client'
   const openItem = open ? (files.find((i) => i.key === open) ?? callItems.find((i) => i.key === open) ?? null) : null
+  // a file asked for that is not in the workspace any more (deleted meanwhile): say so, once
+  const fileGone = !!fileAsk && open === fileAsk && fileAsk.startsWith('f:') && !files.some((i) => i.key === fileAsk)
+  useEffect(() => {
+    if (fileGone) toast('This is the client’s workspace. That file is not in it any more.', 'warn')
+  }, [fileGone])
+  const closePanel = () => {
+    setOpen(null)
+    const u = new URL(window.location.href)
+    if (u.searchParams.has('file')) {
+      u.searchParams.delete('file')
+      window.history.replaceState(null, '', u.pathname + u.search)
+    }
+  }
   // when each stage's document was written (a row of its own; a link saved on the lead has no date), for the suggestions
   const docAt = useMemo(() => {
     const out: Record<string, string | null> = {}
@@ -496,7 +516,7 @@ export function Workspace({
           stages={stages}
           calls={callItems}
           typeNames={data.typeNames}
-          onClose={() => setOpen(null)}
+          onClose={closePanel}
           onOpen={setOpen}
           onStar={star}
           onMove={move}

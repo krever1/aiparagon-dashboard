@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test'
 import { fixtures } from '../stub/fixtures.mjs'
-import { TEAM, serveLogo, signIn, stubReset, stubRows, stubSeed } from './helpers'
+import { TEAM, serveLogo, signIn, stubReset, stubRows, stubSeed, byCall } from './helpers'
 import { TASK_METAS, TASK_OUTPUTS } from './tasks-fixtures'
 
 // Folders and call types (the current dashboard's v144): for the whole team, from Tasks' header and Calls' filters.
@@ -18,6 +18,7 @@ const setting = async (key: string) => (await stubRows<{ key: string; value: unk
 const metaOf = async (id: string) => (await stubRows<Record<string, unknown>>('call_meta')).find((r) => r.call_id === id)
 
 test.beforeEach(async ({ page }) => {
+  await byCall(page)
   await stubReset()
   await serveLogo(page)
   await stubSeed({

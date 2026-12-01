@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test('every page has its address, heading and tab title; a page not moved yet links to it in the current dashboard', async ({ page }) => {
   await signIn(page, '/today')
-  expect(PAGES).toHaveLength(26)
+  expect(PAGES).toHaveLength(29)
   for (const p of PAGES) {
     await page.goto('/' + p.slug)
     await expect(page).toHaveTitle(p.title + ' · AI Paragon')

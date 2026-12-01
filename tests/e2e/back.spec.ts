@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test'
 import { leadId } from '../../src/lib/catalyst/lead-id'
-import { serveLogo, signIn, stubReset } from './helpers'
+import { serveLogo, signIn, stubReset, byCall } from './helpers'
 
 // Back in the top bar (v143): the pages visited in this browser tab, a lead's own page included, kept in
 // sessionStorage. Hidden on the first page, "Back to <page>" on hover, the arrow only on a phone, and going back adds
@@ -22,6 +22,7 @@ async function go(page: Page, product: string, label: string) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await byCall(page)
   await stubReset()
   await serveLogo(page)
 })

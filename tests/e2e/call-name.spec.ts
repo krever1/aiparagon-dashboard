@@ -1,7 +1,7 @@
 import { type Page, expect, test } from '@playwright/test'
 import { fathomCalls, fixtures } from '../stub/fixtures.mjs'
 import { leadId } from '../../src/lib/catalyst/lead-id'
-import { TEAM, serveLogo, signIn, stubFathom, stubReset, stubRows, stubSeed } from './helpers'
+import { TEAM, serveLogo, signIn, stubFathom, stubReset, stubRows, stubSeed, byCall } from './helpers'
 
 // Calls, the current dashboard's v157: ✎ next to a call's title renames it in place, with a suggested name (its call
 // type, its client folder or the people on it, its date), kept for the team in call_meta.title and shown wherever the
@@ -11,6 +11,7 @@ import { TEAM, serveLogo, signIn, stubFathom, stubReset, stubRows, stubSeed } fr
 test.use({ timezoneId: 'UTC', viewport: { width: 1440, height: 1000 } })
 
 test.beforeEach(async ({ page }) => {
+  await byCall(page)
   await stubReset()
   await serveLogo(page)
 })

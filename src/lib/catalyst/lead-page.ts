@@ -161,9 +161,10 @@ export async function loadLeadPage(id: string): Promise<LeadPageData> {
   const docs0 = E1_DOCS.map((spec) => {
     const out = newest(lead, spec.agent, outs)
     const d = asObj(out?.data)
-    const url = str(lead[spec.urlCol]) || str(d.pdfUrl) || str(d.pdf_url)
+    const pdfUrl = str(d.pdfUrl) || str(d.pdf_url)
+    const url = str(lead[spec.urlCol]) || pdfUrl
     const documentId = str(d.documentId)
-    return { spec, out, d, url, documentId }
+    return { spec, out, d, url, pdfUrl, documentId }
   })
   const prep0 = read.stages.filter((s) => s.agent === 'meeting_prep').map((st) => ({ key: st.key, doc: docOf(lead, st, outs) }))
   const ids = [...docs0.map((x) => x.out?.id), ...prep0.map((x) => x.doc?.out?.id)].filter((x): x is string => !!x)
@@ -193,7 +194,7 @@ export async function loadLeadPage(id: string): Promise<LeadPageData> {
   }
   const mdOf = new Map((texts.data ?? []).map((r) => [r.id, r.content_md]))
 
-  const docs: E1Doc[] = docs0.map(({ spec, out, d, url, documentId }) => {
+  const docs: E1Doc[] = docs0.map(({ spec, out, d, url, pdfUrl, documentId }) => {
     const md = out ? (mdOf.get(out.id) ?? null) : null
     return {
       key: spec.key,
@@ -208,7 +209,9 @@ export async function loadLeadPage(id: string): Promise<LeadPageData> {
       url,
       documentId,
       readDocId: documentId || (/docs\.google\.com\/document/.test(url) ? googleDocId(url) || driveId(url) : ''),
-      readPdfId: driveId(url),
+      // v166: the PDF itself first: the lead's link column can be the Google Doc (the growth plan's is), so the PDF
+      // was never tried when the Doc was empty
+      readPdfId: driveId(pdfUrl) || driveId(url),
       md: md && md.trim() ? md : null,
       status: str(d.status),
       callDate: str(d.callDate),

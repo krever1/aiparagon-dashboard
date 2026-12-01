@@ -6,10 +6,12 @@ import { type LeadView, hasDoc, inApprovals, leadHref, viewStage } from '@/lib/c
 import { PORTED, legacyUrl, pageBySlug } from '@/lib/nav'
 import { fbPlace, goHref, whoOf } from './feedback'
 
-export type Kind = 'brief' | 'ad' | 'draft' | 'reply' | 'lead' | 'comment' | 'failed'
+export type Kind = 'deliverable' | 'brief' | 'ad' | 'draft' | 'reply' | 'lead' | 'comment' | 'failed'
 
-/** The tabs after All, in the current dashboard's order: the kind, its label, and its word in the address (?tab=). */
+/** The tabs after All, in the current dashboard's order: the kind, its label, and its word in the address (?tab=).
+ * v166 puts Deliverables first after All. */
 export const KINDS: readonly (readonly [Kind, string, string])[] = [
+  ['deliverable', 'Deliverables', 'deliverables'],
   ['brief', 'Briefs', 'briefs'],
   ['ad', 'Ads', 'ads'],
   ['draft', 'Drafts', 'drafts'],
@@ -62,7 +64,9 @@ const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
 
 /** "1 reply", "3 replies", "2 failed requests" (nwKindLabel). */
 export function kindLabel(k: Kind, n: number): string {
-  const one: Record<Kind, string> = { brief: 'brief', ad: 'ad', draft: 'draft', reply: 'reply', lead: 'lead', comment: 'comment', failed: 'failed request' }
+  const one: Record<Kind, string> = {
+    deliverable: 'deliverable', brief: 'brief', ad: 'ad', draft: 'draft', reply: 'reply', lead: 'lead', comment: 'comment', failed: 'failed request',
+  }
   const many: Partial<Record<Kind, string>> = { reply: 'replies', failed: 'failed requests' }
   return n + ' ' + (n === 1 ? one[k] : (many[k] ?? one[k] + 's'))
 }
@@ -200,6 +204,25 @@ export type ReviewMark = { target: string; action: string; at: string }
 /** An open comment (dashboard_comments): what it is about (target_key), who wrote it and what it says. */
 export type CommentRow = { id: string; target: string; author: string; body: string; createdAt: string }
 
+/** A deliverable that may wait on a person (v166): a meeting recap (agent deliverable) or a client proposal
+ * (agent client_proposal), newest first. `email` is its run_id (the lead's email); `name` and `company` what it was
+ * written with, for a client the board does not know. */
+export type DelivRow = {
+  id: string
+  agent: 'deliverable' | 'client_proposal'
+  email: string
+  title: string
+  /** a recap's markdown (its TO CONFIRM and FILL IN marks are counted) */
+  md: string
+  /** a recap's data.status (ready once marked ready for the client) */
+  status: string
+  /** a proposal's data.doc.title */
+  docTitle: string
+  name: string
+  company: string
+  at: string
+}
+
 /** A stage document's review key (v143LdKey): `<email>:<agent>`, with `:<stage>` for the meeting prep (one agent writes
  * the onboarding plan and the client review brief). The email in lower case. */
 export function reviewKey(email: string, stage: string): string {
@@ -296,6 +319,11 @@ export type ApprovalInput = {
   leadIds?: Record<string, string>
   /** each lead's name by its emails (lower case), for where a feedback note was left */
   leadNames?: Record<string, string>
+  /** each lead's company by its emails (lower case), for a deliverable's client */
+  leadCompanies?: Record<string, string>
+  /** recaps and client proposals, newest first, and the review marks on the proposals (v166) */
+  deliverables?: DelivRow[]
+  proposalMarks?: ReviewMark[]
   /** the current dashboard's address, where the briefs page still lives */
   legacy: string
   now: number
@@ -325,9 +353,77 @@ export function draftTitle(o: ContentDraft): string {
   return t || 'Content draft'
 }
 
-/** Everything waiting for a person, in the current dashboard's order (failed requests, the organic brief, the ads brief, ads, drafts, replies, leads, comments). */
-export function approvalItems(x: ApprovalInput): Item[] {
+/** How many things a recap marks TO CONFIRM (or FILL IN) (v148Todo). */
+export const todoMarks = (md: string) => (str(md).match(/\[TO CONFIRM[^\]]*\]|\[FILL IN[^\]]*\]/gi) || []).length
+
+/** The anonymizer's placeholder email: never a client. */
+const PLACEHOLDER = 'contact@deltaadvisory.com'
+
+/**
+ * Deliverables waiting on a person (v166DlvItems), newest first: each recap not marked ready for the client (Mark ready,
+ * unless something in it is still TO CONFIRM), and each client's newest proposal that nobody has marked reviewed since
+ * it was written (Mark reviewed: agent_feedback client_proposal e1_document, target_id `<email>:client_proposal`).
+ */
+export function deliverableItems(x: Pick<ApprovalInput, 'deliverables' | 'proposalMarks' | 'leadIds' | 'leadNames' | 'leadCompanies'>): Item[] {
   const out: Item[] = []
+  const seen = new Set<string>()
+  for (const o of x.deliverables ?? []) {
+    const e = str(o.email).trim().toLowerCase()
+    if (!e || e === PLACEHOLDER) continue
+    const who = x.leadNames?.[e] || o.name || e
+    const co = x.leadCompanies?.[e] || o.company || ''
+    const client = co || who
+    if (o.agent === 'deliverable') {
+      if (o.status === 'ready') continue
+      const todo = todoMarks(o.md)
+      out.push({
+        key: 'dlv:recap:' + o.id,
+        kind: 'deliverable',
+        icon: 'file',
+        title: o.title || 'Meeting recap · ' + client,
+        text: todo
+          ? (todo === 1 ? '1 thing' : todo + ' things') + ' marked TO CONFIRM. Open it to settle them before it goes to the client.'
+          : 'A recap for the client, waiting for a check before it is sent.',
+        tags: [{ text: 'Deliverable' }, { text: client }],
+        approve: !todo,
+        approveLabel: 'Mark ready',
+        review: { kind: 'link', href: '/deliverables?recap=' + encodeURIComponent(o.id), label: 'Review' },
+        when: o.at,
+      })
+      continue
+    }
+    // the newest proposal per client: rows come newest first
+    if (seen.has(e)) continue
+    seen.add(e)
+    const target = e + ':client_proposal'
+    let last: { t: number; a: string } | null = null
+    for (const m of x.proposalMarks ?? []) {
+      if (str(m.target).toLowerCase() !== target || (m.action !== 'reviewed' && m.action !== 'reopened')) continue
+      const t = Date.parse(m.at) || 0
+      if (!last || t > last.t) last = { t, a: m.action }
+    }
+    if (last && last.a === 'reviewed' && last.t >= (Date.parse(o.at) || 0)) continue
+    const id = x.leadIds?.[e]
+    out.push({
+      key: 'dlv:prop:' + o.id + ':' + e,
+      kind: 'deliverable',
+      icon: 'file',
+      title: (o.docTitle || 'Proposal and scope') + ' · ' + client,
+      text: 'The client proposal, waiting for a read before it goes to the client.',
+      tags: [{ text: 'Deliverable' }, { text: client }],
+      approve: true,
+      approveLabel: 'Mark reviewed',
+      review: { kind: 'link', href: id ? leadHref(id, 'proposal') + '&read=proposal' : '/lead-pipeline', label: 'Review' },
+      when: o.at,
+    })
+  }
+  return out.sort((a, b) => str(b.when).localeCompare(str(a.when)))
+}
+
+/** Everything waiting for a person, in the current dashboard's order (deliverables first since v166, then failed
+ * requests, the organic brief, the ads brief, ads, drafts, replies, leads, comments). */
+export function approvalItems(x: ApprovalInput): Item[] {
+  const out: Item[] = deliverableItems(x)
   const at = (slug: string, label?: string): Review => ({ kind: 'link', href: legacyUrl(x.legacy, pageBySlug(slug)), label, out: true })
   for (const r of x.requests ?? []) {
     if (r.status !== 'error') continue
@@ -603,6 +699,8 @@ export type Key =
   | { kind: 'ad'; runId: string; file: string }
   | { kind: 'comment'; id: string }
   | { kind: 'lead'; email: string; stage: string }
+  | { kind: 'recap'; id: string }
+  | { kind: 'proposal'; id: string; email: string }
 
 const EMAIL = /^[^\s:@<>"'`]{1,120}@[^\s:@<>"'`]{1,200}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -619,6 +717,11 @@ export function parseKey(k: unknown): Key | null {
   }
   if (p[0] === 'reply' && p.length === 2 && UUID.test(p[1])) return { kind: 'reply', id: p[1] }
   if (p[0] === 'cmt' && p.length === 2 && UUID.test(p[1])) return { kind: 'comment', id: p[1] }
+  // a deliverable (v166): a recap marked ready (dlv:recap:<id>), a client proposal marked reviewed (dlv:prop:<id>:<email>)
+  if (p[0] === 'dlv' && p[1] === 'recap' && p.length === 3 && UUID.test(p[2])) return { kind: 'recap', id: p[2] }
+  if (p[0] === 'dlv' && p[1] === 'prop' && p.length === 4 && UUID.test(p[2]) && EMAIL.test(p[3]) && p[3].toLowerCase() !== PLACEHOLDER) {
+    return { kind: 'proposal', id: p[2], email: p[3].toLowerCase() }
+  }
   // a lead's stage document, marked reviewed: lead:<email>:<stage> ("lead:<email>" alone waits on a run, not a read)
   if (p[0] === 'lead' && p.length === 3 && EMAIL.test(p[1]) && isBoardKey(p[2])) return { kind: 'lead', email: p[1].toLowerCase(), stage: p[2] }
   // an ad image: its campaign's run, then its file (the decision's target_id, as nwApproveOne keeps it)
