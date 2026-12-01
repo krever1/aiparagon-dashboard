@@ -6,6 +6,7 @@
 // `catalyst_client_stages`; built-in names stay in `catalyst_stages`. Both apps read and write the same shapes. Pure
 // functions over the rows, for the server and the browser.
 
+import { type InputX, type Trigger, cleanInputs, runInputs, stageInputs, triggerOf } from './inputs'
 import { CUSTOM_STAGE, CUSTOM_TYPE, STAGES, type Stage, type StageKey, type StageNames, isStageKey } from './stages'
 
 export type MtItem = {
@@ -15,6 +16,8 @@ export type MtItem = {
   sections?: string[]
   kb?: string
   kbFiles?: string[]
+  /** what a run of it needs (v159) */
+  inputx?: InputX[]
   hidden?: boolean
   deleted?: boolean
   by?: string
@@ -34,6 +37,9 @@ export type CsItem = {
   type?: string
   also?: string[]
   c?: string
+  /** what a run of it needs (v159), and when it runs: ask on a move, or only on Run */
+  inputx?: InputX[]
+  trigger?: Trigger
   deleted?: boolean
   by?: string
   at?: string
@@ -59,6 +65,8 @@ export type MeetingType = {
   /** knowledge base context: a note, and guide files picked from the knowledge base (their ids) */
   kb: string
   kbFiles: string[]
+  /** what a run of it needs (v159) */
+  inputx: InputX[]
   hidden: boolean
 }
 
@@ -78,6 +86,10 @@ export type StageRec = {
   template: string
   deliverables: string[]
   tasks: string[]
+  /** what a run of it needs (v159): its list, else its inputs line read as one */
+  inputx: InputX[]
+  /** when it runs (v159): ask on a move (the usual), or only when someone presses Run */
+  trigger: Trigger
 }
 
 /** The colours a stage of the team's own gets, in turn. */
@@ -178,6 +190,7 @@ export function meetingTypes(cfg: CatalystConfig, all = false): MeetingType[] {
       sections: BUILTIN_SECS[s.key],
       kb: txt(o.kb, 4000),
       kbFiles: strList(o.kbFiles, 6),
+      inputx: cleanInputs(o.inputx),
       hidden: !!o.hidden,
     }
   })
@@ -195,6 +208,7 @@ export function meetingTypes(cfg: CatalystConfig, all = false): MeetingType[] {
         sections: strList(o.sections, 14),
         kb: txt(o.kb, 4000),
         kbFiles: strList(o.kbFiles, 6),
+        inputx: cleanInputs(o.inputx),
         hidden: false,
       }
     })
@@ -238,6 +252,8 @@ export function stageRecs(cfg: CatalystConfig, withRemoved = false): StageRec[] 
         template: txt(o.template, 2000),
         deliverables: strList(o.deliverables, 14),
         tasks: strList(o.tasks, 14),
+        inputx: stageInputs(o),
+        trigger: triggerOf(o.trigger),
       }
     })
 }
@@ -274,6 +290,13 @@ export function teamStages(cfg: CatalystConfig): Stage[] {
     }
   })
   return out.length ? out : STAGES.map((s) => ({ ...s }))
+}
+
+/** What a stage's run asks for (v159Ins): the stage's own inputs, then its meeting type's. */
+export function stageRunInputs(cfg: CatalystConfig, st: Pick<Stage, 'key' | 'mt'>): InputX[] {
+  const r = stageRec(cfg, st.key)
+  const t = st.mt ? meetingType(cfg, st.mt) : null
+  return runInputs(r?.inputx ?? [], t?.inputx ?? [])
 }
 
 /** The meeting type a stage runs (its own for a built-in stage). */

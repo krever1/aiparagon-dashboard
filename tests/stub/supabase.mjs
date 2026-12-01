@@ -12,10 +12,11 @@
 // GET /__rows?table=<name>, POST /__recovery {email} (the session a password reset link carries), POST /__docs {id: {kind, text} | {ok: false, message}} (documents doc-reader can read),
 // POST /__hook {path, status, body} (a canned answer for /webhook/<path>), POST /__fathom {connected, hint, items?,
 // transcripts?, ...} (the team's Fathom key as the Fathom proxy keeps it, and the first page of calls it lists and their
-// transcripts when a test gives them), GET /__storage (the files kept), POST /__storage {deny} (Storage
-// turns signed-in teammates away, as before its rules for them were added).
+// transcripts when a test gives them), GET /__storage (the files kept; ?bucket=creatives or guide-files for those),
+// POST /__storage {deny} (Storage turns signed-in teammates away, as before its rules for them were added).
 // Storage (/storage/v1): an upload address signed for a signed-in session, the upload to it, public reads and removal,
-// for the lead-files bucket; it answers the browser's CORS checks. catalyst-proposal answers started;
+// for the lead-files bucket, the ads' pictures (creatives) and guide-files (a Catalyst input's example file under
+// catalyst/inputs/, a template document under sources/); it answers the browser's CORS checks. catalyst-proposal answers started;
 // file-ingest reads a stored file and saves its text on the row as Lead File Text Ingest does (a file named "scan..."
 // has none); hubspot-file-sync answers synced. e3-autofill fills New draft from what it is sent (Engine 3 · Auto-fill).
 // notion-proxy (databases, add) answers from the databases it shares and keeps what it added (GET/POST /__notion);
@@ -81,12 +82,14 @@ const ASANA = () => ({
 })
 let asana = ASANA()
 const refresh = new Map() // refresh token -> email
-// Storage: path -> {type, body (Buffer)}, lead-files in `store`, the ads' pictures (creatives) in `creatives`; signed
-// upload tokens -> bucket and path
+// Storage: path -> {type, body (Buffer)}, lead-files in `store`, the ads' pictures (creatives) in `creatives`, the
+// example files and template documents (guide-files) in `guides`; signed upload tokens -> bucket and path
 let store = new Map()
 let creatives = new Map()
+let guides = new Map()
 let signed = new Map()
-const bucketOf = (b) => (b === 'creatives' ? creatives : store)
+const BUCKETS = '(lead-files|creatives|guide-files)'
+const bucketOf = (b) => (b === 'creatives' ? creatives : b === 'guide-files' ? guides : store)
 let denyStorage = false
 const CORS = {
   'access-control-allow-origin': '*',
@@ -150,7 +153,7 @@ function storage(req, res, url, buf, body) {
     return res.end()
   }
   let m
-  if (req.method === 'POST' && (m = p.match(/^object\/upload\/sign\/(lead-files|creatives)\/(.+)$/))) {
+  if (req.method === 'POST' && (m = p.match(new RegExp('^object/upload/sign/' + BUCKETS + '/(.+)$')))) {
     if (!claimsOf(req)) return send(res, 400, { statusCode: '403', error: 'Unauthorized', message: 'Invalid Compact JWS' }, CORS)
     // the creatives bucket takes the team's uploads under uploads/ only, as the project's rule does
     if (denyStorage || (m[1] === 'creatives' && !m[2].startsWith('uploads/'))) {
@@ -160,23 +163,24 @@ function storage(req, res, url, buf, body) {
     signed.set(token, m[1] + '/' + m[2])
     return send(res, 200, { url: '/object/upload/sign/' + m[1] + '/' + m[2] + '?token=' + token }, CORS)
   }
-  if (req.method === 'PUT' && (m = p.match(/^object\/upload\/sign\/(lead-files|creatives)\/(.+)$/))) {
+  if (req.method === 'PUT' && (m = p.match(new RegExp('^object/upload/sign/' + BUCKETS + '/(.+)$')))) {
     const token = url.searchParams.get('token')
     if (!token || signed.get(token) !== m[1] + '/' + m[2]) return send(res, 400, { statusCode: '400', error: 'InvalidSignature', message: 'The signature does not match' }, CORS)
     signed.delete(token)
     bucketOf(m[1]).set(m[2], { type: String(req.headers['content-type'] || 'application/octet-stream'), body: buf })
     return send(res, 200, { Key: m[1] + '/' + m[2] }, CORS)
   }
-  if (req.method === 'GET' && (m = p.match(/^object\/public\/(lead-files|creatives)\/(.+)$/))) {
+  if (req.method === 'GET' && (m = p.match(new RegExp('^object/public/' + BUCKETS + '/(.+)$')))) {
     const f = bucketOf(m[1]).get(m[2])
     if (!f) return send(res, 400, { statusCode: '404', error: 'not_found', message: 'Object not found' }, CORS)
     res.writeHead(200, { 'content-type': f.type, ...CORS })
     return res.end(f.body)
   }
-  if (req.method === 'DELETE' && p === 'object/lead-files') {
+  if (req.method === 'DELETE' && (p === 'object/lead-files' || p === 'object/guide-files')) {
     // without a rule for teammates, Storage removes nothing and says nothing
     if (!claimsOf(req) || denyStorage) return send(res, 200, [], CORS)
-    const gone = (body.prefixes || []).filter((x) => store.delete(x)).map((name) => ({ name, bucket_id: 'lead-files' }))
+    const bucket = p.slice('object/'.length)
+    const gone = (body.prefixes || []).filter((x) => bucketOf(bucket).delete(x)).map((name) => ({ name, bucket_id: bucket }))
     return send(res, 200, gone, CORS)
   }
   return send(res, 400, { statusCode: '404', error: 'not_found', message: 'stub: storage route not supported' }, CORS)
@@ -218,6 +222,7 @@ http
         store = new Map()
         signed = new Map()
         creatives = new Map()
+        guides = new Map()
         denyStorage = false
         passwords = new Map()
         return send(res, 200, { ok: true })
@@ -227,7 +232,7 @@ http
           denyStorage = !!body.deny
           return send(res, 200, { ok: true })
         }
-        const kept = url.searchParams.get('bucket') === 'creatives' ? creatives : store
+        const kept = bucketOf(url.searchParams.get('bucket') || 'lead-files')
         return send(res, 200, Object.fromEntries([...kept].map(([k, v]) => [k, { type: v.type, size: v.body.length }])))
       }
       if (url.pathname === '/__docs') { Object.assign(docs, body); return send(res, 200, { ok: true }) }

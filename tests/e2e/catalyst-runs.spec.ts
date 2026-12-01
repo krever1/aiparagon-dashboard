@@ -298,7 +298,8 @@ test('New run: the prospect brief from the lead’s details; a later stage needs
   await page.getByRole('button', { name: 'New run' }).click()
   const dlg = page.getByRole('dialog', { name: 'New Catalyst run' })
   await expect(dlg.getByRole('radio', { name: /Prospect research/ })).toBeChecked()
-  await expect(dlg.getByRole('region', { name: 'Source material' })).toHaveCount(0)
+  // the prospect brief reads material too (v159), so the box shows for every stage
+  await expect(dlg.getByRole('region', { name: 'Source material' })).toBeVisible()
   await dlg.getByRole('button', { name: 'Start run ▶' }).click()
   await expect(dlg.getByTestId('new-run-msg')).toHaveText('Email is required: it is the run ID across the pipeline.')
   await dlg.getByLabel('First name').fill('Nia')

@@ -92,7 +92,7 @@ export function LeadView({ data }: { data: Found }) {
   const [ask, setAsk] = useState<Ask | null>(null)
   useCheckBack(!!lead.run)
   const askFor = (stage: string, move: boolean) => {
-    if (stillWriting(lead) || moveOnly(lead, byKey[stage], move)) return
+    if (stillWriting(lead) || moveOnly(lead, byKey[stage], move, data.recs.find((r) => r.key === stage))) return
     setAsk({ lead, stage, move })
   }
   const prepStage = byKey[tab]?.agent === 'meeting_prep' ? byKey[tab] : null
@@ -199,7 +199,9 @@ export function LeadView({ data }: { data: Found }) {
       {tab === 'hubspot' ? <HubspotPanel c={data.hubspot.contact} email={lead.email} /> : null}
       {tab === 'calls' ? <CallsPanel name={lead.name} calls={calls} stages={byKey} onFile={setFileIt} /> : null}
       {fileIt ? <CallQuestion lead={lead} stages={stages} call={fileIt} onClose={() => setFileIt(null)} onDone={() => setCallsRead((n) => n + 1)} /> : null}
-      {ask ? <StageQuestion key={ask.stage} ask={ask} stages={stages} rec={data.recs.find((r) => r.key === ask.stage)} onClose={() => setAsk(null)} /> : null}
+      {ask ? (
+        <StageQuestion key={ask.stage} ask={ask} stages={stages} rec={data.recs.find((r) => r.key === ask.stage)} types={data.types} onClose={() => setAsk(null)} />
+      ) : null}
       {setupOpen && data.rec ? <StageSetup rec={data.rec} types={data.types} onClose={() => setSetupOpen(false)} /> : null}
     </>
   )
