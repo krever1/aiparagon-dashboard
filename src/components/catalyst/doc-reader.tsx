@@ -9,8 +9,8 @@ import { plural } from './bits'
 import { Md } from './markdown'
 
 // "Read here": a document on its lead's page, as Structured (title, key facts, one part per heading) or Full text.
-// The text saved with the document is shown as it is; without one, the Google Doc (or the PDF) is read through the
-// Doc Reader workflow. The view picked is remembered in this browser.
+// The text saved with the document is shown as it is; without one, the Google Doc is read through the Doc Reader
+// workflow, and its PDF when the Doc fails or is empty (v166). The view picked is remembered in this browser.
 
 const cache = new Map<string, Promise<ReadDocResult>>()
 
@@ -28,17 +28,24 @@ function read(id: string): Promise<ReadDocResult> {
   return p
 }
 
-type Loaded = { src: DocSource; note: string } | { error: string }
+export type Loaded = { src: DocSource; note: string } | { error: string }
 
-async function load(docId: string, pdfId: string): Promise<Loaded> {
+/**
+ * A document with no saved text (v166DocSrc): the Google Doc, then its PDF when the Doc could not be read or has no
+ * text. The growth plan's presenter script Docs are empty (the PDF holds it), and the Doc Reader answers an empty Doc
+ * as an error ("That file has no readable text."), so a failed read tries the PDF too. When the PDF fails as well, its
+ * own error is the one said. Shared by Read here and the client workspace's preview panel.
+ */
+export async function loadDocument(docId: string, pdfId: string): Promise<Loaded> {
   const r = await read(docId || pdfId)
-  if (!r.ok) return { error: r.error }
-  let src: DocSource = r.kind === 'pdf' ? { md: pdfToMd(r.text), pdf: true } : parseDocText(r.text)
-  if (!src.json && docId && pdfId && docId !== pdfId && !src.md.trim()) {
+  let src: DocSource | null = r.ok ? (r.kind === 'pdf' ? { md: pdfToMd(r.text), pdf: true } : parseDocText(r.text)) : null
+  const empty = !src || (!src.json && !src.md.trim())
+  if (empty && docId && pdfId && docId !== pdfId) {
     const p = await read(pdfId)
     if (!p.ok) return { error: p.error }
     src = { md: pdfToMd(p.text), pdf: true }
   }
+  if (!src) return { error: r.ok ? 'Could not read that document.' : r.error }
   return { src, note: src.pdf ? 'Read from the PDF.' : 'Read from the Google Doc.' }
 }
 
@@ -74,7 +81,7 @@ export function DocReader({ md, docId, pdfId }: { md: string | null; docId: stri
   useEffect(() => {
     if (md) return
     let live = true
-    load(docId, pdfId).then((r) => {
+    loadDocument(docId, pdfId).then((r) => {
       if (live) setFetched(r)
     })
     return () => {

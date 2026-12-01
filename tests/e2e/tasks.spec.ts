@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test'
-import { LEGACY, TEAM, serveLogo, signIn, stubFathom, stubReset, stubRows, stubSeed } from './helpers'
+import { LEGACY, TEAM, serveLogo, signIn, stubFathom, stubReset, stubRows, stubSeed, byCall } from './helpers'
 import { TASK_METAS, TASK_OUTPUTS } from './tasks-fixtures'
 
 // Tasks: the post-call to-dos by client folder, with the type buttons, each call's type and people, ticks, and the
@@ -14,6 +14,7 @@ const toasts = (page: Page) => page.getByTestId('toasts')
 const metaOf = async (id: string) => (await stubRows<Record<string, unknown>>('call_meta')).find((r) => r.call_id === id)
 
 test.beforeEach(async ({ page }) => {
+  await byCall(page)
   await stubReset()
   await serveLogo(page)
   await stubSeed({ call_outputs: TASK_OUTPUTS, call_meta: TASK_METAS })

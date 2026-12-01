@@ -2,6 +2,7 @@ import 'server-only'
 import { type CallMeta, type CallOutput, type FileContact, type FtCall, type FilingCtx, type TypeNames, cleanNames, customTypes } from './calls'
 import { type CallLead, callLeads, filingContacts, filingOf, readCallRows, teamFoldersOf } from './calls-load'
 import { ftList } from './fathom'
+import { type ListTask, callTodos } from '@/lib/touchpoint/task-list'
 import { type TaskCard, taskCards } from './tasks'
 
 // Tasks' data, read as the signed-in teammate (renderTasks as v93 and v121 wrapped it): the post-call actions and what
@@ -28,6 +29,8 @@ export type TasksData = {
   metas: CallMeta[]
   /** Fathom answered in time: the people and folders come from its list */
   fathom: boolean
+  /** every call's to-dos, open and done, for All tasks (v166) */
+  todos: ListTask[]
   /** the post-call actions could not be read */
   error: string | null
 }
@@ -61,6 +64,7 @@ export async function loadTasks(): Promise<TasksData> {
     filing: ctx,
     metas: Object.values(rows.meta),
     fathom: calls !== null,
+    todos: callTodos(rows.outputs, rows.meta),
     error: rows.error,
   }
 }

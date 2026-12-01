@@ -11,7 +11,8 @@ import { type Key, parseKey, reviewAgent, reviewKey } from '@/lib/touchpoint/app
 // (engagement_draft), which AI settings lists and the Intel Tracker learns from once a reason is a rule, and a
 // comment resolved (dashboard_comments, with who resolved it), and a lead's stage document marked reviewed (v143:
 // agent_feedback e1_document, action reviewed, "Reviewed in Approvals", which AI settings leaves out of From your
-// feedback and the lead page's What should change? count leaves out too).
+// feedback and the lead page's What should change? count leaves out too); since v166 a meeting recap marked ready for
+// the client (data.status ready) and a client proposal marked reviewed (agent_feedback client_proposal e1_document).
 
 const SIGNED_OUT = 'You are signed out. Sign in again.'
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
@@ -52,9 +53,41 @@ const reviewRow = (k: Extract<Key, { kind: 'lead' }>, action: 'reviewed' | 'reop
   author: by,
 })
 
+/** A meeting recap marked ready for the client, or back to draft (v166RecapStatus, as the recap reader's Mark ready). */
+async function setRecap(supabase: Supa, id: string, ready: boolean, by: string) {
+  const cur = await supabase.from('agent_outputs').select('id,data').eq('id', id).eq('agent', 'deliverable').maybeSingle()
+  if (cur.error) throw new Error(cur.error.message)
+  if (!cur.data) throw new Error('that recap is gone')
+  let d: unknown = cur.data.data
+  if (typeof d === 'string') {
+    try {
+      d = JSON.parse(d)
+    } catch {
+      d = {}
+    }
+  }
+  const base = d && typeof d === 'object' && !Array.isArray(d) ? (d as Record<string, unknown>) : {}
+  const data = { ...base, status: ready ? 'ready' : 'draft', ready: ready ? { at: new Date().toISOString(), by } : null }
+  const up = await supabase.from('agent_outputs').update({ data }).eq('id', id).eq('agent', 'deliverable').select('id')
+  if (up.error) throw new Error(up.error.message)
+  if (!up.data?.length) throw new Error('Supabase did not take the change')
+}
+
+/** A client proposal read (reviewed) or back to waiting (reopened), keyed as the lead page's documents are (v166). */
+const proposalRow = (email: string, action: 'reviewed' | 'reopened', by: string) => ({
+  agent: 'client_proposal',
+  target_type: 'e1_document',
+  target_id: email + ':client_proposal',
+  action,
+  feedback: action === 'reviewed' ? 'Reviewed in Approvals' : 'Undone in Approvals',
+  author: by,
+})
+
 async function approveOne(supabase: Supa, k: Key, user: CurrentUser) {
   const by = user.email
   if (k.kind === 'comment') return setComment(supabase, k.id, true, user.name || by)
+  if (k.kind === 'recap') return setRecap(supabase, k.id, true, by)
+  if (k.kind === 'proposal') return feedback(supabase, proposalRow(k.email, 'reviewed', by))
   if (k.kind === 'lead') return feedback(supabase, reviewRow(k, 'reviewed', by))
   if (k.kind === 'brief') {
     await feedback(supabase, { agent: k.agent, target_type: 'brief_approval', target_id: k.runId, action: 'approved', feedback: 'Approved in Approvals', author: by })
@@ -111,6 +144,10 @@ export async function undoItems(keys: string[]): Promise<Done> {
         await setComment(supabase, k.id, false, '')
       } else if (k.kind === 'lead') {
         await feedback(supabase, reviewRow(k, 'reopened', user.email))
+      } else if (k.kind === 'recap') {
+        await setRecap(supabase, k.id, false, user.email)
+      } else if (k.kind === 'proposal') {
+        await feedback(supabase, proposalRow(k.email, 'reopened', user.email))
       } else {
         await setReply(supabase, k.id, 'pending')
         await feedback(supabase, { agent: 'intel_tracker', target_type: 'engagement_draft', target_id: k.id, action: 'reopened', feedback: 'Undone in Approvals', author: user.email })

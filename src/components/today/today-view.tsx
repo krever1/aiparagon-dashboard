@@ -4,31 +4,24 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  AlertTriangle, ArrowRight, ArrowUpRight, Check, ChevronDown, Clock, FileText, FlaskConical, Inbox, LayoutTemplate, MessageSquare, Plus, Repeat, Rocket, Sparkles,
-  Upload, User, Users,
+  ArrowRight, ArrowUpRight, Check, ChevronDown, Clock, FileText, FlaskConical, Inbox, LayoutTemplate, MessageSquare, Plus, Repeat, Rocket, Upload, User, Users,
 } from 'lucide-react'
-import { ItemIcon } from '@/components/approvals/item-icon'
-import { useSkips } from '@/components/approvals/skips'
-import { StatusPill, postSeen } from '@/components/approvals/status'
-import { Chip, StageChip, TONE, type Tone, productTone } from '@/components/ui/tone'
+import { Chip, StageChip, TONE, productTone } from '@/components/ui/tone'
 import { CallQuestion } from '@/components/catalyst/call-question'
 import { type Ask, StageQuestion, moveOnly, stillWriting } from '@/components/catalyst/stage-question'
-import { useNow } from '@/components/ui/clock'
 import { Dialog } from '@/components/ui/dialog'
-import { dayText, longText, timeText, usDayText } from '@/components/ui/local-date'
+import { longText, usDayText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import { type CallItem, type ClientItem, type CrmItem, type InboxItem, itemText } from '@/lib/catalyst/inbox'
 import { stageOfKey } from '@/lib/catalyst/stages'
 import { type LeadView, leadHref } from '@/lib/catalyst/view'
-import type { Seen } from '@/lib/touchpoint/seen'
 import { publishCounts } from '@/components/shell/nav-counts'
-import { useTz } from '@/components/ui/time-zone'
 import {
-  ATTENTION_EMPTY, ATTENTION_SHOWN, ATTENTION_TABS, type AttTab, type Go, type HomeLead, QUICK, QUICK_KEYS, QUICK_MAX, type QRow, type QuickIcon, type QuickKey,
-  type RunLine, type TeamTask, agoShort, approvalWord, attentionLine, clientNames, decisions, homeTasks, initials, isUnread, issues, leadBy, leadChoices,
-  movesThisWeek, movesWord, queue, quickKeys, quickPick, runCounts, runLines, stageName, taskCounts, tasksWord, unreadWord, whenShort, ymdOf,
+  ATTENTION_EMPTY, ATTENTION_SHOWN, ATTENTION_TABS, type AttTab, type HomeLead, QUICK, QUICK_KEYS, QUICK_MAX, type QuickIcon, type QuickKey, type RunLine,
+  type TeamTask, agoShort, approvalWord, attentionLine, clientNames, initials, isUnread, leadBy, leadChoices, movesThisWeek, movesWord, queue, quickKeys,
+  quickPick, runCounts, runLines, stageName, tasksWord, unreadWord,
 } from '@/lib/touchpoint/home'
-import { hello, plural, waiting } from '@/lib/touchpoint/today'
+import { hello, plural } from '@/lib/touchpoint/today'
 import type { TodayData } from '@/lib/touchpoint/today-load'
 import { feedOf, homeLeads } from '@/lib/touchpoint/updates'
 import { hourIn } from '@/lib/tz'
@@ -36,6 +29,7 @@ import { ClientQuestion } from './client-question'
 import { CrmQuestion } from './crm-question'
 import { Card, OUT_TIP, linkBtn, out } from './cards'
 import { FeedCard, useHomePrefs } from './feed'
+import { IconBox, QueueRow, RunRow, card, count, empty, foot, h2, head, lead, smallBtn, useQueue } from './home-bits'
 import { TaskDialog } from './team-tasks'
 import { TourButton } from './tour'
 
@@ -46,35 +40,14 @@ import { TourButton } from './tour'
 
 const REFRESH_MS = 10 * 60_000
 
-const card = 'min-w-0 overflow-hidden rounded-lg border border-line bg-panel shadow-card'
-const head = 'flex items-start gap-2.5 px-5 pb-2.5 pt-[18px] max-[640px]:px-4'
-const h2 = 'flex flex-wrap items-center gap-2 text-[17px] font-semibold text-ink'
-const count = 'rounded-full bg-sunk px-2 py-px text-[12px] font-medium text-ink-2'
-const lead = 'mt-0.5 text-[13px] text-ink-3'
-const foot = 'flex flex-wrap items-center gap-2.5 border-t border-line px-5 py-3 text-[12.5px] text-ink-3 max-[640px]:px-4'
-const empty = 'px-5 py-5 text-[13.5px] text-ink-2 max-[640px]:px-4'
-const smallBtn = 'inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-line bg-panel px-2.5 py-1.5 text-[13px] font-semibold text-ink hover:border-line-2'
-const ICON_BOX: Record<Tone, string> = TONE
-const IconBox = ({ tone, children }: { tone: Tone; children: React.ReactNode }) => (
-  <span aria-hidden="true" className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] ${ICON_BOX[tone]}`}>
-    {children}
-  </span>
-)
-
-/** The moment of a click (not the page's clock, which goes by the minute). */
-const clickTime = () => Date.now()
-
 type Open = { kind: 'task'; task: TeamTask | null } | { kind: 'deliverable' } | { kind: 'doc' } | null
 
 export function TodayView({ data, name }: { data: TodayData; name: string }) {
   const router = useRouter()
-  const skips = useSkips()
-  // the server's clock in UTC while the page hydrates, then the viewer's own
-  const t = useNow(data.now)
-  const tz = useTz()
+  // the queue, the clock (the server's in UTC while the page hydrates, then the viewer's own) and who opened what
+  const { t, tz, today, Q, tc, dec, markSeen } = useQueue(data, name)
   const d = new Date(t)
   const hour = hourIn(t, tz)
-  const today = ymdOf(t, tz)
 
   useEffect(() => {
     const id = window.setInterval(() => router.refresh(), REFRESH_MS)
@@ -89,31 +62,11 @@ export function TodayView({ data, name }: { data: TodayData; name: string }) {
   // ---- the person's own: what they have read and their quick start (the server's copy, and what changed here since)
   const { prefs, readUpdate, markAllRead: allReadNow, saveQuick } = useHomePrefs(data.prefs, data.now)
 
-  // ---- who has opened what (the team's, and what was opened here since)
-  const [opened, setOpened] = useState<Seen>({})
-  const seen = useMemo(() => ({ ...data.approvals.seen, ...opened }), [data.approvals.seen, opened])
-  const me = name.split('@')[0] || 'Someone'
-  const markSeen = (key: string) => {
-    const at = new Date(clickTime()).toISOString()
-    setOpened((s) => ({ ...s, [key]: { by: me, at } }))
-    postSeen(key)
-  }
-
   const [tab, setTab] = useState<AttTab>('all')
-  const [allAtt, setAllAtt] = useState(false)
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [open, setOpen] = useState<Open>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
   const [inboxOpen, setInboxOpen] = useState<InboxItem | null>(null)
-
-  // ---- what needs attention
-  const items = waiting(data.approvals.items, skips)
-  const fmt = { long: (iso: string) => longText(iso, tz), time: (iso: string) => timeText(iso, tz) }
-  const tasks = homeTasks(data.outs, data.tasks)
-  const iss = issues({ runs: data.runs, outs: data.outs, failed: items.filter((x) => x.kind === 'failed'), hsLast: data.hsLast, now: t, tz })
-  const dec = decisions(items, seen, t, fmt, (tag) => ('text' in tag ? tag.text : (tag.before ?? '') + dayText(tag.day, tz)))
-  const Q = queue(tasks, iss, dec, today)
-  const tc = taskCounts(tasks, today)
 
   // ---- the latest updates
   const leads: HomeLead[] = useMemo(() => homeLeads(data.leads), [data.leads])
@@ -173,7 +126,7 @@ export function TodayView({ data, name }: { data: TodayData; name: string }) {
 
       <div className="mb-[18px] grid grid-cols-2 gap-2.5 min-[641px]:gap-3.5 min-[1181px]:grid-cols-4" data-testid="tiles">
         <Tile first icon={Check} k="Awaiting your decision" n={ap} label={approvalWord(ap)} href="/approvals">
-          Briefs, ads, leads and replies
+          Briefs, ads, leads and deliverables
         </Tile>
         <Tile icon={Clock} k="Keep work moving" n={tc.open} label={tasksWord(tc.open)} href="/tasks">
           <span className={tc.over ? 'text-bad' : ''}>{tc.over} overdue</span> · {tc.today} due today
@@ -207,12 +160,7 @@ export function TodayView({ data, name }: { data: TodayData; name: string }) {
             Q={Q}
             error={data.approvals.error}
             tab={tab}
-            all={allAtt}
-            onTab={(x) => {
-              setTab(x)
-              setAllAtt(false)
-            }}
-            onAll={() => setAllAtt((v) => !v)}
+            onTab={setTab}
             onSeen={markSeen}
             onTask={(id) => {
               const task = data.tasks.find((x) => x.id === id)
@@ -355,84 +303,23 @@ function CatalystCard({ data, tz, onOpen }: { data: TodayData; tz: string | unde
 
 // ---------- Needs your attention (v154Attention) ----------
 
-/** A row's way in: a page here, a page still in the current dashboard, or a team task's own window. */
-function GoButton({ go, label, onClick, onTask }: { go: Go; label: string; onClick?: () => void; onTask: (id: string) => void }) {
-  if ('task' in go) {
-    return (
-      <button type="button" className={smallBtn} onClick={() => onTask(go.task)}>
-        {label}
-        <ArrowRight size={15} aria-hidden="true" />
-      </button>
-    )
-  }
-  if (go.out) {
-    return (
-      <a href={go.href} className={smallBtn} title={OUT_TIP} onClick={onClick}>
-        {label}
-        <ArrowUpRight size={15} aria-hidden="true" />
-      </a>
-    )
-  }
-  return (
-    <Link href={go.href} className={smallBtn} onClick={onClick}>
-      {label}
-      <ArrowRight size={15} aria-hidden="true" />
-    </Link>
-  )
-}
-
-/** A row's line, its product (the last part) as a chip in the product's colour (v162). */
-function SubWithProduct({ sub }: { sub: string }) {
-  const parts = sub.split(' · ')
-  const last = parts[parts.length - 1] ?? ''
-  const tone = productTone(last)
-  if (tone === 'soft') return <span className="[overflow-wrap:anywhere]">{sub}</span>
-  const rest = parts.slice(0, -1).join(' · ')
-  return (
-    <>
-      {rest ? <span className="[overflow-wrap:anywhere]">{rest}</span> : null}
-      <Chip tone={tone}>{last}</Chip>
-    </>
-  )
-}
-
 function Attention({
   Q,
   error,
   tab,
-  all,
   onTab,
-  onAll,
   onSeen,
   onTask,
 }: {
   Q: ReturnType<typeof queue>
   error: string | null
   tab: AttTab
-  all: boolean
   onTab: (t: AttTab) => void
-  onAll: () => void
   onSeen: (key: string) => void
   onTask: (id: string) => void
 }) {
   const list = Q[tab]
-  const shown = all ? list : list.slice(0, ATTENTION_SHOWN)
-  const row = (x: QRow) => (
-    <li key={x.key} className="flex min-w-0 flex-wrap items-center gap-3 border-b border-line py-[13px] last:border-b-0" data-testid="att-row" data-key={x.key}>
-      <IconBox tone={x.tone}>{x.icon === 'clock' ? <Clock size={18} /> : x.icon === 'alert' ? <AlertTriangle size={18} /> : <ItemIcon icon={x.icon} size={18} />}</IconBox>
-      <div className="min-w-0 flex-[1_1_220px]">
-        <b className="block text-[14.5px] font-semibold text-ink [overflow-wrap:anywhere]">{x.title}</b>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12.5px] text-ink-3" data-testid="att-meta">
-          {x.chip ? <Chip tone={x.chip.tone}>{x.chip.text}</Chip> : null}
-          {x.status ? <StatusPill status={x.status} small /> : null}
-          <SubWithProduct sub={x.sub} />
-        </div>
-      </div>
-      <span className="max-[640px]:ml-[46px]">
-        <GoButton go={x.go} label={x.btn} onClick={x.seen ? () => onSeen(x.seen!) : undefined} onTask={onTask} />
-      </span>
-    </li>
-  )
+  const shown = list.slice(0, ATTENTION_SHOWN)
   return (
     <section className={card} aria-labelledby="att-h" data-testid="attention">
       <div className={head}>
@@ -464,13 +351,22 @@ function Attention({
         ))}
       </div>
       {error ? <p className="px-5 pt-3 text-[13px] text-bad max-[640px]:px-4">Could not read everything waiting: {error}</p> : null}
-      {list.length ? <ul className="px-5 py-0.5 max-[640px]:px-4">{shown.map(row)}</ul> : <p className={empty}>{ATTENTION_EMPTY[tab]}</p>}
+      {list.length ? (
+        <ul className="px-5 py-0.5 max-[640px]:px-4">
+          {shown.map((x) => (
+            <QueueRow key={x.key} x={x} onSeen={onSeen} onTask={onTask} />
+          ))}
+        </ul>
+      ) : (
+        <p className={empty}>{ATTENTION_EMPTY[tab]}</p>
+      )}
       <div className={foot}>
         {list.length > ATTENTION_SHOWN ? (
-          <button type="button" className={linkBtn} aria-expanded={all} onClick={onAll}>
-            {all ? 'Show fewer' : 'View all ' + plural(list.length, 'item')}
+          // v166: the whole queue is a page of its own, on the same tab
+          <Link href={'/attention' + (tab === 'all' ? '' : '?tab=' + tab)} className={linkBtn} data-testid="att-all">
+            {'View all ' + plural(list.length, 'item')}
             <ArrowRight size={15} aria-hidden="true" />
-          </button>
+          </Link>
         ) : null}
         <span className="grow" />
         <span>Opening an item does not finish the work.</span>
@@ -668,8 +564,6 @@ function Moves({ data, leads, now }: { data: TodayData; leads: HomeLead[]; now: 
 
 // ---------- Recent agent runs (v154RunsHtml) ----------
 
-const RUN_PILL = { done: ['good', 'Done'], run: ['warn', 'Running'], bad: ['bad', 'Needs attention'] } as const
-
 function RunsCard({ R, now, tz }: { R: RunLine[]; now: number; tz: string | undefined }) {
   const n = runCounts(R)
   return (
@@ -682,31 +576,17 @@ function RunsCard({ R, now, tz }: { R: RunLine[]; now: number; tz: string | unde
           <p className={lead}>Status, output, and anything to resolve</p>
         </div>
         <span className="grow" />
-        <Link href="/runs" className={linkBtn + ' shrink-0 whitespace-nowrap'}>
+        {/* v166: every run, on a page of its own */}
+        <Link href="/agent-runs" className={linkBtn + ' shrink-0 whitespace-nowrap'}>
           All runs
           <ArrowRight size={15} aria-hidden="true" />
         </Link>
       </div>
       {R.length ? (
         <ul className="px-5 py-0.5 max-[640px]:px-4">
-          {R.slice(0, 5).map((r) => {
-            const [tone, word] = RUN_PILL[r.st]
-            const go = r.go as { href: string }
-            return (
-              <li key={r.key} className="border-b border-line last:border-b-0">
-                <Link href={go.href} className="flex items-center gap-[11px] py-[11px] hover:bg-sunk/60" data-testid="run">
-                  <IconBox tone={r.st === 'bad' ? 'bad' : r.st === 'run' ? 'warn' : 'good'}>{r.st === 'bad' ? <AlertTriangle size={16} /> : <Sparkles size={16} />}</IconBox>
-                  <span className="min-w-0 grow">
-                    <b className="block text-[14px] font-semibold text-ink">{r.name}</b>
-                    <small className="block text-[12.5px] text-ink-3 [overflow-wrap:anywhere]">
-                      {whenShort(r.at, now, tz)} · {r.line}
-                    </small>
-                  </span>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold ${ICON_BOX[tone]}`}>{word}</span>
-                </Link>
-              </li>
-            )
-          })}
+          {R.slice(0, 5).map((r) => (
+            <RunRow key={r.key} r={r} now={now} tz={tz} />
+          ))}
         </ul>
       ) : (
         <p className={empty}>Agent runs show up here as they finish.</p>
@@ -727,7 +607,7 @@ const field = 'mt-1 block w-full rounded-sm border border-line bg-panel px-3 py-
 const leadOption = (l: LeadView) => l.name + (l.company ? ' · ' + l.company : '')
 
 /** Run a deliverable: a client and a stage's document, then the board's run question without a move. */
-function DeliverableDialog({ data, onClose, onPick }: { data: TodayData; onClose: () => void; onPick: (lead: LeadView, stage: string) => void }) {
+export function DeliverableDialog({ data, onClose, onPick }: { data: TodayData; onClose: () => void; onPick: (lead: LeadView, stage: string) => void }) {
   const L = leadChoices(data.leads)
   const S = data.stages.filter((s) => s.agent && !s.norun)
   const [lead, setLead] = useState(L[0]?.id ?? '')
@@ -820,7 +700,7 @@ function DeliverableDialog({ data, onClose, onPick }: { data: TodayData; onClose
 }
 
 /** Add a client document: the client's workspace, with the upload ready. */
-function AddDocDialog({ leads, onClose }: { leads: LeadView[]; onClose: () => void }) {
+export function AddDocDialog({ leads, onClose }: { leads: LeadView[]; onClose: () => void }) {
   const router = useRouter()
   const L = leadChoices(leads)
   const [lead, setLead] = useState(L[0]?.id ?? '')

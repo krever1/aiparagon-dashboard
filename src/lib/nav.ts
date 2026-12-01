@@ -20,6 +20,8 @@ export type PageDef = {
   product: ProductKey
   /** its address word in the current dashboard */
   legacy: string
+  /** reached from another page, not listed in the sidebar or the rail (v166: Needs your attention, Agent runs) */
+  hidden?: boolean
 }
 
 export type ProductDef = {
@@ -35,6 +37,8 @@ export type ProductDef = {
 
 const page = (product: ProductKey, slug: string, label: string, icon: IconName, title = label, legacy = slug): PageDef =>
   ({ slug, label, title, icon, product, legacy })
+/** A page of a product that the sidebar does not list (Today opens it). */
+const unlisted = (product: ProductKey, slug: string, label: string, icon: IconName): PageDef => ({ ...page(product, slug, label, icon), hidden: true })
 
 export const PRODUCTS: ProductDef[] = [
   {
@@ -44,6 +48,9 @@ export const PRODUCTS: ProductDef[] = [
       page('touchpoint', 'approvals', 'Approvals', 'inbox'),
       page('touchpoint', 'tasks', 'Tasks', 'circle-check'),
       page('touchpoint', 'updates', 'Updates', 'bell'),
+      // v166: Today's queue in full, and every agent run; reached from Today, not the sidebar
+      unlisted('touchpoint', 'attention', 'Needs your attention', 'inbox'),
+      unlisted('touchpoint', 'agent-runs', 'Agent runs', 'sparkles'),
     ],
   },
   {
@@ -53,6 +60,7 @@ export const PRODUCTS: ProductDef[] = [
       page('catalyst', 'lead-pipeline', 'Lead pipeline', 'users'),
       page('catalyst', 'hubspot', 'HubSpot contacts', 'user'),
       page('catalyst', 'calls', 'Calls', 'message'),
+      page('catalyst', 'client-files', 'Client files', 'folder'),
     ],
   },
   {
@@ -101,6 +109,9 @@ export const ACCOUNT: ProductDef = {
 export const GROUPS: ProductDef[] = [...PRODUCTS, SETTINGS, ACCOUNT]
 export const PAGES: PageDef[] = GROUPS.flatMap((g) => g.pages)
 
+/** A product's pages as the sidebar and the rail list them (not the ones reached from another page). */
+export const listed = (p: ProductDef): PageDef[] => p.pages.filter((x) => !x.hidden)
+
 /** The page an address shows, or null. */
 export function pageForPath(pathname: string): PageDef | null {
   const slug = pathname.replace(/^\/+|\/+$/g, '').split('/')[0] ?? ''
@@ -130,7 +141,7 @@ export function safeNext(next: string | null | undefined, fallback = '/today'): 
 }
 
 /** Pages that have moved to this app; every other page shows a card that opens it in the current dashboard. */
-export const PORTED: ReadonlySet<string> = new Set(['today', 'approvals', 'tasks', 'updates', 'engine-1', 'lead-pipeline', 'hubspot', 'calls', 'intel-tracker', 'ad-strategist', 'engine-3', 'briefs', 'runs', 'landing-pages', 'ad-testing', 'content-transformation', 'deliverables'])
+export const PORTED: ReadonlySet<string> = new Set(['today', 'approvals', 'tasks', 'updates', 'engine-1', 'lead-pipeline', 'hubspot', 'calls', 'intel-tracker', 'ad-strategist', 'engine-3', 'briefs', 'runs', 'landing-pages', 'ad-testing', 'content-transformation', 'deliverables', 'attention', 'agent-runs', 'client-files'])
 
 /** A page's heading when it is not its title (the browser tab says "Catalyst overview", the page "Overview"). */
 export const HEADINGS: Readonly<Record<string, string>> = { 'engine-1': 'Overview' }

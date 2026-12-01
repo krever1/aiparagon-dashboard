@@ -110,7 +110,8 @@ export function IntelView({ data }: { data: IntelData }) {
   const [five, setFive] = useState<number | null>(null)
   const [reply, setReply] = useState<ReplyView | null>(null)
   const [why, setWhy] = useState<ReplyView | null>(null)
-  const [runOpen, setRunOpen] = useState(false)
+  // v166: Agent runs' Run an agent opens Run now here (?start=1), once; the address then drops it
+  const [runOpen, setRunOpen] = useState(() => params.get('start') === '1')
 
   // Next.js keeps the last pages alive (React Activity), so a link back here brings this page back as it was. An
   // address that asks for something else (a tab, a theme, a five thing) wins; a bare one keeps the page as it was.
@@ -118,6 +119,7 @@ export function IntelView({ data }: { data: IntelData }) {
   const [seenSp, setSeenSp] = useState(sp)
   if (sp !== seenSp) {
     setSeenSp(sp)
+    if (params.get('start') === '1') setRunOpen(true)
     if (sp && '/intel-tracker?' + sp !== addressOf(data.run, data.latest, tab, f)) {
       setTab(tabOf(params.get('tab')))
       setFilters(filtersFrom(params))

@@ -116,7 +116,8 @@ export function AdsView({ data }: { data: AdsData }) {
   const [adId, setAdId] = useState<string | null>(() => params.get('ad'))
   const [five, setFive] = useState<number | null>(null)
   const [top, setTop] = useState(0)
-  const [runOpen, setRunOpen] = useState(false)
+  // v166: Agent runs' Run an agent opens Run now here (?start=1), once; the address then drops it
+  const [runOpen, setRunOpen] = useState(() => params.get('start') === '1')
   const [win, setWin] = useState<'' | 'upload' | 'brief' | 'copy'>('')
   const [indOpen, setIndOpen] = useState(false)
   const [howOpen, setHowOpen] = useState(false)
@@ -133,6 +134,7 @@ export function AdsView({ data }: { data: AdsData }) {
   const [seenSp, setSeenSp] = useState(sp)
   if (sp !== seenSp) {
     setSeenSp(sp)
+    if (params.get('start') === '1') setRunOpen(true)
     if (sp && '/ad-strategist?' + sp !== addressOf(tab, adId, brief, newest, f)) {
       setTab(adTabOf(params.get('tab')))
       setFilters(fromAddress(params))

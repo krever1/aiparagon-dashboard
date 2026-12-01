@@ -36,7 +36,9 @@ function doneText(done: string[]): string {
   const n = done.length
   if (done.every((k) => k.startsWith('cmt:'))) return n === 1 ? 'Comment resolved' : n + ' comments resolved'
   // v143: a lead's stage document marked reviewed
-  if (done.every((k) => /^lead:[^:]+:/.test(k))) return n === 1 ? 'Marked reviewed' : n + ' marked reviewed'
+  if (done.every((k) => /^lead:[^:]+:/.test(k) || k.startsWith('dlv:prop:'))) return n === 1 ? 'Marked reviewed' : n + ' marked reviewed'
+  // v166: a recap marked ready for the client
+  if (done.every((k) => k.startsWith('dlv:recap:'))) return n === 1 ? 'Marked ready' : n + ' marked ready'
   return n === 1 ? 'Approved' : 'Approved ' + n
 }
 

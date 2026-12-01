@@ -75,6 +75,8 @@ export const seenKey = (x: Pick<Item, 'key' | 'seen'>) => x.seen ?? x.key
 
 /** Each kind in its own colour (V155_KIND, V155_TONE): brief blue, ad gold, draft green, reply purple, lead amber. */
 export const KIND_TONE: Record<Kind, 'info' | 'gold' | 'good' | 'purple' | 'warn' | 'soft' | 'bad'> = {
+  // v166: a deliverable in Canvas's colour (V162_KIND)
+  deliverable: 'purple',
   brief: 'info',
   ad: 'gold',
   draft: 'good',

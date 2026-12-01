@@ -18,7 +18,7 @@ import {
 import { PanelLeftOpen } from 'lucide-react'
 import { BrandMark } from '@/components/brand-mark'
 import { Icon } from '@/components/icon'
-import { PRODUCTS, type PageDef, type ProductDef, SETTINGS, pageForPath } from '@/lib/nav'
+import { PRODUCTS, type PageDef, type ProductDef, SETTINGS, listed, pageForPath } from '@/lib/nav'
 import { RAIL_KEY } from '@/lib/rail'
 import { countOf, countWords, useCounts } from './nav-counts'
 
@@ -300,7 +300,7 @@ export function Rail({ pathname, user, onExpand }: { pathname: string | null; us
           </p>
           <p className="px-2.5 pb-2 text-[12px] text-side-ink-2">{line}</p>
           <ul role="list" className="grid gap-0.5 border-t border-white/10 pt-1.5">
-            {p.pages.map((pg) => {
+            {listed(p).map((pg) => {
               const here = current?.slug === pg.slug
               return (
                 <li key={pg.slug}>
@@ -340,7 +340,7 @@ export function Rail({ pathname, user, onExpand }: { pathname: string | null; us
         </button>
         <div className="mt-2 min-h-0 w-full flex-1 overflow-y-auto overflow-x-hidden py-1.5" onScroll={() => (openRef.current ? close(false) : setTip(null))}>
           <ul role="list" aria-label={TOUCH.name} className="grid gap-1.5">
-            {TOUCH.pages.map(page)}
+            {listed(TOUCH).map(page)}
           </ul>
           <div aria-hidden="true" data-testid="rail-divider" className="mx-auto my-3 h-px w-8 bg-white/15" />
           <ul role="list" aria-label="Your workspaces" className="grid gap-1.5">

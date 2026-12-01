@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test'
 import { leadId } from '../../src/lib/catalyst/lead-id'
-import { TEAM, serveLogo, signIn, stubReset, stubRows, stubSeed } from './helpers'
+import { TEAM, serveLogo, signIn, stubReset, stubRows, stubSeed, byCall } from './helpers'
 import { TASK_METAS, TASK_OUTPUTS } from './tasks-fixtures'
 
 // Feedback pins (the current dashboard's v144): Feedback in the top bar turns on feedback mode, where a click on any part
@@ -48,6 +48,7 @@ function seedNotes() {
 }
 
 test.beforeEach(async ({ page }) => {
+  await byCall(page)
   await stubReset()
   await serveLogo(page)
   await stubSeed({ dashboard_comments: seedNotes(), call_outputs: TASK_OUTPUTS, call_meta: TASK_METAS })

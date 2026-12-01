@@ -62,3 +62,14 @@ export async function stubFathom(state: Record<string, unknown>) {
 export async function untilHydrated(el: Locator) {
   await expect.poll(() => el.evaluate((n) => Object.keys(n).some((k) => k.startsWith('__reactProps$')))).toBe(true)
 }
+
+/** Tasks opens on All tasks (v166); a suite about the calls' to-dos opens By call, as the page was before. */
+export async function byCall(page: Page) {
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('ap.next.tk.view', 'calls')
+    } catch {
+      // a page that keeps no storage opens on All tasks
+    }
+  })
+}

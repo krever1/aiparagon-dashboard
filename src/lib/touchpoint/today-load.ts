@@ -1,4 +1,5 @@
 import 'server-only'
+import { liveRuns, recapRunsFrom } from '@/lib/canvas/deliverables'
 import { normOutput } from '@/lib/catalyst/calls'
 import { type InboxData, loadInbox } from '@/lib/catalyst/inbox-load'
 import { loadPipeline } from '@/lib/catalyst/load'
@@ -7,7 +8,10 @@ import { STAGES, type Stage, type StageNames } from '@/lib/catalyst/stages'
 import type { LeadView } from '@/lib/catalyst/view'
 import { createClient } from '@/lib/supabase/server'
 import { type ApprovalsData, loadApprovals } from './approvals-load'
-import { type CallOut, type CatDoc, type CatRun, type FeedCall, type FeedSignup, type HomeRun, type KbFile, type Move, type NewContact, type TeamTask, movesOf, teamTasksOf } from './home'
+import {
+  type CallOut, type CatDoc, type CatRun, type FeedCall, type FeedSignup, type HomeRun, type KbFile, type Move, type NewContact, type RecapRunLine, type TeamTask, movesOf,
+  teamTasksOf,
+} from './home'
 
 // Today's data, read as the signed-in teammate on every visit (v154Load, with what the older pages had loaded for it):
 // what Approvals lists, the leads, Catalyst's new clients and transcripts, the team's own tasks and the post-call
@@ -36,6 +40,8 @@ export type TodayData = {
   runs: HomeRun[]
   /** Catalyst runs being written (the board's cards) */
   catRuns: CatRun[]
+  /** meeting recaps being written (ai_settings deliverable_runs, 10 minutes at most, until one lands) */
+  recapRuns: RecapRunLine[]
   docs: CatDoc[]
   calls: FeedCall[]
   contacts: NewContact[]
@@ -75,7 +81,7 @@ export async function loadToday(userId: string): Promise<TodayData> {
   const [approvals, pipeline, set, co, runs, outs, kb, hs, hsLast, su, prefs] = await Promise.all([
     loadApprovals({ pipeline: pipelineP }),
     pipelineP,
-    supabase.from('ai_settings').select('key,value').in('key', ['team_tasks', 'catalyst_moves']),
+    supabase.from('ai_settings').select('key,value').in('key', ['team_tasks', 'catalyst_moves', 'deliverable_runs']),
     supabase.from('call_outputs').select('*').order('created_at', { ascending: false }).limit(400),
     supabase.from('runs').select('run_id,agent,run_date,started_at,finished_at,status').order('started_at', { ascending: false, nullsFirst: false }).limit(40),
     supabase
@@ -155,6 +161,13 @@ export async function loadToday(userId: string): Promise<TodayData> {
       (r): HomeRun => ({ id: str(r.run_id || r.id), agent: str(r.agent), status: str(r.status), at: str(r.finished_at || r.started_at || r.run_date) }),
     ),
     catRuns: leads.filter((l) => l.run).map((l): CatRun => ({ leadId: l.id, name: l.name, stage: l.run!.s, at: l.run!.t0 })),
+    recapRuns: liveRuns(
+      recapRunsFrom(setting.deliverable_runs),
+      rowsOf(outs)
+        .filter((r) => str(r.agent) === 'deliverable')
+        .map((r) => ({ run_id: str(r.run_id), created_at: str(r.created_at) })),
+      now,
+    ).map((r): RecapRunLine => ({ email: r.email, name: r.name, at: r.t0 })),
     docs: rowsOf(outs).map((r): CatDoc => ({ id: str(r.id), email: str(r.run_id), agent: str(r.agent), stage: str(r.stage), name: str(r.prospectName), company: str(r.companyName), at: str(r.created_at) })),
     calls: (inbox.calls ?? []).map((c): FeedCall => ({ id: c.id, title: c.title, at: c.start, minutes: c.minutes })),
     contacts: rowsOf(hs).map(

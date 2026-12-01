@@ -121,6 +121,12 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   open here now. Merged into `dev` (PR #50) and released to production on Dec 1 (PR #51). See Canvas below. Fixed on
   the way: `today.spec.ts`'s Under review test clicked View all on a fresh
   Today before React had hydrated it, so under a full run's load the click was lost; it waits now (`untilHydrated`).
+- The current dashboard's v166 (Dec 1, branch `nx/v166`; the gaps left from Erica's Loom of Nov 29 and her homepage
+  mockup): Read here falls back to the PDF when the Google Doc fails or is empty (the growth plan's presenter script
+  Docs are empty, and the Doc Reader answers an empty Doc as an error), on a lead's page and in the client workspace's
+  preview panel; Needs your attention (`/attention`) and Agent runs (`/agent-runs`) as pages of their own, reached from
+  Today; Tasks as one list (All tasks, beside By call); Deliverables in Approvals (recap drafts to mark ready, client
+  proposals to mark reviewed); Client files (`/client-files`, Catalyst). See Touchpoint and Catalyst below.
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -157,6 +163,8 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Shell | The icon rail from 900 to 1199px wide (flyouts, counts, the person), Collapse sidebar from 1200px | here (v163, in production) |
 | Shell | The top bar's "Live · updated 4:07 PM PST": when the page last read its data, in the person's zone | here (v163, in production) |
 | Touchpoint | Updates (every update of the last 30 days, the search, read and unread shared with Today) | here (v161, in production) |
+| Touchpoint | Needs your attention as a page (`/attention`, Today's View all); Agent runs as a page (`/agent-runs`, Today's All runs) with Run an agent | here (v166, not released) |
+| Touchpoint | Tasks: All tasks (one list of every to-do and team task, a search and four filters) beside By call; Approvals: Deliverables (Mark ready, Mark reviewed) | here (v166, not released) |
 | Catalyst | Calls: the Calendar tab, Folders and types, filing by people; a lead's HubSpot tab read live | here (feedback round 2, in production) |
 | Catalyst | Calls: ✎ rename a call in place (a suggested name), Open client folder | here (v157, in production) |
 | Catalyst | Overview, Lead pipeline (board, list, a lead's page), New run | here (in production) |
@@ -170,6 +178,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Catalyst | The client workspace's preview panel (Preview, Details, Activity, the change log), "/" to search, folder suggestions for calls | here (v153, in production) |
 | Catalyst | Client 360 on the Overview, the Lead pipeline's two tabs, ✎ to rename a stage on the board, Edit stages' handle, every stage move logged (v154) | here (v156, in production) |
 | Catalyst | Inputs, the output template document and When it runs on a stage's and a meeting type's setup; the run question and New run ask for the inputs | here (v159, in production) |
+| Catalyst | Client files (`/client-files`: every file on a client record, Preview in the client workspace, Download); Read here and the workspace preview read the PDF when the Google Doc is empty | here (v166, not released) |
 | Canvas | Deliverables (reports only, Open file, PDF, Open client folder), Make a deliverable (a meeting recap), the recap reader | here (Canvas, in production) |
 | Pipeline | Intel Tracker | here (Pipeline part 1a, in production) |
 | Pipeline | Intel Tracker replies: who each account is, Draft replies, Why this post, Import LinkedIn connections | here (feedback round 3, in production) |
@@ -232,7 +241,10 @@ signed-in teammate's token, as the current dashboard's do.
 ## How it is put together
 - `src/lib/nav.ts`: every page (address, sidebar label, heading, icon, product, and its address word in the current
   dashboard), grouped as the sidebar shows them. The sidebar, the top bar and the tests read it. A new page needs a
-  line here and its own `src/app/(app)/<address>/page.tsx`.
+  line here and its own `src/app/(app)/<address>/page.tsx`. A page reached from another page and not listed in the
+  sidebar or the rail (v166: Needs your attention and Agent runs, opened from Today) is `unlisted(...)` (`hidden`): it
+  keeps its product for the top bar ("Touchpoint › Agent runs") and its address, and the sidebar and the rail list a
+  product's pages through `listed(p)`.
 - `src/app/(app)/<address>/page.tsx`: one per page. An unported page renders `<MovingPage>`; porting replaces that.
 - `src/proxy.ts` and `src/lib/supabase/proxy.ts`: before every page, refresh the Supabase session cookies, send anyone
   signed out to `/login?next=<page>`, and sign out a session that is not an @aiparagonconsulting.com account (the
@@ -496,9 +508,18 @@ signed-in teammate's token, as the current dashboard's do.
 - Every Catalyst view keeps its tab in the address (`?tab=`), read with `useSearchParams` and changed with
   `history.replaceState`, so a link opens the same view and the sidebar's link goes back to the first one.
 - Read here (`doc-reader.tsx`, `doc-format.ts`): the saved text (`content_md`), else the Google Doc through Dashboard ·
-  Doc Reader (`readDocument`, a Server Action), else the PDF in Drive when the Doc is empty; Structured (title, key
-  facts, a part per heading; JSON documents as cards) or Full text, remembered in this browser. Markdown goes through
-  react-markdown with raw HTML left out and unsafe links as plain text (the current dashboard passed raw HTML through).
+  Doc Reader (`readDocument`, a Server Action), else the PDF in Drive when the Doc could not be read or is empty
+  (`loadDocument`, v166DocSrc); Structured (title, key facts, a part per heading; JSON documents as cards) or Full text,
+  remembered in this browser. Markdown goes through react-markdown with raw HTML left out and unsafe links as plain
+  text (the current dashboard passed raw HTML through).
+  - The PDF (v166): live, every growth plan (Proposal presentation) row has no `content_md`, an empty Google Doc
+    (`data.documentId`) and the presenter script in a Drive PDF (`data.pdfUrl`), and its lead's `growth_plan_url` is
+    the Doc. The Doc Reader answers an empty Doc as `{ok: false, message: 'That file has no readable text.'}`, not as
+    empty text, so a failed Doc read tries the PDF too, and the PDF's id comes from `data.pdfUrl` first, then the lead's
+    link (`readPdfId` in `lead-page.ts`; the link alone was the Doc, so there was nothing to fall back to). When the PDF
+    fails as well, its own error is said, with "Use Open PDF or Open Google Doc instead." It reads "Read from the PDF."
+    or "Read from the Google Doc." The client workspace's preview panel does the same for an older agent's document with
+    no saved text (below).
 - Rename stages is Edit stages since v145, and ✎ on the board since v156 (above): a built-in stage's name is stored ''
   when it is the usual one.
 - Runs (part 2): a card's Run, a drop on another column, a lead page's Stage picker or a prep tab's Run opens the
@@ -707,7 +728,11 @@ signed-in teammate's token, as the current dashboard's do.
     Updated …", a call's "27 min · people · Fathom · Nov 20, 2026"), Star, ✎ Rename (inline; Enter saves, Esc cancels
     and leaves the panel open) and Move to (the workspace's move, so a call moved to a stage folder is filed under it).
     Tabs Preview, Details, Activity (a tablist, arrow keys). Preview: a document's own text (`content_md` the lead page
-    already reads, as markdown; one kept as JSON or with none says so), an upload's or transcript's text as read
+    already reads, as markdown; one kept as JSON says so), and since v166 an older agent's document with no saved text
+    read from Drive as Read here reads it (its Google Doc, else its PDF: "Reading the document from Google Drive…",
+    then the text clipped at 24,000 characters with "Read from the PDF." or "Read from the Google Doc.", "This document
+    is kept as structured data." for JSON, "The document could not be read just now." when both fail), an upload's or
+    transcript's text as read
     (`wsInfo`, read when the panel opens), a call's post-call summary and next steps (`wsInfo`) and Show the transcript
     (Fathom through `callText`, only on the click); its formats above. Details: name, kind (`wsKindName`), folder,
     filed (a call: Filed under <stage>, Set aside: not about this client, Not filed under a stage yet), formats, people,
@@ -757,6 +782,26 @@ signed-in teammate's token, as the current dashboard's do.
 - Changed on purpose in feedback round 4 (reported to Kser): Select stays Select (pressed) with Done in the bar, as on Tasks (the old
   header button turned into Done); after a stop the rows that went say In Notion at once (the old page showed it only
   after the window closed); a failure to save where they went says so (the old page let it pass).
+- Client files (v166; `src/lib/catalyst/client-files.ts` pure rules, `client-files-load.ts`,
+  `src/components/catalyst/client-files-view.tsx`, `src/app/(app)/client-files`; v166CfHtml): Catalyst's page after
+  Calls, `/client-files` (the current dashboard's `/dashboard/client-files`), "Documents attached to their client
+  records, with previews and downloads." It reads the 500 newest `lead_files` rows with a `lead_email` (`cfRows`) and
+  the board's leads for each client's name, company and page. "3 files · 2 clients · 1 transcript", Add a client
+  document (Today's window, `AddDocDialog`: the client's Files tab with the upload open), a search ("Search files or
+  clients…": the file's name, its client and company, its note), Client ("All clients", then each client with its
+  count, by name) and Kind (Files and transcripts, Files, Transcripts), 40 at a time with "Show N more of M". A row: a
+  type badge (TXT for a transcript, else the file's ending in capitals, else FILE), the name, the client as a chip
+  ("Pat Example · Example Ridge Advisors"; a client the board does not know by its email), Transcript (category
+  transcript), From HubSpot (`hs_file_id`, source hubspot or a `hubspot/` path), "Added by <before the @> · <day>",
+  Preview (the client's Files tab with the file open in the workspace's preview panel: `?tab=files&file=f:<id>`, which
+  the workspace reads once; closing the panel drops it from the address; a file not in the workspace any more says
+  "This is the client’s workspace. That file is not in it any more.") and Download (the file's web address, a new
+  tab). None: "No client documents yet" and "Use Add a client document to attach a file to a client record."; "No file
+  matches." when the filters leave none.
+- Changed on purpose in v166's Catalyst parts (reported to Kser): Preview shows only on a file whose client the board
+  knows (the old one opened a lead page for any email); the page's stats and Add a client document sit on a line under
+  the heading (the page header is drawn before the data is read); Client files counts are of the files read, as the old
+  page's.
 - Changed on purpose in v153's port (reported to Kser): Edit saves only what its window changed (the old window wrote
   the name, folder and description every time, so with v153's log a save with nothing changed logged a rename, a move
   and a new description); a filing that stops halfway still saves the folders of the calls it filed and unticks them,
@@ -837,6 +882,23 @@ signed-in teammate's token, as the current dashboard's do.
     rest sends only the others; then "N sent to Notion · <database>". No database shared shows the three steps to share
     one and Check again; the proxy switched off says so.
   - Folders and types (v144) by the heading: see Catalyst.
+- Tasks as one list (v166, Erica's mockup; `src/lib/touchpoint/task-list.ts` pure rules, `src/components/tasks/all-tasks.tsx`
+  `TasksSwitch`; v166TkHtml): above the page, "6 open tasks · 3 overdue · 1 due today. Clear owners and direct links to
+  the work.", a switch All tasks | By call (All tasks first and the usual one; the choice kept in this browser,
+  localStorage `ap.next.tk.view`, 'calls' for By call) and New task (the team task window). By call is the page as it
+  was (Team tasks, the post-call to-dos by folder, the Asana card), kept mounted and hidden while All tasks shows. All
+  tasks is one card: Search tasks… (the title, where it is from and its owner) and Open tasks (n) / Overdue (n) / Due
+  today (n) / Completed (n); every to-do of every call whose post-call actions are written (`callTodos`, from every
+  `call_outputs` row read, not only the 40 cards; the call's title is the team's, else the actions') and every team
+  task (`teamTodos`), each with a tick (a to-do's `tickTask`, a team task's `setTaskDone` with its Undo; then the page
+  reads its data again), the title, a chip (Overdue · Nov 26 red, Due today amber, Due Dec 4 blue, No due date grey for
+  a team task, Done · <day> green), "<where> · <owner> · <product>" (Catalyst for a to-do, Touchpoint for a team task)
+  and View task (a team task's window; a to-do's call at its post-call actions, `/calls?call=<id>&seg=post`). Open:
+  overdue (the oldest first), due today, then by due date, then those with no date; Completed: newest done first (a
+  to-do's `done_at` when the row has one, else when its row last changed). 30 at a time.
+- Changed on purpose in v166's Tasks (reported to Kser): a to-do's row key carries its call's row (two calls can have a
+  task "a"); the By call view includes the Asana card (it sat under the page before); the switch is a tablist, as the
+  old one was.
 - Changed on purpose in Send to Asana (reported to Kser): a stop halfway stops and offers Send the rest, as Send to Notion
   does (the old page went on past a failure and said how many did not go through); the team's connection is asked one
   task at a time, so it is known which went; the assignee list comes from the team's connection too (the old page
@@ -885,6 +947,23 @@ signed-in teammate's token, as the current dashboard's do.
       `brief:<run>` the briefs and `funnel:<run>:<part>` Marketing Generation in the current dashboard, anything else
       the Intel Tracker there, where the current dashboard always sent it. On Nov 11 the live table held 14
       comments (brief, e1 and funnel keys), none open.
+    - since v166, first of all and first after All in the tabs (Deliverables), the deliverables waiting on a person
+      (`deliverableItems`, v166DlvItems; `DelivRow`): each meeting recap (agent_outputs agent deliverable, the newest
+      40) not marked ready (`data.status` ready), and each client's newest client proposal (the newest 60; never the
+      anonymizer's placeholder) unless the newest reviewed-or-reopened mark on it (agent_feedback agent client_proposal,
+      target_type e1_document, target_id `<lowercase email>:client_proposal`) says reviewed and is as new as the
+      proposal. A recap: its title (else "Meeting recap · <company or name>"), "A recap for the client, waiting for a
+      check before it is sent." or, with [TO CONFIRM …] or [FILL IN …] in it, "N things marked TO CONFIRM. Open it to
+      settle them before it goes to the client." and nothing to approve; Mark ready sets `data.status` ready and
+      `data.ready` {at, by} (as the recap reader's Mark ready), Undo back to draft (`ready` null); Review opens it in
+      Deliverables' reader (`/deliverables?recap=<id>`). A proposal: "<data.doc.title or Proposal and scope> ·
+      <company or name>", "The client proposal, waiting for a read before it goes to the client."; Mark reviewed writes
+      that mark (action reviewed, "Reviewed in Approvals", author the teammate's email), Undo one with action reopened
+      ("Undone in Approvals"); Review opens the lead's Proposal tab with the proposal open (`?tab=proposal&read=proposal`).
+      Tags Deliverable (Canvas's purple) and the client; product Canvas. Keys `dlv:recap:<id>` and
+      `dlv:prop:<id>:<email>`; the message says "Marked ready" / "Marked reviewed". Today's decision count, its tile line
+      ("Briefs, ads, leads and deliverables"), the queue and the sidebar's count include them. A proposal is listed only
+      from a whole read of its marks.
     Every page Review opens but a lead's, a draft's and a failed request's is still in the current dashboard (`out`:
     "Opens in the current dashboard"); a campaign cannot be opened at itself from here.
   - The tabs (`viewOf`): All, each kind with something waiting, then Skipped. The tab is the address's (`?tab=`); a tab
@@ -949,8 +1028,9 @@ signed-in teammate's token, as the current dashboard's do.
     a content request that failed, the HubSpot sync not run for 13 hours); the decisions Approvals lists (`decisions`:
     the kind first in its colour and the v155 status, then the rest of the tags and the product; a reply opens in its
     window on Approvals, the rest where Approvals sends them; opening one marks it Under review); then tasks due in the
-    next 7 days and team tasks with no date. Tabs All, Approvals, Tasks, Agent issues, four shown, View all. A call's
-    to-do opens Tasks; a team task its own window.
+    next 7 days and team tasks with no date. Tabs All, Approvals, Tasks, Agent issues, four shown. View all N items
+    opens Needs your attention (`/attention`, on the same tab: `?tab=approvals`) since v166 (it showed every row in
+    place). A call's to-do opens Tasks; a team task its own window.
   - Latest updates (`feed`): the last 30 days, newest first, by day (Today, Yesterday, the day): lead moves, Catalyst
     documents (by their stage's name), meeting recaps and client proposals, recorded calls (Fathom's first page), new
     HubSpot contacts, the two newest briefs of each kind (Approved, Changes requested, else Needs approval), drafts,
@@ -973,7 +1053,8 @@ signed-in teammate's token, as the current dashboard's do.
     landing page live and Log a result open here.
   - Pipeline changes: the three newest moves with from and to, and Open lead pipeline. Recent agent runs (`runLines`):
     the Pipeline agents' eight newest runs, the three newest post-call actions and the Catalyst runs being written,
-    newest first, five shown, Done, Running or Needs attention, each opening where it ran, with the counts.
+    newest first, five shown, Done, Running or Needs attention, each opening where it ran, with the counts. All runs
+    opens Agent runs (v166; it opened Runs & uploads).
   - The team's own tasks (`task-actions.ts`, `team-tasks.tsx`; v154TaskDialog, v154TkHtml): New task (what needs to
     happen, client or workspace with the leads' companies suggested, a due date, tomorrow unless changed, and notes)
     saves to ai_settings `team_tasks` ({items: [{id `tt-…`, title, client, due, notes, done, by, created_at, at, done_at,
@@ -991,6 +1072,36 @@ signed-in teammate's token, as the current dashboard's do.
   product, the category and the status) and Mark all read; each update opens where it happened. What is read is each
   person's own and the same as on Today (ap_prefs `prefs.rd.v154`, POST /api/today), so reading on one page reads on the
   other. It reads the same data as Today (`loadToday`) and again every 10 minutes while open.
+- Needs your attention (v166; `src/app/(app)/attention`, `src/components/today/attention-view.tsx`; v166AttHtml):
+  `/attention`, Touchpoint, not in the sidebar (Today's View all opens it; the top bar says "Touchpoint › Needs your
+  attention"). "Your decisions, outstanding tasks and agent issues in one queue. Overdue work and blockers first, then
+  decisions." One card: "N items to address", the tabs All, Approvals, Tasks and Agent issues with their counts
+  (`?tab=approvals|tasks|issues`), Today's whole queue (the same rows, `useQueue` and `QueueRow` in `home-bits.tsx`,
+  which Today uses too), 30 at a time with "Show N more of M", and "Tasks due in the next week and team tasks with no
+  date are listed after the decisions." · "Opening an item does not finish the work." It reads Today's data
+  (`loadToday`), and again every 10 minutes; opening a decision marks it Under review as on Today.
+- Agent runs (v166; `src/app/(app)/agent-runs`, `src/components/today/agent-runs-view.tsx`, `agentRuns` and `RUN_AGENTS`
+  in `home.ts`; v166Runs, v166RunsHtml, V166_AGENTS): `/agent-runs`, Touchpoint, not in the sidebar (Today's All runs
+  opens it). "1 needs attention · 2 running" (`runsLine`), "Each run links to the item it made." and Run an agent;
+  the tabs All, Needs attention, Running and Done with their counts (`?tab=attention|running|done`); 40 at a time. The
+  rows, newest first: every run of the 40 read (Done "Wrote the organic brief", "Wrote the ads brief", "Wrote the
+  campaign", "Wrote the funnel", "Wrote a draft", "Wrote a strategy read", else "Finished", opening that agent's page
+  (Marketing Generation in the current dashboard); Running "Working on it"; else "Did not finish. Review and try
+  again", opening Runs & uploads), post-call actions of the last 30 days ("<call> · N tasks", "Did not finish for
+  <call>. Review and try again", opening the call's post-call actions), the Catalyst documents being written ("Writing
+  <document> for <name>", the lead's page), the meeting recaps being written (ai_settings `deliverable_runs`, until one
+  lands or 10 minutes: "Writing the recap for <name>", Deliverables) and the HubSpot contact sync (its newest
+  `synced_at`: over 13 hours "Last ran N hours ago. It runs every 6 hours. Review and retry", Needs attention; else
+  "Contacts synced from HubSpot", Done). Run an agent opens a window of six (Intel Tracker, Ad Strategist, "Catalyst: a
+  new lead", "Catalyst: a client document", Meeting recap, Strategy read, each with its line), each opening its own
+  run window or page: the Intel Tracker's and the Ad Strategist's Run now (`?start=1`, which those pages read once),
+  New run (`/lead-pipeline?run=new`), Today's Run a deliverable window then the board's run question,
+  Make a deliverable (`/deliverables?make=1`) and Ad Testing's Strategy read. The foot links Runs & uploads.
+- Changed on purpose in v166's Touchpoint pages (reported to Kser): the two pages' heading line reads "Touchpoint · Home
+  and tasks" like every ported page (the mockup's said Touchpoint); Agent runs' status line and Run an agent sit on a
+  line under the heading, as on Approvals; Running is amber (the old pill was blue), as the app's tone map says; the
+  Intel Tracker and the Ad Strategist open their Run now from the address (the old page opened the page, then the
+  window after a pause); the feedback key of Updates is `fb:updates` now (it fell back to Today's).
 - The colours on Touchpoint (v162): on Today and Updates each update is in its product's colour (its icon and its
   product chip), a lead move or a Catalyst document shows its stage as a chip in the stage's colour (`FeedItem.stage`),
   and a Catalyst document "To review" is amber; Needs your attention shows each row's product as a chip; Pipeline
@@ -1920,6 +2031,12 @@ signed-in teammate's token, as the current dashboard's do.
   names, filing a call by its people, new contacts on calls, feedback keys and Approvals' feedback rows;
   `folders-types.spec.ts` Folders and types; `calls-calendar.spec.ts` the Calendar tab (calls dated from now);
   `today-client.spec.ts` a new contact on a call; `hubspot-live.spec.ts` a lead's HubSpot tab read live;
+  `v166-logic.spec.ts` (without a browser) v166's rules (the new pages' place, Deliverables in Approvals, Agent runs,
+  All tasks, Client files); `read-pdf.spec.ts` Read here and the workspace preview reading the PDF when the Google Doc
+  is empty, as live (the lead's link is the Doc, the Doc Reader answers it as an error; `/__docs`), and both failing;
+  `approvals-deliverables.spec.ts` recaps and client proposals in Approvals (Mark ready, Mark reviewed, Undo, Review,
+  Today's count); `tasks-list.spec.ts` All tasks and By call; `client-files.spec.ts` Client files, its Preview in the
+  workspace and the three new pages on a phone; `today.spec.ts` also Needs your attention and Agent runs as pages;
   `deliverables-logic.spec.ts` (without a browser) and `deliverables.spec.ts` Canvas's Deliverables (the list, its tabs,
   chips and links; Make a deliverable from a lead, a recorded call and an inquiry; a run followed until a made-up
   recap lands; the reader's copy, edit, ready, back to draft and Save as PDF; Today's and Updates' links; a phone);
@@ -2055,6 +2172,14 @@ signed-in teammate's token, as the current dashboard's do.
   mirror, which the runner could not reach for hours on Nov 11, and the runner image already has what Chromium needs.
 
 ## Gotchas
+- Tasks opens on All tasks (v166); By call (the to-dos by call, Team tasks, the Asana card) is mounted but hidden until
+  picked. A suite about the calls' to-dos opens By call with `byCall(page)` in its `beforeEach` (`helpers.ts`: it sets
+  `ap.next.tk.view` before the page loads); a test that ticks a row off a list clicks the box (the row leaves the list,
+  so Playwright's check() never sees it checked).
+- The data stand-in (`rest.mjs`) reads a selected column by its last name only: `stage:data->>stage` comes back null, as
+  it reads a column called `data->>stage`. New reads select the whole `data` and parse it in code, so the tests see what
+  the project sends (Approvals' deliverables do; Today's documents still use the paths, so their stage and names are
+  null in the tests).
 - The Send to Asana window (`AsanaDialog`) is shared by Tasks and the client workspace, like the Notion one: run
   `asana.spec.ts` with it. Asana's token lives only in the browser (`src/lib/asana-browser.ts`): never pass it to a
   server action or n8n. The proxy stand-in (`asana-proxy`, GET/POST `/__asana`: connected, workspace, projects, users,

@@ -177,6 +177,8 @@ export type FeedSignup = { id: string; who: string; page: string; at: string }
 export type FeedCall = { id: string; title: string; at: string; minutes: number }
 /** A Catalyst run being written (ai_settings catalyst_runs, 45 minutes at most). */
 export type CatRun = { leadId: string; name: string; stage: string; at: string }
+/** A meeting recap being written (ai_settings deliverable_runs, 10 minutes at most). */
+export type RecapRunLine = { email: string; name: string; at: string }
 
 /** The place a row opens: a page here, or one still in the current dashboard (`out`), or a team task's window. */
 export type Go = { href: string; out?: boolean } | { task: string }
@@ -324,7 +326,7 @@ export function issues(x: { runs: HomeRun[]; outs: CallOut[]; failed: Item[]; hs
 }
 
 /** The product each kind of waiting thing belongs to (v154; v162 shows it on Approvals too). */
-export const KIND_PROD: Record<Item['kind'], string> = { brief: 'Pipeline', ad: 'Pipeline', draft: 'Pipeline', reply: 'Pipeline', lead: 'Catalyst', comment: 'Touchpoint', failed: 'Pipeline' }
+export const KIND_PROD: Record<Item['kind'], string> = { deliverable: 'Canvas', brief: 'Pipeline', ad: 'Pipeline', draft: 'Pipeline', reply: 'Pipeline', lead: 'Catalyst', comment: 'Touchpoint', failed: 'Pipeline' }
 
 /** A tag's words: a day in the viewer's time zone. */
 export type TagText = (t: Item['tags'][number]) => string
@@ -768,6 +770,133 @@ export function runLines(runs: HomeRun[], outs: CallOut[], cat: CatRun[], stages
   }
   return R.filter((r) => r.at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
+
+// ---------- Agent runs, a page of its own (v166Runs) ----------
+
+/** What a finished run made, by its agent. */
+const MADE: Record<string, string> = {
+  intel_tracker: 'Wrote the organic brief',
+  ad_strategist: 'Wrote the ads brief',
+  low_ticket_content: 'Wrote the campaign',
+  funnel_builder: 'Wrote the funnel',
+  content_generation: 'Wrote a draft',
+  strategy_insights: 'Wrote a strategy read',
+}
+
+/** Where a finished run's output is: a page here, or Marketing Generation in the current dashboard. */
+function madeGo(agent: string, legacy: (slug: string) => string): Go | null {
+  const here: Record<string, string> = { intel_tracker: '/intel-tracker', ad_strategist: '/ad-strategist', content_generation: '/content-transformation', strategy_insights: '/ad-testing' }
+  if (here[agent]) return { href: here[agent] }
+  if (agent === 'low_ticket_content' || agent === 'funnel_builder') return { href: legacy('marketing-generation'), out: true }
+  return null
+}
+
+export type AgentRunsInput = {
+  runs: HomeRun[]
+  outs: CallOut[]
+  cat: CatRun[]
+  recaps: RecapRunLine[]
+  hsLast: string | null
+  stages: FeedInput['stages']
+  legacy: (slug: string) => string
+  now: number
+}
+
+/**
+ * Every run Today knows (v166Runs), newest first: the Pipeline agents' runs, post-call actions of the last 30 days, the
+ * Catalyst documents and meeting recaps being written, and the HubSpot contact sync. Each opens where its output is.
+ */
+export function agentRuns(x: AgentRunsInput): RunLine[] {
+  const R: RunLine[] = []
+  for (const r of x.runs) {
+    const s = runState(r.status)
+    const st = s === 'done' ? 'done' : s === 'running' ? 'run' : 'bad'
+    R.push({
+      key: 'run:' + r.id,
+      name: agentName(r.agent),
+      at: r.at,
+      st,
+      line: st === 'done' ? (MADE[r.agent] ?? 'Finished') : st === 'run' ? 'Working on it' : 'Did not finish. Review and try again',
+      go: (st === 'done' && madeGo(r.agent, x.legacy)) || { href: '/runs' },
+    })
+  }
+  for (const o of x.outs) {
+    const t = Date.parse(o.createdAt)
+    if (!Number.isFinite(t) || x.now - t >= 30 * DAY) continue
+    const bad = /error|fail/i.test(o.status)
+    const run = /run|queue|pend/i.test(o.status)
+    R.push({
+      key: 'co:' + o.callId,
+      name: 'Post-call actions',
+      at: o.createdAt,
+      st: bad ? 'bad' : run ? 'run' : 'done',
+      line: bad
+        ? 'Did not finish for ' + (o.title || 'a call') + '. Review and try again'
+        : run
+          ? 'Working on ' + (o.title || 'a call')
+          : (o.title || 'A call') + ' · ' + plural(o.tasks.length, 'task'),
+      go: { href: '/calls?call=' + encodeURIComponent(o.callId) + '&seg=post' },
+    })
+  }
+  for (const c of x.cat) {
+    const st = x.stages.find((s) => s.key === c.stage)
+    R.push({
+      key: 'cat:' + c.leadId,
+      name: 'Catalyst',
+      at: c.at,
+      st: 'run',
+      line: 'Writing ' + (st ? st.doc.toLowerCase() : 'a document') + ' for ' + c.name,
+      go: { href: '/lead-pipeline/' + encodeURIComponent(c.leadId) },
+    })
+  }
+  for (const r of x.recaps) {
+    R.push({ key: 'rc:' + r.email, name: 'Meeting recap', at: r.at, st: 'run', line: 'Writing the recap for ' + r.name, go: { href: '/deliverables' } })
+  }
+  if (x.hsLast) {
+    const h = (x.now - Date.parse(x.hsLast)) / 36e5
+    if (Number.isFinite(h)) {
+      R.push({
+        key: 'hs',
+        name: 'HubSpot contact sync',
+        at: x.hsLast,
+        st: h > 13 ? 'bad' : 'done',
+        line: h > 13 ? 'Last ran ' + (h < 48 ? Math.round(h) + ' hours ago' : agoShort(x.hsLast, x.now)) + '. It runs every 6 hours. Review and retry' : 'Contacts synced from HubSpot',
+        go: { href: '/hubspot' },
+      })
+    }
+  }
+  return R.filter((r) => r.at && Number.isFinite(Date.parse(r.at))).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+}
+
+export const RUN_TABS = [
+  ['all', 'All'],
+  ['bad', 'Needs attention'],
+  ['run', 'Running'],
+  ['done', 'Done'],
+] as const
+export type RunTab = (typeof RUN_TABS)[number][0]
+/** A tab's word in the address (?tab=attention) and back. */
+export const RUN_TAB_WORD: Record<RunTab, string> = { all: '', bad: 'attention', run: 'running', done: 'done' }
+export const runTabOf = (w: string | null): RunTab => (Object.keys(RUN_TAB_WORD) as RunTab[]).find((k) => k !== 'all' && RUN_TAB_WORD[k] === w) ?? 'all'
+export const RUN_EMPTY: Record<RunTab, string> = {
+  all: 'Agent runs show up here as they start.',
+  bad: 'No run needs attention.',
+  run: 'Nothing is running right now.',
+  done: 'Agent runs show up here as they start.',
+}
+
+/** "1 needs attention · 2 running" (v166RunsHtml's status line). */
+export const runsLine = (bad: number, run: number) => bad + ' ' + (bad === 1 ? 'needs' : 'need') + ' attention · ' + run + ' running'
+
+/** Run an agent (V166_AGENTS): each agent, its line, and where its own run window or page is. */
+export const RUN_AGENTS = [
+  { key: 'intel', name: 'Intel Tracker', line: 'Reads the people and searches you follow and writes the organic brief.', href: '/intel-tracker?start=1' },
+  { key: 'ads', name: 'Ad Strategist', line: 'Pulls the ads your market runs and writes the ads brief.', href: '/ad-strategist?start=1' },
+  { key: 'lead', name: 'Catalyst: a new lead', line: 'Writes the pre-meeting prospect brief for someone not on the pipeline yet.', href: '/lead-pipeline?run=new' },
+  { key: 'doc', name: 'Catalyst: a client document', line: 'Writes a stage document for a client on the pipeline.', href: '' },
+  { key: 'recap', name: 'Meeting recap', line: 'Writes a recap and next steps for a client, from a call or your notes.', href: '/deliverables?make=1' },
+  { key: 'read', name: 'Strategy read', line: 'Reads your content and results and says what to make next. On Ad Testing.', href: '/ad-testing' },
+] as const
 
 export function runCounts(R: RunLine[]) {
   const n = { done: 0, run: 0, bad: 0 }
