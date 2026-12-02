@@ -879,7 +879,9 @@ signed-in teammate's token, as the current dashboard's do.
   - What the browser holds: the teammate's own hour-long token, asked of n8n (`token`, renewed there when under 2
     minutes are left) when something needs Asana and kept in this page only (`ensureOwn`: at most every 30 seconds while
     not connected), never in localStorage. The order is: a token pasted in this browser, then the teammate's own
-    (`ownToken`, the browser path, so the window says "Sending with your own Asana (X)."), then the team's proxy. A
+    (`ownToken`, the browser path, so the window says "Sending with your own Asana (X)."), then the team's proxy, where
+    the window says "Sending through the team’s Asana connection in n8n. Connect your own Asana to send as you." (the
+    link shows Connect with Asana in the window). A
     refusal on the own token asks n8n once more before saying so. The Asana card says "Connected as X · your own Asana,
     on any computer." and Disconnect (asks first) ends the login at Asana and in n8n (`disconnect`).
   - The Asana card under the to-dos (`AsanaCard`): Connect Asana (the 3 steps in a window) or, with a token in this

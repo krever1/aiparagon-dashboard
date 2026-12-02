@@ -629,7 +629,13 @@ export function AsanaDialog({
               </button>
             </>
           ) : (
-            'Sending through the team’s Asana connection in n8n.'
+            <>
+              Sending through the team’s Asana connection in n8n.{' '}
+              <button type="button" className={link} onClick={() => setLoad({ kind: 'connect', refused: false })}>
+                Connect your own Asana
+              </button>{' '}
+              to send as you.
+            </>
           )}
         </p>
         <div className="grid gap-2.5" data-testid="asana-rows">

@@ -78,7 +78,7 @@ test('Tasks: Send to Asana through the team connection, with the project, assign
   await robin.getByTestId('pick-bar').getByRole('button', { name: 'Send to Asana' }).click()
   const d = dlg(page)
   await expect(d).toContainText('Each ticked task becomes an Asana task in the project you pick.')
-  await expect(d.getByTestId('asana-via')).toHaveText('Sending through the team’s Asana connection in n8n.')
+  await expect(d.getByTestId('asana-via')).toHaveText('Sending through the team’s Asana connection in n8n. Connect your own Asana to send as you.')
   const project = d.getByRole('combobox', { name: 'Project' })
   await expect(project.locator('option')).toHaveText(['Client onboarding', 'Internal'])
   await expect(project).toHaveValue('p1')
@@ -276,11 +276,15 @@ test('Disconnect: the Tasks card connects and disconnects this browser; Disconne
   })
   await dlg(page).getByTestId('asana-via').getByRole('button', { name: 'Disconnect' }).click()
   await expect(toasts(page)).toContainText('Asana disconnected in this browser.')
-  await expect(dlg(page).getByTestId('asana-via')).toHaveText('Sending through the team’s Asana connection in n8n.')
+  await expect(dlg(page).getByTestId('asana-via')).toHaveText('Sending through the team’s Asana connection in n8n. Connect your own Asana to send as you.')
   await expect(dlg(page).getByRole('combobox', { name: 'Project' }).locator('option')).toHaveText(['Client onboarding', 'Internal'])
+  // through the team, the window offers to connect your own: it shows Connect with Asana in place
+  await dlg(page).getByTestId('asana-via').getByRole('button', { name: 'Connect your own Asana' }).click()
+  await expect(dlg(page).getByTestId('asana-own-go')).toBeVisible()
+  await expect(dlg(page).getByTestId('asana-own-go')).toHaveText(/Connect with Asana/)
   expect(await stored(page, 'ap.next.asana.pat')).toBeNull()
   await expect(c.getByRole('button', { name: 'Connect Asana' })).toBeAttached()
-  await dlg(page).getByRole('button', { name: 'Cancel' }).click()
+  await dlg(page).getByRole('button', { name: 'Close', exact: true }).last().click()
 
   // the card's own Disconnect, after connecting again
   await page.evaluate((t) => localStorage.setItem('ap.next.asana.pat', t), GOOD)
