@@ -83,7 +83,10 @@ test('an ad’s panel starts with where it came from: the Intel Tracker run befo
   // the brief copy opens that brief
   await page.goto('/ad-strategist?ad=' + A(1))
   await steps(page, 'Where this ad came from').nth(2).getByRole('link').click()
-  await expect(page).toHaveURL('/briefs?tab=ads&run=' + RUN1)
+  // RUN1's brief is the newest, so the briefs page may trim its run from the address straight away: either address,
+  // and the brief on screen is RUN1's
+  await expect(page).toHaveURL(new RegExp('/briefs\\?tab=ads(&run=' + RUN1 + ')?$'))
+  await expect(page.getByTestId('brief-bar')).toContainText('Ads brief · ' + dayText(await brief1(), 'UTC'))
 })
 
 test('an upload says Uploaded, an ad no brief used says so, and a stopped ad says its Ad Library link can open empty', async ({ page }) => {
