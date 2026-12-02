@@ -1,7 +1,8 @@
 'use client'
 
 import { type ReactNode, useEffect, useState } from 'react'
-import { type NotionDb, type NotionSent, notionAdd, notionMark, notionStart } from '@/app/(app)/tasks/actions'
+import { type NotionDb, type NotionOwnState, type NotionSent, notionAdd, notionMark, notionStart } from '@/app/(app)/tasks/actions'
+import { NotionConnect } from '@/components/tasks/notion-connect'
 import { Dialog } from '@/components/ui/dialog'
 import { usDateText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
@@ -11,6 +12,8 @@ import { useTz } from '@/components/ui/time-zone'
 // Send to Notion (v144Notion, v144NotionSend, and v151's for the client workspace): each ticked row becomes an entry in the
 // database picked, named by its title, plus a follow-up entry if ticked. A stop halfway says how many went, and Send the
 // rest sends only the others. `NotionDialog` is the window both use; `NotionSend` is Tasks' (a call's tasks).
+// Since v168 the window says which way it sends (your own Notion, or the team's connection with Connect your own Notion),
+// and offers Connect with Notion when nothing is shared (Pick pages again when you are connected and picked none).
 
 const ghost = 'rounded-sm border border-line px-3.5 py-2 text-[14px] font-semibold text-ink hover:border-line-2 disabled:opacity-60'
 const primary = 'rounded-sm bg-action px-4 py-2 text-[14px] font-semibold text-action-ink hover:bg-action-hover disabled:opacity-60'
@@ -43,8 +46,13 @@ export function ShareHelp() {
   )
 }
 
-type Load = { kind: 'loading' } | { kind: 'error'; error: string } | { kind: 'ready'; dbs: NotionDb[]; pick: string; sent: NotionSent | null }
-type Started = { ok: true; dbs: NotionDb[]; pick: string; sent: NotionSent | null } | { ok: false; error: string }
+const NOT_OWN: NotionOwnState = { connected: false, name: '', since: 0 }
+type Load =
+  | { kind: 'loading' }
+  | { kind: 'error'; error: string }
+  | { kind: 'ready'; dbs: NotionDb[]; pick: string; sent: NotionSent | null; own: NotionOwnState }
+  | { kind: 'connect'; again: boolean; since: number }
+type Started = { ok: true; dbs: NotionDb[]; pick: string; sent: NotionSent | null; own?: NotionOwnState } | { ok: false; error: string }
 
 export type NotionRow = {
   id: string
@@ -109,7 +117,7 @@ export function NotionDialog({
         if (!live) return
         if (!r.ok) return setLoad({ kind: 'error', error: r.error })
         const sorted = [...r.dbs].sort((a, b) => a.name.localeCompare(b.name))
-        setLoad({ kind: 'ready', dbs: sorted, pick: r.pick, sent: r.sent })
+        setLoad({ kind: 'ready', dbs: sorted, pick: r.pick, sent: r.sent, own: r.own ?? NOT_OWN })
         setDb(sorted.some((d) => d.id === r.pick) ? r.pick : (sorted.find((d) => /task/i.test(d.name))?.id ?? ''))
       })
       .catch(() => live && setLoad({ kind: 'error', error: 'Notion could not be read: the dashboard could not be reached.' }))
@@ -119,6 +127,11 @@ export function NotionDialog({
   }, [read, tries])
 
   const name = load.kind === 'ready' ? (load.dbs.find((d) => d.id === db)?.name ?? 'Untitled database') : ''
+  /** Read the databases again (after connecting, or Check again). */
+  const again = () => {
+    setLoad({ kind: 'loading' })
+    setTries((n) => n + 1)
+  }
 
   const send = async () => {
     setErr('')
@@ -168,41 +181,74 @@ export function NotionDialog({
         Reading your Notion databases…
       </p>
     )
+  } else if (load.kind === 'connect') {
+    body = (
+      <div className="grid gap-3">
+        <p className="text-[14px] text-ink-2">{load.again ? 'Change which Notion pages and databases the dashboard may use.' : 'Send to your own Notion, and pick the pages the dashboard may use.'}</p>
+        <NotionConnect again={load.again} since={load.since} onConnected={again} />
+      </div>
+    )
+    footer = (
+      <button type="button" className={ghost} onClick={again}>
+        Back
+      </button>
+    )
   } else if (load.kind === 'error') {
-    body = <p className="text-[14px] text-ink-2">{load.error}</p>
+    body = (
+      <div className="grid gap-3">
+        <p className="text-[14px] text-ink-2">{load.error}</p>
+        {/Connect Notion again/.test(load.error) ? <NotionConnect onConnected={again} /> : null}
+      </div>
+    )
     footer = (
       <button type="button" className={ghost} onClick={onClose}>
         Close
       </button>
     )
   } else if (!load.dbs.length) {
-    body = (
-      <>
+    body = load.own.connected ? (
+      <div className="grid gap-3">
+        <p className="text-[14px] text-ink-2">Your Notion connection has no databases yet.</p>
+        <NotionConnect again since={load.own.since} onConnected={again} />
+      </div>
+    ) : (
+      <div className="grid gap-3">
         <p className="text-[14px] text-ink-2">Notion shares no databases with the dashboard yet.</p>
-        <ShareHelp />
-      </>
+        <NotionConnect onConnected={again} />
+        <div>
+          <p className="text-[14px] text-ink-2">Or share a database with the team’s Notion connection in n8n:</p>
+          <ShareHelp />
+        </div>
+      </div>
     )
     footer = (
       <>
         <button type="button" className={ghost} onClick={onClose}>
           Close
         </button>
-        <button
-          type="button"
-          className={primary}
-          onClick={() => {
-            setLoad({ kind: 'loading' })
-            setTries((n) => n + 1)
-          }}
-        >
+        <button type="button" className={primary} onClick={again}>
           Check again
         </button>
       </>
     )
   } else {
     const s = load.sent
+    const own = load.own
     body = (
       <div className="grid gap-3">
+        <p className="text-[13.5px] text-ink-3" data-testid="notion-via">
+          {own.connected ? (
+            <>Sending with your own Notion ({own.name || 'your workspace'}).</>
+          ) : (
+            <>
+              Sending through the team’s Notion connection in n8n.{' '}
+              <button type="button" className="font-semibold text-ink underline underline-offset-2 hover:text-accent-text" onClick={() => setLoad({ kind: 'connect', again: false, since: 0 })}>
+                Connect your own Notion
+              </button>{' '}
+              to pick the pages yourself.
+            </>
+          )}
+        </p>
         <p className="text-[14px] text-ink-2">{intro}</p>
         {s ? (
           <p className="rounded-md bg-warn-soft px-3 py-2 text-[13px] text-ink" data-testid="notion-was">
@@ -227,7 +273,13 @@ export function NotionDialog({
         </label>
         <details className="text-[13px]">
           <summary className="cursor-pointer font-semibold text-accent-text">Database not in the list?</summary>
-          <ShareHelp />
+          {own.connected ? (
+            <div className="mt-2">
+              <NotionConnect again since={own.since} onConnected={again} />
+            </div>
+          ) : (
+            <ShareHelp />
+          )}
         </details>
         <div className="grid gap-1" data-testid={listTestId}>
           {rows.map((r) => (

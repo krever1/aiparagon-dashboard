@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Menu, X } from 'lucide-react'
 import { Icon } from '@/components/icon'
 import { Toaster } from '@/components/ui/toast'
 import { AsanaReturn } from '@/components/tasks/asana-return'
+import { NotionReturn } from '@/components/tasks/notion-return'
 import { pageForPath, productOf } from '@/lib/nav'
 import { previousPlace, recordPlace, subscribePlaces, takeBack } from './back-store'
 import { FeedbackButton, FeedbackLayer } from './feedback'
@@ -125,6 +126,7 @@ export function AppShell({ userCard, railUser, live, children }: { userCard: Rea
         </main>
         <Toaster />
         <AsanaReturn />
+        <NotionReturn />
         <Suspense fallback={null}>
           <FeedbackLayer />
         </Suspense>
