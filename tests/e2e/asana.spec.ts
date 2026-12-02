@@ -7,7 +7,8 @@ import { TASK_METAS, TASK_OUTPUTS } from './tasks-fixtures'
 // Send to Asana (the current dashboard's v143 for Tasks and v151 for the client workspace): the project (the one used
 // last), an assignee from the Asana workspace, and each picked row's due date and description, then a task each. With an
 // Asana token saved in this browser it goes straight to Asana (answered here by page.route); without one, through the
-// team's Integrations · Asana Proxy (the stand-in's asana-proxy). With neither, Connect Asana in 3 steps, then on.
+// team's Integrations · Asana Proxy (the stand-in's asana-proxy). With neither, Connect with Asana (the 3 token steps
+// folded under it), then on. Connect with Asana itself is asana-connect.spec.ts.
 
 test.use({ timezoneId: 'UTC', viewport: { width: 1440, height: 900 } })
 
@@ -152,16 +153,20 @@ test('Tasks: with no connection, Connect Asana in 3 steps; a token that is not o
   await robin.getByTestId('pick-bar').getByRole('button', { name: 'Send to Asana' }).click()
   const d = dlg(page)
   await expect(d).toContainText('Connect Asana once to send tasks there.')
+  // Connect with Asana first (v167); the 3 token steps are folded under it
+  await expect(d.getByTestId('asana-own-go')).toBeFocused()
+  await expect(d.getByTestId('asana-steps')).toHaveCount(0)
+  await d.getByText('Use a personal access token instead').click()
   await expect(d.getByTestId('asana-steps').locator('b')).toHaveText(['Create a personal access token', 'Paste the token below', 'Connect'])
   await expect(d.getByRole('link', { name: 'app.asana.com/0/my-apps' })).toHaveAttribute('href', 'https://app.asana.com/0/my-apps')
   await expect(d).not.toContainText(/could not be reached|webhook/i)
   const tok = d.getByRole('textbox', { name: 'Asana personal access token' })
   await expect(tok).toBeFocused()
   await tok.fill('nope')
-  await d.getByRole('button', { name: 'Connect' }).click()
+  await d.getByRole('button', { name: 'Connect', exact: true }).click()
   await expect(d.getByTestId('asana-connect-err')).toHaveText('That does not look like an Asana token. Copy it again from app.asana.com/0/my-apps.')
   await tok.fill('2/1200000000/9999:badqatoken')
-  await d.getByRole('button', { name: 'Connect' }).click()
+  await d.getByRole('button', { name: 'Connect', exact: true }).click()
   await expect(d.getByTestId('asana-connect-err')).toHaveText('Asana didn’t accept that token. Copy it again from app.asana.com/0/my-apps.')
   expect(await stored(page, 'ap.next.asana.pat')).toBeNull()
 
@@ -202,7 +207,7 @@ test('Tasks: the team workflow switched off shows the 3 steps; a saved token Asa
   await stubHook('asana-proxy', 404, { message: 'The requested webhook is not registered.' })
   const robin = await pickRobin(page)
   await robin.getByTestId('pick-bar').getByRole('button', { name: 'Send to Asana' }).click()
-  await expect(dlg(page).getByTestId('asana-steps')).toBeVisible()
+  await expect(dlg(page).getByTestId('asana-own-go')).toBeVisible()
   await expect(dlg(page)).not.toContainText(/could not be reached|webhook|switched off/i)
   await dlg(page).getByRole('button', { name: 'Close' }).first().click()
 
@@ -212,8 +217,9 @@ test('Tasks: the team workflow switched off shows the 3 steps; a saved token Asa
   await robin.getByTestId('pick-bar').getByRole('button', { name: 'Send to Asana' }).click()
   await expect(dlg(page)).toContainText('Asana didn’t accept the saved token. Connect again:')
   expect(await stored(page, 'ap.next.asana.pat')).toBeNull()
+  await dlg(page).getByText('Use a personal access token instead').click()
   await dlg(page).getByRole('textbox', { name: 'Asana personal access token' }).fill(GOOD)
-  await dlg(page).getByRole('button', { name: 'Connect' }).click()
+  await dlg(page).getByRole('button', { name: 'Connect', exact: true }).click()
   await expect(dlg(page).getByTestId('asana-via')).toBeVisible()
   await dlg(page).getByRole('button', { name: 'Cancel' }).click()
   expect(api.seen).toContain('GET /users/me')
@@ -251,10 +257,11 @@ test('Disconnect: the Tasks card connects and disconnects this browser; Disconne
   const c = page.getByTestId('asana')
   await expect(c.getByTestId('asana-state')).toContainText('uses the team’s Asana connection in n8n')
   await c.getByRole('button', { name: 'Connect Asana' }).click()
-  const cd = page.getByRole('dialog', { name: 'Connect Asana in 3 steps' })
+  const cd = page.getByRole('dialog', { name: 'Connect Asana', exact: true })
+  await cd.getByText('Use a personal access token instead').click()
   await expect(cd.getByTestId('asana-steps').locator('li')).toHaveCount(3)
   await cd.getByRole('textbox', { name: 'Asana personal access token' }).fill(GOOD)
-  await cd.getByRole('button', { name: 'Connect' }).click()
+  await cd.getByRole('button', { name: 'Connect', exact: true }).click()
   await expect(cd).toHaveCount(0)
   await expect(c.getByTestId('asana-state')).toContainText('Connected in this browser with your personal token.')
 
@@ -393,9 +400,10 @@ test('Workspace: not connected shows the 3 steps, then it sends with this browse
   await page.getByRole('checkbox', { name: 'Pick Intake notes.docx' }).check()
   await page.getByTestId('ws-pick-bar').getByRole('button', { name: 'Send to Asana' }).click()
   const d = dlg(page, 'Send to Asana')
+  await d.getByText('Use a personal access token instead').click()
   await expect(d.getByTestId('asana-steps')).toBeVisible()
   await d.getByRole('textbox', { name: 'Asana personal access token' }).fill(GOOD)
-  await d.getByRole('button', { name: 'Connect' }).click()
+  await d.getByRole('button', { name: 'Connect', exact: true }).click()
   await d.getByRole('combobox', { name: 'Project' }).selectOption('p1')
   await d.getByRole('button', { name: 'Send to Asana' }).click()
   await expect(d).toHaveCount(0)

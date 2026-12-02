@@ -1,7 +1,10 @@
 // Asana from the browser (the current dashboard's `asana()` and its `asana_*` keys): a personal access token saved in
 // this browser only, sent straight to Asana's API. It never goes to the dashboard's server or the database. This app is on
 // another address than the current dashboard, so it keeps its own keys and the two never share a token.
-// Without a token, Send to Asana goes through the team's n8n connection instead (src/app/(app)/tasks/asana-actions.ts).
+// Without a pasted token, the teammate's own Asana (Connect with Asana, asana-oauth.ts) is used the same way; with
+// neither, Send to Asana goes through the team's n8n connection instead (src/app/(app)/tasks/asana-actions.ts).
+
+import { ownToken } from './asana-oauth'
 
 export const ASANA_API = 'https://app.asana.com/api/1.0'
 export const ASANA_KEYS = {
@@ -58,9 +61,9 @@ export const hasAsanaToken = () => !!asanaRead('token')
 /** Asana turned the token away (401). */
 export class AsanaAuthError extends Error {}
 
-/** One call to Asana with this browser's token (or the one given, to check it before it is kept). */
+/** One call to Asana with this browser's token, else the teammate's own (v167), or the one given (to check it first). */
 export async function asanaApi<T = unknown>(path: string, { method = 'GET', body, token }: { method?: string; body?: unknown; token?: string } = {}): Promise<T> {
-  const tok = token ?? asanaRead('token')
+  const tok = token ?? (asanaRead('token') || ownToken())
   let res: Response
   try {
     res = await fetch(ASANA_API + path, {
