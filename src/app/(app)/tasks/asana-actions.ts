@@ -125,3 +125,37 @@ export async function asanaMarkCall(
   refresh()
   return { ok: true }
 }
+
+// Connect with Asana (the current dashboard's v167): Integrations · Asana Connect (`asana-oauth`) keeps each teammate's
+// Asana login (Asana's own sign-in, not a pasted token) and hands back an hour-long token on request. `start` gives
+// Asana's sign-in address; it comes back through n8n to the return page on the current dashboard's site
+// (oauth-done.html), which tells this window. The token goes to the browser, which sends it to Asana itself, as a pasted
+// token does; the login it is renewed from stays in n8n.
+const CONNECT = { what: 'Asana', workflow: 'Integrations · Asana Connect' }
+const DONE = /^https:\/\/aiparagon(-[a-z0-9-]+-kaesers-projects)?\.vercel\.app\/oauth-done\.html\?mode=(popup|tab)(&back=[^#\s]*)?$/
+export type AsanaOwn =
+  | { ok: true; connected: boolean; name: string; token?: string; expiresAt?: number; url?: string }
+  | { ok: false; code: string; error: string }
+
+export async function asanaOauth(action: 'start' | 'status' | 'token' | 'disconnect', returnTo = ''): Promise<AsanaOwn> {
+  if (!(await getCurrentUser())) return { ok: false, code: 'unauthorized', error: SIGNED_OUT }
+  if (!['start', 'status', 'token', 'disconnect'].includes(action)) return { ok: false, code: 'bad_request', error: 'Unknown action.' }
+  const back = str(returnTo)
+  if (action === 'start' && (!DONE.test(back) || back.length > 1500)) return { ok: false, code: 'bad_request', error: 'That return address is not allowed.' }
+  let j: Record<string, unknown>
+  try {
+    j = await callN8n<Record<string, unknown>>('asana-oauth', { action, ...(action === 'start' ? { return_to: back } : {}) }, { ...CONNECT, timeoutMs: 15_000 })
+  } catch (e) {
+    const off = e instanceof N8nError && e.code === 'off'
+    return { ok: false, code: off ? 'off' : 'error', error: off ? 'Connect with Asana is switched off in n8n (“Integrations · Asana Connect”). Use a personal access token below for now.' : msgOf(e) }
+  }
+  if (!j || j.ok === false) return { ok: false, code: str(j?.code) || 'error', error: str(j?.message) || 'Asana could not be reached.' }
+  if (action === 'start') {
+    const url = str(j.url)
+    if (!/^https:\/\/app\.asana\.com\//.test(url)) return { ok: false, code: 'error', error: 'Couldn’t start the Asana sign-in.' }
+    return { ok: true, connected: false, name: '', url }
+  }
+  const connected = !!j.connected
+  const own = action === 'token' && connected && str(j.token)
+  return { ok: true, connected, name: str(j.name).slice(0, 120), ...(own ? { token: str(j.token), expiresAt: Number(j.expires_at) || Date.now() + 3_000_000 } : {}) }
+}

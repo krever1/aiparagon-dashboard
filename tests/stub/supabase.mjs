@@ -25,6 +25,8 @@
 // asana-proxy (status, projects, users, tasks, create) answers as Integrations · Asana Proxy would: connected with a
 // workspace, projects and people, or not connected yet; it keeps the tasks it made and can stop after so many (once, so
 // Send the rest goes on): GET/POST /__asana.
+// asana-oauth (start, status, token, disconnect) answers as Integrations · Asana Connect would (Connect with Asana):
+// not connected until a suite says so; GET/POST /__asanaOwn (connected, name, token, life, setUp, off, starts, tokens).
 import http from 'node:http'
 import crypto from 'node:crypto'
 import { createRest } from './rest.mjs'
@@ -82,6 +84,8 @@ const ASANA = () => ({
   stopAfter: null,
 })
 let asana = ASANA()
+const ASANA_OWN = () => ({ connected: false, name: 'Pat QA', token: 'own-qa-token-1', life: 3_600_000, setUp: true, off: false, starts: [], tokens: 0, disconnects: 0 })
+let asanaOwn = ASANA_OWN()
 const refresh = new Map() // refresh token -> email
 // Storage: path -> {type, body (Buffer)}, lead-files in `store`, the ads' pictures (creatives) in `creatives`, the
 // example files and template documents (guide-files) in `guides`; signed upload tokens -> bucket and path
@@ -220,6 +224,7 @@ http
         fathom = FATHOM()
         notion = NOTION()
         asana = ASANA()
+        asanaOwn = ASANA_OWN()
         store = new Map()
         signed = new Map()
         creatives = new Map()
@@ -245,6 +250,10 @@ http
       if (url.pathname === '/__notion') {
         if (req.method === 'POST') { notion = { ...notion, ...body }; return send(res, 200, { ok: true }) }
         return send(res, 200, notion)
+      }
+      if (url.pathname === '/__asanaOwn') {
+        if (req.method === 'POST') { asanaOwn = { ...asanaOwn, ...body }; return send(res, 200, { ok: true }) }
+        return send(res, 200, asanaOwn)
       }
       if (url.pathname === '/__asana') {
         if (req.method === 'POST') { asana = { ...asana, ...body }; return send(res, 200, { ok: true }) }
@@ -346,6 +355,23 @@ http
             return send(res, 200, { results: [{ object: 'page', id: 'page-' + notion.added.length }] })
           }
           return send(res, 200, { object: 'error', message: 'stub: unknown action' })
+        }
+        // Integrations · Asana Connect: the teammate's own Asana (start gives Asana's sign-in, token an hour-long token)
+        if (name === 'asana-oauth') {
+          if (asanaOwn.off) return send(res, 404, { code: 404, message: 'The requested webhook is not registered.' })
+          const a = String(body.action || '')
+          if (a === 'start') {
+            asanaOwn.starts.push(String(body.return_to || ''))
+            if (!asanaOwn.setUp) return send(res, 200, { ok: false, code: 'not_set_up', message: 'Connect with Asana is not set up yet.' })
+            return send(res, 200, { ok: true, url: 'https://app.asana.com/-/oauth_authorize?client_id=1&state=qa' })
+          }
+          if (a === 'status') return send(res, 200, { ok: true, set_up: asanaOwn.setUp, connected: asanaOwn.connected, name: asanaOwn.connected ? asanaOwn.name : '' })
+          if (a === 'token') {
+            asanaOwn.tokens++
+            return send(res, 200, asanaOwn.connected ? { ok: true, connected: true, name: asanaOwn.name, token: asanaOwn.token, expires_at: Date.now() + asanaOwn.life } : { ok: true, connected: false })
+          }
+          if (a === 'disconnect') { asanaOwn.disconnects++; asanaOwn.connected = false; return send(res, 200, { ok: true, connected: false }) }
+          return send(res, 200, { ok: false, code: 'bad_request', message: 'Unknown action.' })
         }
         // Integrations · Asana Proxy: not connected until n8n has an Asana login; a create makes each task in turn
         if (name === 'asana-proxy') {

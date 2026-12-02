@@ -1,6 +1,6 @@
 # AI Paragon internal dashboard (Next.js)
 
-Brief for Claude sessions in this repo. Last reviewed 2026-12-01.
+Brief for Claude sessions in this repo. Last reviewed 2026-12-02.
 
 ## What this is
 The AI Paragon Consulting Group team workspace: Touchpoint (home and tasks), Catalyst (clients and meetings),
@@ -12,7 +12,7 @@ until every page has moved; then aiparagon.vercel.app/dashboard forwards here.
 One repo per project (Kser, Nov 9): this repo is the internal dashboard only. The other projects (care portal, voice
 agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon until they get their own repos.
 
-## Where it stands (as of 2026-12-01)
+## Where it stands (as of 2026-12-02)
 - Phase 1 (Nov 9, on `dev`): sign-in (Supabase Auth, team accounts only), the sidebar by product, the top bar, and
   every current page address. A page not ported yet opens a card that links to it in the current dashboard.
 - Catalyst, in four parts (agreed with Kser Nov 9): 1. reading (the Overview, the Lead pipeline board and list, a lead's
@@ -127,6 +127,9 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   preview panel; Needs your attention (`/attention`) and Agent runs (`/agent-runs`) as pages of their own, reached from
   Today; Tasks as one list (All tasks, beside By call); Deliverables in Approvals (recap drafts to mark ready, client
   proposals to mark reviewed); Client files (`/client-files`, Catalyst). See Touchpoint and Catalyst below.
+- Connect with Asana (Dec 2, branch `nx/asana-connect`; the current dashboard's v167; Kser: connect Asana like a Google
+  sign-in, Notion next): each teammate signs in to their own Asana in a small window and clicks Allow; n8n keeps the
+  login (Integrations · Asana Connect), so it works on any computer. See Touchpoint below.
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -153,6 +156,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Touchpoint | Tasks: fold a call, remove a task with Undo | here (feedback round 1, in production) |
 | Touchpoint | Tasks: Select and Send to Notion, Folders and types | here (feedback round 2, in production) |
 | Touchpoint | Tasks: Send to Asana, the Asana card (Connect, Disconnect; the open Asana tasks stay in the current dashboard) | here (Send to Asana, in production) |
+| Touchpoint | Connect with Asana (each teammate's own Asana, signed in once, on any computer) | here (v167, not released) |
 | Touchpoint | Today: a new contact on a call; Approvals: feedback notes | here (feedback round 2, in production) |
 | Shell | Back in the top bar | here (feedback round 1, in production) |
 | Shell | Back in gold, "Back to <page>" from 1640px wide; dates the US way across the app | here (v155, in production) |
@@ -861,6 +865,25 @@ signed-in teammate's token, as the current dashboard's do.
     show: "Asana didn’t accept the saved token. Connect again:". A project with no access says Asana's reason (else
     "You don’t have access to that project in Asana."); Asana down says "Couldn’t reach Asana. Try again in a minute."
     The window says which way it sends; with the token it has Disconnect.
+  - Connect with Asana (v167; `src/lib/asana-oauth.ts`, `OwnConnect` in `asana-send.tsx`, `asanaOauth` in
+    `asana-actions.ts`, `asana-return.tsx`): every place that asked for the 3 steps now offers Connect with Asana first,
+    with the 3 steps folded under "Use a personal access token instead". The button opens a window (opened before
+    anything awaits, then sent to Asana's sign-in address from n8n's `start`), the teammate signs in and clicks Allow,
+    and Asana sends them to the return page on the current dashboard's site (`https://aiparagon.vercel.app/oauth-done.html`,
+    in krever1/aiparagon), which tells this page (postMessage `{type: 'ap-oauth', provider: 'asana', ok}`, taken only
+    from `DONE_ORIGIN`) and closes. In case Asana's pages cut the link between the windows, the page also asks n8n
+    (`status`) every 4 seconds for 4 minutes. Then "Asana connected as X." and the window carries on. A browser that
+    blocks windows goes to Asana in this tab and comes back with `?ap_oauth=asana&ok=1` (or `&error=`), which
+    `AsanaReturn` (in the shell) says in a toast and takes out of the address. Saying no in Asana, a sign-in left too
+    long, not set up and the workflow switched off say so (the last two open the token steps).
+  - What the browser holds: the teammate's own hour-long token, asked of n8n (`token`, renewed there when under 2
+    minutes are left) when something needs Asana and kept in this page only (`ensureOwn`: at most every 30 seconds while
+    not connected), never in localStorage. The order is: a token pasted in this browser, then the teammate's own
+    (`ownToken`, the browser path, so the window says "Sending with your own Asana (X)."), then the team's proxy, where
+    the window says "Sending through the team’s Asana connection in n8n. Connect your own Asana to send as you." (the
+    link shows Connect with Asana in the window). A
+    refusal on the own token asks n8n once more before saying so. The Asana card says "Connected as X · your own Asana,
+    on any computer." and Disconnect (asks first) ends the login at Asana and in n8n (`disconnect`).
   - The Asana card under the to-dos (`AsanaCard`): Connect Asana (the 3 steps in a window) or, with a token in this
     browser, Disconnect (asks first: "Disconnect Asana in this browser? Tasks already sent stay in Asana."), and a link
     to the open Asana tasks, which are still browsed in the current dashboard.
@@ -2043,7 +2066,9 @@ signed-in teammate's token, as the current dashboard's do.
   `feedback.spec.ts` feedback pins; `notion.spec.ts` Select and Send to Notion; `asana.spec.ts` Send to Asana on Tasks
   and the client workspace (the proxy stand-in's projects and people, a stop and Send the rest, not connected and
   switched off, the 3 steps with a bad and a refused token, the token path against Asana's API answered by page.route,
-  no access, Asana down, Disconnect, a phone);
+  no access, Asana down, Disconnect, a phone); `asana-connect.spec.ts` Connect with Asana (the window and the return
+  page's message, the 4-second check when the message is lost, a refusal, Cancel, not set up, switched off, the same-tab
+  path and its toast, a token near its end fetched again, a pasted token winning, a phone);
   `approvals-logic.spec.ts` (without a browser) and `approvals.spec.ts` Approvals, on the rows in
   `approvals-fixtures.ts` (times count back from now, so a week and 14 days hold on any day; `approvalRows` empties
   e1_leads and dashboard_comments, so the stand-in's own leads do not wait there, and `catalystRows` seeds leads and
@@ -2184,7 +2209,13 @@ signed-in teammate's token, as the current dashboard's do.
   `asana.spec.ts` with it. Asana's token lives only in the browser (`src/lib/asana-browser.ts`): never pass it to a
   server action or n8n. The proxy stand-in (`asana-proxy`, GET/POST `/__asana`: connected, workspace, projects, users,
   the tasks made, stopAfter) follows Integrations · Asana Proxy's contract as told on Nov 26; the real workflow was
-  being upgraded then and is not checked against it yet.
+  being upgraded then and is not checked against it yet. Connect with Asana's stand-in (`asana-oauth`, GET/POST
+  `/__asanaOwn`: connected, name, token, its life, setUp, off, and the starts, tokens and disconnects asked) answers
+  `start` with a page the tests serve as Asana's sign-in; a test drives the window with `pop.evaluate(u =>
+  location.href = u)`, since Playwright's `pop.goto` cuts the window's link to the page that opened it.
+- Connect with Asana's return page lives in krever1/aiparagon (`oauth-done.html`), and n8n only sends Asana back to it
+  on aiparagon.vercel.app or a kaesers-projects preview of it: moving or renaming it breaks Connect with Asana in both
+  apps. The app's client id and secret are in n8n (`dashboard_integrations`, key asana_oauth_app), never here.
 - The Send to Notion window (`NotionDialog`) is shared by Tasks and the client workspace: Tasks' own words live in
   `NotionSend`, the workspace's in `workspace.tsx`. A change to the window reaches both, so run `notion.spec.ts` and
   `ws-send.spec.ts` together. The window reads its `load` once per try (kept in state), so a caller may pass a new
