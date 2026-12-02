@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Menu, X } from 'lucide-react'
 import { Icon } from '@/components/icon'
 import { Toaster } from '@/components/ui/toast'
+import { AsanaReturn } from '@/components/tasks/asana-return'
 import { pageForPath, productOf } from '@/lib/nav'
 import { previousPlace, recordPlace, subscribePlaces, takeBack } from './back-store'
 import { FeedbackButton, FeedbackLayer } from './feedback'
@@ -123,6 +124,7 @@ export function AppShell({ userCard, railUser, live, children }: { userCard: Rea
           {children}
         </main>
         <Toaster />
+        <AsanaReturn />
         <Suspense fallback={null}>
           <FeedbackLayer />
         </Suspense>
