@@ -7,7 +7,9 @@ import { createClient } from '@/lib/supabase/server'
 // Send to Notion (v144Notion, v144NotionSend, v144NtMark), on the server as the signed-in teammate: picked tasks go to a
 // Notion database the team picks, one entry each, through Dashboard · Notion Proxy (its add takes a title only), so only
 // databases shared with the n8n Notion connection can be picked. The database last used is kept for the team
-// (ai_settings notion_tasks_db), and what went where per call (notion_sent), so a second send says so first.
+// (ai_settings notion_tasks_db), and what went where per call (notion_sent), so a second send says so first. Since v168
+// the proxy uses the teammate's own Notion when they connected it (Connect with Notion), so the reads also say whether
+// they did (`own`), for the window to say which way it sends.
 
 const SIGNED_OUT = 'You are signed out. Sign in again.'
 const CALL_ID = /^[\w-]{1,80}$/
@@ -17,6 +19,8 @@ const msgOf = (e: unknown) => (e instanceof Error ? e.message : str(e)) || 'no a
 type Res<T> = ({ ok: true } & T) | { ok: false; error: string }
 export type NotionDb = { id: string; name: string }
 export type NotionSent = { db: string; name: string; n: number; at: string; by: string }
+/** The teammate's own Notion (Connect with Notion, v168): the proxy uses it for them when connected. */
+export type NotionOwnState = { connected: boolean; name: string; since: number }
 
 type NtAnswer = { object?: string; message?: string; code?: string; results?: unknown[] }
 
@@ -56,18 +60,30 @@ async function sharedDbs(): Promise<NotionDb[]> {
     .map((d) => ({ id: str(d.id), name: dbName(d) }))
 }
 
+/** Whether this teammate has their own Notion connected (Integrations · Notion Connect); not known reads as not. */
+async function ownState(): Promise<NotionOwnState> {
+  try {
+    const j = await callN8n<Record<string, unknown>>('notion-oauth', { action: 'status' }, { what: 'Notion', workflow: 'Integrations · Notion Connect', timeoutMs: 15_000 })
+    if (j && j.ok !== false) return { connected: !!j.connected, name: str(j.name).slice(0, 140), since: Number(j.since) || 0 }
+  } catch {
+    // not known: the window offers Connect, which says what is wrong
+  }
+  return { connected: false, name: '', since: 0 }
+}
+
 const readErr = (e: unknown) => {
   const m = msgOf(e)
-  return /switched off|404/i.test(m) ? 'The Notion connection is switched off in n8n.' : 'Notion could not be read: ' + m + '.'
+  return /switched off|404/i.test(m) ? 'The Notion connection is switched off in n8n.' : 'Notion could not be read: ' + m.replace(/\.$/, '') + '.'
 }
 
 /** The databases Notion shares with the dashboard, the one used last, and what this call sent before. */
-export async function notionStart(callId: string): Promise<Res<{ dbs: NotionDb[]; pick: string; sent: NotionSent | null }>> {
+export async function notionStart(callId: string): Promise<Res<{ dbs: NotionDb[]; pick: string; sent: NotionSent | null; own: NotionOwnState }>> {
   if (!(await getCurrentUser())) return { ok: false, error: SIGNED_OUT }
   const supabase = await createClient()
   let dbs: NotionDb[]
   let pick = ''
   let sent: NotionSent | null = null
+  const own = ownState()
   try {
     const { data } = await supabase.from('ai_settings').select('key,value').in('key', ['notion_tasks_db', 'notion_sent'])
     const by: Record<string, Record<string, unknown>> = {}
@@ -79,15 +95,16 @@ export async function notionStart(callId: string): Promise<Res<{ dbs: NotionDb[]
   } catch (e) {
     return { ok: false, error: readErr(e) }
   }
-  return { ok: true, dbs, pick, sent }
+  return { ok: true, dbs, pick, sent, own: await own }
 }
 
 /** The databases Notion shares with the dashboard and the one used last, for a send that is not a call's (v151Notion). */
-export async function notionDatabases(): Promise<Res<{ dbs: NotionDb[]; pick: string; sent: null }>> {
+export async function notionDatabases(): Promise<Res<{ dbs: NotionDb[]; pick: string; sent: null; own: NotionOwnState }>> {
   if (!(await getCurrentUser())) return { ok: false, error: SIGNED_OUT }
   const supabase = await createClient()
   let dbs: NotionDb[]
   let pick = ''
+  const own = ownState()
   try {
     const { data } = await supabase.from('ai_settings').select('value').eq('key', 'notion_tasks_db').maybeSingle()
     pick = str(json(data?.value).id)
@@ -95,7 +112,7 @@ export async function notionDatabases(): Promise<Res<{ dbs: NotionDb[]; pick: st
   } catch (e) {
     return { ok: false, error: readErr(e) }
   }
-  return { ok: true, dbs, pick, sent: null }
+  return { ok: true, dbs, pick, sent: null, own: await own }
 }
 
 /** One entry in the database, named by its title. */

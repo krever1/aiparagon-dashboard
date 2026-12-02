@@ -130,6 +130,10 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 - Connect with Asana (Dec 2, branch `nx/asana-connect`; the current dashboard's v167; Kser: connect Asana like a Google
   sign-in, Notion next): each teammate signs in to their own Asana in a small window and clicks Allow; n8n keeps the
   login (Integrations · Asana Connect), so it works on any computer. See Touchpoint below.
+- Connect with Notion (Dec 2, branch `nx/notion-connect`; the current dashboard's v168): each teammate can sign in to
+  their own Notion in a small window and pick the pages the dashboard may use; n8n keeps the login (Integrations ·
+  Notion Connect) and Dashboard · Notion Proxy uses it for them, else the team's Notion connection. The Send to Notion
+  window says which way it sends and offers Connect with Notion. See Touchpoint below.
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -156,7 +160,8 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Touchpoint | Tasks: fold a call, remove a task with Undo | here (feedback round 1, in production) |
 | Touchpoint | Tasks: Select and Send to Notion, Folders and types | here (feedback round 2, in production) |
 | Touchpoint | Tasks: Send to Asana, the Asana card (Connect, Disconnect; the open Asana tasks stay in the current dashboard) | here (Send to Asana, in production) |
-| Touchpoint | Connect with Asana (each teammate's own Asana, signed in once, on any computer) | here (v167, not released) |
+| Touchpoint | Connect with Asana (each teammate's own Asana, signed in once, on any computer) | here (v167, in production) |
+| Touchpoint | Connect with Notion in the Send to Notion window (each teammate's own Notion, the pages they pick) | here (v168, not released) |
 | Touchpoint | Today: a new contact on a call; Approvals: feedback notes | here (feedback round 2, in production) |
 | Shell | Back in the top bar | here (feedback round 1, in production) |
 | Shell | Back in gold, "Back to <page>" from 1640px wide; dates the US way across the app | here (v155, in production) |
@@ -904,6 +909,23 @@ signed-in teammate's token, as the current dashboard's do.
     characters at most), one at a time; a stop halfway says how many went, unticks those, keeps the count, and Send the
     rest sends only the others; then "N sent to Notion · <database>". No database shared shows the three steps to share
     one and Check again; the proxy switched off says so.
+  - Connect with Notion (v168; `notion-connect.tsx` `NotionConnect`, `src/app/(app)/tasks/notion-oauth-actions.ts`
+    `notionOauth`, `notion-return.tsx`): the proxy uses the teammate's own Notion when they connected it (n8n reads
+    their login), so the browser holds no Notion token; `notionStart` and `notionDatabases` also ask Integrations ·
+    Notion Connect (`notion-oauth`, status) and return `own` {connected, name, since}. The window says "Sending with
+    your own Notion (<workspace · person>)." or "Sending through the team’s Notion connection in n8n. Connect your own
+    Notion to pick the pages yourself.", which opens the connect panel (Back reads the databases again). With nothing
+    shared and not connected: Connect with Notion first, then "Or share a database with the team’s Notion connection in
+    n8n:" and the steps; connected with nothing picked: "Your Notion connection has no databases yet." and Pick pages
+    again (no team steps, they would not help); connected, Database not in the list? offers Pick pages again. A proxy
+    answer of code notion_reconnect ("Your Notion connection stopped working. Connect Notion again.", the proxy drops the
+    login) shows Connect with Notion under the error. `NotionConnect` is Connect with Asana's window flow (opened before
+    any await, the return page's message from `DONE_ORIGIN` with provider notion, n8n asked every 4 seconds for 4
+    minutes, Cancel, the same tab when windows are blocked); Pick pages again waits until the login's `since` moves,
+    since status answers connected from the start. After connecting, the window reads the databases again. Back in the
+    same tab, `NotionReturn` (in the shell, next to `AsanaReturn`) takes `?ap_oauth=notion` out of the address and says
+    who is connected. The current dashboard also has Integrations' Notion card (Yours and Team, Pick pages, Disconnect)
+    and the Notion page's lines; neither page is ported here.
   - Folders and types (v144) by the heading: see Catalyst.
 - Tasks as one list (v166, Erica's mockup; `src/lib/touchpoint/task-list.ts` pure rules, `src/components/tasks/all-tasks.tsx`
   `TasksSwitch`; v166TkHtml): above the page, "6 open tasks · 3 overdue · 1 due today. Clear owners and direct links to
@@ -2068,7 +2090,10 @@ signed-in teammate's token, as the current dashboard's do.
   switched off, the 3 steps with a bad and a refused token, the token path against Asana's API answered by page.route,
   no access, Asana down, Disconnect, a phone); `asana-connect.spec.ts` Connect with Asana (the window and the return
   page's message, the 4-second check when the message is lost, a refusal, Cancel, not set up, switched off, the same-tab
-  path and its toast, a token near its end fetched again, a pasted token winning, a phone);
+  path and its toast, a token near its end fetched again, a pasted token winning, a phone); `notion-connect.spec.ts`
+  Connect with Notion in the Send to Notion window (the window and the return page's message, your own databases
+  after, the 4-second check, nothing shared, Pick pages again waiting for a new login, denied, Cancel, not set up,
+  switched off, a connection that stopped working, the same-tab path, a phone);
   `approvals-logic.spec.ts` (without a browser) and `approvals.spec.ts` Approvals, on the rows in
   `approvals-fixtures.ts` (times count back from now, so a week and 14 days hold on any day; `approvalRows` empties
   e1_leads and dashboard_comments, so the stand-in's own leads do not wait there, and `catalystRows` seeds leads and
@@ -2215,7 +2240,10 @@ signed-in teammate's token, as the current dashboard's do.
   location.href = u)`, since Playwright's `pop.goto` cuts the window's link to the page that opened it.
 - Connect with Asana's return page lives in krever1/aiparagon (`oauth-done.html`), and n8n only sends Asana back to it
   on aiparagon.vercel.app or a kaesers-projects preview of it: moving or renaming it breaks Connect with Asana in both
-  apps. The app's client id and secret are in n8n (`dashboard_integrations`, key asana_oauth_app), never here.
+  apps. The app's client id and secret are in n8n (`dashboard_integrations`, key asana_oauth_app), never here. The same
+  holds for Connect with Notion (key notion_oauth_app). The stub's `notion-oauth` (GET/POST `/__notionOwn`: connected,
+  name, since, setUp, off, reconnect, the teammate's own `dbs`, the starts and disconnects) makes `notion-proxy` answer
+  from the teammate's own databases while connected, as the real proxy does.
 - The Send to Notion window (`NotionDialog`) is shared by Tasks and the client workspace: Tasks' own words live in
   `NotionSend`, the workspace's in `workspace.tsx`. A change to the window reaches both, so run `notion.spec.ts` and
   `ws-send.spec.ts` together. The window reads its `load` once per try (kept in state), so a caller may pass a new

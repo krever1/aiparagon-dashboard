@@ -27,6 +27,9 @@
 // Send the rest goes on): GET/POST /__asana.
 // asana-oauth (start, status, token, disconnect) answers as Integrations · Asana Connect would (Connect with Asana):
 // not connected until a suite says so; GET/POST /__asanaOwn (connected, name, token, life, setUp, off, starts, tokens).
+// notion-oauth (start, status, disconnect) answers as Integrations · Notion Connect would (Connect with Notion): not
+// connected until a suite says so; while connected, notion-proxy answers from the teammate's own databases (`dbs`), and
+// `reconnect` makes its next answer the one for a connection that stopped working. GET/POST /__notionOwn.
 import http from 'node:http'
 import crypto from 'node:crypto'
 import { createRest } from './rest.mjs'
@@ -86,6 +89,18 @@ const ASANA = () => ({
 let asana = ASANA()
 const ASANA_OWN = () => ({ connected: false, name: 'Pat QA', token: 'own-qa-token-1', life: 3_600_000, setUp: true, off: false, starts: [], tokens: 0, disconnects: 0 })
 let asanaOwn = ASANA_OWN()
+const NOTION_OWN = () => ({
+  connected: false,
+  name: 'QA Workspace · Pat QA',
+  since: 1796000000000,
+  setUp: true,
+  off: false,
+  reconnect: false,
+  dbs: [{ object: 'database', id: 'db-mine', title: [{ plain_text: 'My tasks' }] }],
+  starts: [],
+  disconnects: 0,
+})
+let notionOwn = NOTION_OWN()
 const refresh = new Map() // refresh token -> email
 // Storage: path -> {type, body (Buffer)}, lead-files in `store`, the ads' pictures (creatives) in `creatives`, the
 // example files and template documents (guide-files) in `guides`; signed upload tokens -> bucket and path
@@ -225,6 +240,7 @@ http
         notion = NOTION()
         asana = ASANA()
         asanaOwn = ASANA_OWN()
+        notionOwn = NOTION_OWN()
         store = new Map()
         signed = new Map()
         creatives = new Map()
@@ -250,6 +266,10 @@ http
       if (url.pathname === '/__notion') {
         if (req.method === 'POST') { notion = { ...notion, ...body }; return send(res, 200, { ok: true }) }
         return send(res, 200, notion)
+      }
+      if (url.pathname === '/__notionOwn') {
+        if (req.method === 'POST') { notionOwn = { ...notionOwn, ...body }; return send(res, 200, { ok: true }) }
+        return send(res, 200, notionOwn)
       }
       if (url.pathname === '/__asanaOwn') {
         if (req.method === 'POST') { asanaOwn = { ...asanaOwn, ...body }; return send(res, 200, { ok: true }) }
@@ -344,17 +364,36 @@ http
         }
         // Dashboard · Notion Proxy: the databases shared with the connection, and an entry added by its title
         if (name === 'notion-proxy') {
-          if (body.action === 'databases') return send(res, 200, { results: notion.dbs })
+          if (notionOwn.connected && notionOwn.reconnect) {
+            notionOwn.reconnect = false
+            notionOwn.connected = false
+            return send(res, 200, { object: 'error', status: 401, code: 'notion_reconnect', message: 'Your Notion connection stopped working. Connect Notion again.' })
+          }
+          const dbs = notionOwn.connected ? notionOwn.dbs : notion.dbs
+          if (body.action === 'databases') return send(res, 200, { results: dbs, ...(notionOwn.connected ? { via: 'own' } : {}) })
           if (body.action === 'add') {
             if (notion.stopAfter !== null && notion.added.length >= notion.stopAfter) {
               notion.stopAfter = null
               return send(res, 200, { object: 'error', message: 'Notion is busy right now.' })
             }
-            if (!notion.dbs.some((d) => d.id === body.id)) return send(res, 200, { object: 'error', message: 'That database is not shared.' })
+            if (!dbs.some((d) => d.id === body.id)) return send(res, 200, { object: 'error', message: 'That database is not shared.' })
             notion.added.push({ db: body.id, title: body.title })
             return send(res, 200, { results: [{ object: 'page', id: 'page-' + notion.added.length }] })
           }
           return send(res, 200, { object: 'error', message: 'stub: unknown action' })
+        }
+        // Integrations · Notion Connect: the teammate's own Notion (start gives Notion's sign-in; the proxy uses the login)
+        if (name === 'notion-oauth') {
+          if (notionOwn.off) return send(res, 404, { code: 404, message: 'The requested webhook is not registered.' })
+          const a = String(body.action || '')
+          if (a === 'start') {
+            notionOwn.starts.push(String(body.return_to || ''))
+            if (!notionOwn.setUp) return send(res, 200, { ok: false, code: 'not_set_up', message: 'Connect with Notion is not set up yet.' })
+            return send(res, 200, { ok: true, url: 'https://api.notion.com/v1/oauth/authorize?client_id=qa&response_type=code&owner=user&state=qa' })
+          }
+          if (a === 'status') return send(res, 200, { ok: true, set_up: notionOwn.setUp, connected: notionOwn.connected, name: notionOwn.connected ? notionOwn.name : '', since: notionOwn.connected ? notionOwn.since : 0 })
+          if (a === 'disconnect') { notionOwn.disconnects++; notionOwn.connected = false; return send(res, 200, { ok: true, connected: false }) }
+          return send(res, 200, { ok: false, code: 'bad_request', message: 'Unknown action.' })
         }
         // Integrations · Asana Connect: the teammate's own Asana (start gives Asana's sign-in, token an hour-long token)
         if (name === 'asana-oauth') {
