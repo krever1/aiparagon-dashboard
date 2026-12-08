@@ -134,6 +134,17 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   their own Notion in a small window and pick the pages the dashboard may use; n8n keeps the login (Integrations ·
   Notion Connect) and Dashboard · Notion Proxy uses it for them, else the team's Notion connection. The Send to Notion
   window says which way it sends and offers Connect with Notion. See Touchpoint below.
+- Continue with Google (Dec 8, branch `nx/google-signin`; the current dashboard's v170; Erica could not sign in with
+  her saved password, Kaeser: add Google sign-in): under the sign-in form, `signInWithGoogle` (a Server Action in
+  `src/app/login/actions.ts`) asks Supabase whether its Google provider is on (`/auth/v1/settings`), then
+  `signInWithOAuth` (PKCE: the verifier goes in a cookie, so only this browser can finish it; prompt select_account)
+  coming back to /auth/callback?next=<page> (`src/app/auth/callback/route.ts`), which swaps the code for the session
+  cookies, keeps only an @aiparagonconsulting.com account (anyone else is signed out and sent to /login?denied=1) and
+  opens the page asked for. Errors go back to /login?google=<word> (`GOOGLE_SAYS` in `src/lib/google-signin.ts`:
+  off, cancelled, team, expired, failed). The sign-in form is a post form with the email as the username, so password
+  managers save and fill it, and the reset page says a password manager saves the new password for this site only.
+  Needs before it works: a Google OAuth client, the Google provider on in Supabase, /auth/callback for this app's
+  addresses in the project's Redirect URLs (as /auth/reset is), and the database's team-only rule for Google sign-ups.
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -163,6 +174,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Touchpoint | Connect with Asana (each teammate's own Asana, signed in once, on any computer) | here (v167, in production) |
 | Touchpoint | Connect with Notion in the Send to Notion window (each teammate's own Notion, the pages they pick) | here (v168, not released) |
 | Touchpoint | Today: a new contact on a call; Approvals: feedback notes | here (feedback round 2, in production) |
+| Shell | Continue with Google on the sign-in page; the sign-in form password managers can read | here (Google sign-in, not released) |
 | Shell | Back in the top bar | here (feedback round 1, in production) |
 | Shell | Back in gold, "Back to <page>" from 1640px wide; dates the US way across the app | here (v155, in production) |
 | Shell | Feedback pins (the top bar's Feedback, All feedback) | here (feedback round 2, in production) |
@@ -2045,6 +2057,8 @@ signed-in teammate's token, as the current dashboard's do.
   canned answer), with made-up accounts (qa.teammate@aiparagonconsulting.com, outsider@example.org) and made-up leads
   at example.com (`fixtures.mjs` says where each one sits), so the tests never touch the real project.
   `npm run test:e2e` builds with the stand-in's address (NEXT_PUBLIC_ values are built in).
+- `google.spec.ts` checks Continue with Google against the stand-in's Google sign-in (POST /__google {on, as, error}: its
+  authorize sends the browser straight back with a code it checks against the PKCE challenge, or with an error).
 - `auth.spec.ts` checks sign-in and sign-out, `reset.spec.ts` the password reset: the request's `redirect_to` and no
   PKCE, the link's tokens leaving the address, the form's checks and Supabase's same-password answer, the new password
   signing in and the old one refused, an expired link, a link Supabase refuses, no link, an account outside the team, a

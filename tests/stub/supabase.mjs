@@ -9,7 +9,8 @@
 // Test-only routes: GET /health, GET /__calls (requests seen, passwords left out), POST /__reset (calls, the account
 // override, the rows, the documents and canned answers back to the start), POST /__as {email} (from now on /user
 // answers as that account, to test a session that is not the team's), POST /__seed {table: rows[]} (a test's own rows),
-// GET /__rows?table=<name>, POST /__recovery {email} (the session a password reset link carries), POST /__docs {id: {kind, text} | {ok: false, message}} (documents doc-reader can read),
+// GET /__rows?table=<name>, POST /__recovery {email} (the session a password reset link carries), POST /__google
+// {on, as, error: {error, code, description}} (Google sign-in: switched on, whose account comes back, or an error instead), POST /__docs {id: {kind, text} | {ok: false, message}} (documents doc-reader can read),
 // POST /__hook {path, status, body} (a canned answer for /webhook/<path>), POST /__fathom {connected, hint, items?,
 // transcripts?, ...} (the team's Fathom key as the Fathom proxy keeps it, and the first page of calls it lists and their
 // transcripts when a test gives them), GET /__storage (the files kept; ?bucket=creatives or guide-files for those),
@@ -51,6 +52,10 @@ const USERS = {
 }
 
 let calls = []
+// Google sign-in (Supabase's Google provider): switched on or not, whose Google account comes back, an error Google or
+// Supabase sends back instead, and the codes handed out (code -> {email, challenge})
+const GOOGLE = () => ({ on: true, as: 'qa.teammate@aiparagonconsulting.com', error: null, codes: {} })
+let google = GOOGLE()
 // passwords changed through the reset page (email -> password); the rest keep PASSWORD
 let passwords = new Map()
 let actAs = null
@@ -236,6 +241,7 @@ http
         rest.reset()
         docs = docFixtures()
         hooks = {}
+        google = GOOGLE()
         fathom = FATHOM()
         notion = NOTION()
         asana = ASANA()
@@ -261,6 +267,10 @@ http
       if (url.pathname === '/__hook') { hooks[body.path] = { status: body.status || 200, body: body.body }; return send(res, 200, { ok: true }) }
       // a reset email's link: the session Supabase puts in the address it sends the browser to
       if (url.pathname === '/__recovery') return send(res, 200, session(String(body.email || '').toLowerCase()))
+      if (url.pathname === '/__google') {
+        if (req.method === 'POST') { google = { ...google, ...body }; return send(res, 200, { ok: true }) }
+        return send(res, 200, google)
+      }
       if (url.pathname === '/__as') { actAs = body.email || null; return send(res, 200, { ok: true }) }
       if (url.pathname === '/__fathom') { fathom = { ...body }; return send(res, 200, { ok: true }) }
       if (url.pathname === '/__notion') {
@@ -287,6 +297,31 @@ http
       calls.push({ method: req.method, path: url.pathname, query: url.search, body: seen, ...(binary ? { size: buf.length, type: req.headers['content-type'] } : {}) })
       if (url.pathname.startsWith('/storage/v1/')) return storage(req, res, url, buf, body)
 
+      if (req.method === 'GET' && url.pathname === '/auth/v1/settings') return send(res, 200, { external: { email: true, google: !!google.on }, disable_signup: false })
+      // Supabase's Google sign-in: straight back to redirect_to with a code (PKCE), or with the error Google or Supabase sends
+      if (req.method === 'GET' && url.pathname === '/auth/v1/authorize') {
+        if (!google.on) return fail(res, 400, 'validation_failed', 'Unsupported provider: provider is not enabled')
+        const to = new URL(url.searchParams.get('redirect_to') || 'http://localhost/')
+        if (google.error) {
+          to.searchParams.set('error', google.error.error || 'server_error')
+          if (google.error.code) to.searchParams.set('error_code', google.error.code)
+          to.searchParams.set('error_description', google.error.description || '')
+        } else {
+          const code = crypto.randomUUID()
+          google.codes[code] = { email: google.as, challenge: url.searchParams.get('code_challenge'), method: url.searchParams.get('code_challenge_method') }
+          to.searchParams.set('code', code)
+        }
+        res.writeHead(302, { location: to.toString() })
+        return res.end()
+      }
+      if (req.method === 'POST' && url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'pkce') {
+        const c = google.codes[body.auth_code]
+        if (!c) return fail(res, 400, 'flow_state_not_found', 'invalid flow state, no valid flow state found')
+        delete google.codes[body.auth_code]
+        const s256 = crypto.createHash('sha256').update(String(body.code_verifier || '')).digest('base64url')
+        if (!c.challenge || (c.method === 's256' ? s256 : String(body.code_verifier || '')) !== c.challenge) return fail(res, 400, 'bad_code_verifier', 'code challenge does not match previously saved code verifier')
+        return send(res, 200, session(c.email))
+      }
       if (req.method === 'POST' && url.pathname === '/auth/v1/token') {
         const grant = url.searchParams.get('grant_type')
         if (grant === 'password') {
