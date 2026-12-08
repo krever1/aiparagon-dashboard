@@ -91,6 +91,10 @@ export function ResetForm() {
         <p role="status" className="mt-4 rounded-sm border border-good/30 bg-good-soft px-3 py-2 text-[14px] text-good">
           Your password is changed. Use it to sign in to both dashboards.
         </p>
+        <p className="mt-3 text-[13.5px] text-ink-2">
+          A password manager saves it for this site only. If it keeps one for aiparagon.vercel.app too, change that one to
+          the new password, or it will keep filling in the old one there.
+        </p>
         <Link href="/today" className={button + ' mt-6 block'}>
           Open the dashboard
         </Link>
