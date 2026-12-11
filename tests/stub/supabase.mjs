@@ -31,6 +31,11 @@
 // notion-oauth (start, status, disconnect) answers as Integrations · Notion Connect would (Connect with Notion): not
 // connected until a suite says so; while connected, notion-proxy answers from the teammate's own databases (`dbs`), and
 // `reconnect` makes its next answer the one for a connection that stopped working. GET/POST /__notionOwn.
+// gcal-oauth (start, status, disconnect) and gcal-proxy (calendars, events, create, subscribe, remove, delete) answer as
+// Integrations · Google Calendar Connect and Dashboard · Google Calendar Proxy would (the Calendar page): set up, not
+// connected until a suite says so; while connected, the account's calendars and their events (made up, dated from now
+// unless a suite gives its own). `reconnect` makes the next proxy answer the one for a login Google stopped taking,
+// `failCal` a calendar Google cannot read; the proxy keeps what it was asked. GET/POST /__gcal.
 import http from 'node:http'
 import crypto from 'node:crypto'
 import { createRest } from './rest.mjs'
@@ -106,6 +111,41 @@ const NOTION_OWN = () => ({
   disconnects: 0,
 })
 let notionOwn = NOTION_OWN()
+const GCAL_BDAY = 'addressbook#contacts@group.v.calendar.google.com'
+const GCAL = () => {
+  const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  return {
+    setUp: true,
+    off: false,
+    proxyOff: false,
+    connected: false,
+    account: 'pat.qa@gmail.com',
+    since: 1796000000000,
+    reconnect: false,
+    failCal: null,
+    calendars: [
+      { id: 'pat.qa@gmail.com', name: 'Pat QA', color: '#9fe1e7', primary: true, role: 'owner', selected: true, tz: 'America/Los_Angeles', desc: '' },
+      { id: GCAL_BDAY, name: 'Birthdays', color: '#16a765', primary: false, role: 'reader', selected: true, tz: '', desc: '' },
+      { id: 'family@group.calendar.google.com', name: 'Family', color: '#f691b2', primary: false, role: 'owner', selected: false, tz: 'America/Los_Angeles', desc: '' },
+      { id: 'cohort2020@group.calendar.google.com', name: '2020 Cohort Schedule', color: '#cd74e6', primary: false, role: 'reader', selected: true, tz: '', desc: '' },
+      { id: 'en.usa#holiday@group.v.calendar.google.com', name: 'Holidays in United States', color: '#16a765', primary: false, role: 'reader', selected: false, tz: '', desc: '' },
+    ],
+    events: [
+      { id: 'ev-standup', cal: 'pat.qa@gmail.com', title: 'Client call: Example Ridge', start: day(0) + 'T17:00:00Z', end: day(0) + 'T17:45:00Z', allDay: false, where: 'Zoom', link: 'https://www.google.com/calendar/event?eid=ev-standup', meet: '', busy: true },
+      { id: 'ev-bday', cal: GCAL_BDAY, title: 'Sam’s birthday', start: day(0), end: day(1), allDay: true, where: '', link: '', meet: '', busy: false },
+      { id: 'ev-family', cal: 'family@group.calendar.google.com', title: 'Family dinner', start: day(0) + 'T02:00:00Z', end: day(0) + 'T03:30:00Z', allDay: false, where: '', link: '', meet: '', busy: true },
+      { id: 'ev-cohort', cal: 'cohort2020@group.calendar.google.com', title: 'Cohort session', start: day(0) + 'T19:00:00Z', end: day(0) + 'T20:00:00Z', allDay: false, where: '', link: '', meet: 'https://meet.google.com/abc-defg-hij', busy: true },
+    ],
+    starts: [],
+    disconnects: 0,
+    asked: [],
+    made: [],
+    added: [],
+    removed: [],
+    deleted: [],
+  }
+}
+let gcal = GCAL()
 const refresh = new Map() // refresh token -> email
 // Storage: path -> {type, body (Buffer)}, lead-files in `store`, the ads' pictures (creatives) in `creatives`, the
 // example files and template documents (guide-files) in `guides`; signed upload tokens -> bucket and path
@@ -247,6 +287,7 @@ http
         asana = ASANA()
         asanaOwn = ASANA_OWN()
         notionOwn = NOTION_OWN()
+        gcal = GCAL()
         store = new Map()
         signed = new Map()
         creatives = new Map()
@@ -280,6 +321,10 @@ http
       if (url.pathname === '/__notionOwn') {
         if (req.method === 'POST') { notionOwn = { ...notionOwn, ...body }; return send(res, 200, { ok: true }) }
         return send(res, 200, notionOwn)
+      }
+      if (url.pathname === '/__gcal') {
+        if (req.method === 'POST') { gcal = { ...gcal, ...body }; return send(res, 200, { ok: true }) }
+        return send(res, 200, gcal)
       }
       if (url.pathname === '/__asanaOwn') {
         if (req.method === 'POST') { asanaOwn = { ...asanaOwn, ...body }; return send(res, 200, { ok: true }) }
@@ -429,6 +474,76 @@ http
           if (a === 'status') return send(res, 200, { ok: true, set_up: notionOwn.setUp, connected: notionOwn.connected, name: notionOwn.connected ? notionOwn.name : '', since: notionOwn.connected ? notionOwn.since : 0 })
           if (a === 'disconnect') { notionOwn.disconnects++; notionOwn.connected = false; return send(res, 200, { ok: true, connected: false }) }
           return send(res, 200, { ok: false, code: 'bad_request', message: 'Unknown action.' })
+        }
+        // Integrations · Google Calendar Connect: the teammate's own Google login (start gives Google's sign-in)
+        if (name === 'gcal-oauth') {
+          if (gcal.off) return send(res, 404, { code: 404, message: 'The requested webhook is not registered.' })
+          const a = String(body.action || '')
+          if (a === 'start') {
+            gcal.starts.push(String(body.return_to || ''))
+            if (!gcal.setUp) return send(res, 200, { ok: false, code: 'not_set_up', message: 'Connect Google Calendar is not set up yet.' })
+            return send(res, 200, { ok: true, url: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=qa&response_type=code&state=qa' })
+          }
+          if (a === 'status') return send(res, 200, { ok: true, set_up: gcal.setUp, connected: gcal.connected, name: gcal.connected ? gcal.account : '', since: gcal.connected ? gcal.since : 0 })
+          if (a === 'disconnect') { gcal.disconnects++; gcal.connected = false; return send(res, 200, { ok: true, connected: false }) }
+          return send(res, 200, { ok: false, code: 'bad_request', message: 'Unknown action.' })
+        }
+        // Dashboard · Google Calendar Proxy: the connected account's calendars and events, and changes to the list
+        if (name === 'gcal-proxy') {
+          if (gcal.proxyOff) return send(res, 404, { code: 404, message: 'The requested webhook is not registered.' })
+          const a = String(body.action || '')
+          const fail = (code, message) => send(res, 200, { ok: false, code, message })
+          if (a === 'calendars' && !gcal.setUp) return send(res, 200, { ok: true, set_up: false, connected: false, account: '', since: 0, calendars: [] })
+          if (a === 'calendars' && !gcal.connected) return send(res, 200, { ok: true, set_up: true, connected: false, account: '', since: 0, calendars: [] })
+          if (!gcal.connected) return fail('not_connected', 'Connect Google Calendar first.')
+          if (gcal.reconnect) {
+            gcal.reconnect = false
+            gcal.connected = false
+            return fail('gcal_reconnect', 'Your Google Calendar connection stopped working. Connect Google Calendar again.')
+          }
+          if (a === 'calendars') return send(res, 200, { ok: true, set_up: true, connected: true, account: gcal.account, since: gcal.since, calendars: gcal.calendars })
+          if (a === 'events') {
+            const ids = Array.isArray(body.ids) ? body.ids.map(String) : []
+            const from = Date.parse(body.from)
+            const to = Date.parse(body.to)
+            gcal.asked.push({ ids, from: body.from, to: body.to })
+            if (!(to > from) || to - from > 70 * 86_400_000) return fail('bad_request', 'Pick a range of 70 days or less.')
+            const at = (v, allDay) => Date.parse(allDay ? v + 'T00:00:00Z' : v)
+            const events = gcal.events.filter((e) => ids.includes(e.cal) && e.cal !== gcal.failCal && at(e.start, e.allDay) < to && at(e.end, e.allDay) > from)
+            const failed = gcal.failCal && ids.includes(gcal.failCal) ? [{ id: gcal.failCal, why: 'Not Found' }] : []
+            return send(res, 200, { ok: true, events, failed })
+          }
+          if (a === 'create') {
+            const n = String(body.name || '').trim()
+            if (!n) return fail('bad_request', 'Give the calendar a name.')
+            const c = { id: 'made' + (gcal.made.length + 1) + '@group.calendar.google.com', name: n, color: '#7bd148', primary: false, role: 'owner', selected: true, tz: String(body.timeZone || ''), desc: String(body.description || '') }
+            gcal.made.push({ name: n, description: String(body.description || ''), timeZone: String(body.timeZone || '') })
+            gcal.calendars.push(c)
+            return send(res, 200, { ok: true, calendar: c })
+          }
+          const id = String(body.id || '')
+          if (a === 'subscribe') {
+            if (/^nope/.test(id)) return fail('not_found', 'Google has no calendar with that ID, or it isn’t shared with you.')
+            const c = { id, name: id, color: '#a4bdfc', primary: false, role: 'reader', selected: true, tz: '', desc: '' }
+            gcal.added.push(id)
+            gcal.calendars = [...gcal.calendars.filter((x) => x.id !== id), c]
+            return send(res, 200, { ok: true, calendar: c })
+          }
+          const c = gcal.calendars.find((x) => x.id === id)
+          if (!c) return send(res, 200, { ok: true, gone: true })
+          if (c.primary) return fail('primary', 'Your main calendar can’t be removed or deleted.')
+          if (a === 'remove') {
+            gcal.removed.push(id)
+            gcal.calendars = gcal.calendars.filter((x) => x.id !== id)
+            return send(res, 200, { ok: true })
+          }
+          if (a === 'delete') {
+            if (c.role !== 'owner') return fail('not_owner', 'Only the calendar’s owner can delete it. Remove it from your list instead.')
+            gcal.deleted.push(id)
+            gcal.calendars = gcal.calendars.filter((x) => x.id !== id)
+            return send(res, 200, { ok: true })
+          }
+          return fail('bad_request', 'Unknown action.')
         }
         // Integrations · Asana Connect: the teammate's own Asana (start gives Asana's sign-in, token an hour-long token)
         if (name === 'asana-oauth') {

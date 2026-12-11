@@ -128,6 +128,7 @@ test('the rail: the brand, Expand sidebar, Touchpoint’s pages with their count
     `Approvals, ${approvals} waiting`,
     'Tasks, 2 open',
     `Updates, ${unread} unread`,
+    'Calendar',
     'Catalyst',
     'Canvas',
     'Pipeline',
@@ -192,6 +193,8 @@ test('the rail: the brand, Expand sidebar, Touchpoint’s pages with their count
   await expect(item(page, /^Approvals/)).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(item(page, 'Calendar')).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(btn(page, 'Catalyst')).toBeFocused()
   await page.keyboard.press('End')

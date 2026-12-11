@@ -6,7 +6,7 @@ export type IconName =
   | 'house' | 'lightbulb' | 'pen' | 'funnel' | 'globe' | 'sliders' | 'user-circle'
   | 'sun' | 'inbox' | 'circle-check' | 'overview' | 'users' | 'user' | 'message' | 'layers' | 'radar'
   | 'megaphone' | 'file-text' | 'repeat' | 'rocket' | 'panels' | 'flask' | 'history' | 'book' | 'folder'
-  | 'building' | 'copy' | 'plug' | 'sparkles' | 'scroll' | 'bell'
+  | 'building' | 'copy' | 'plug' | 'sparkles' | 'scroll' | 'bell' | 'calendar'
 
 export type ProductKey = 'touchpoint' | 'catalyst' | 'canvas' | 'pipeline' | 'atlas' | 'settings' | 'account'
 
@@ -48,6 +48,8 @@ export const PRODUCTS: ProductDef[] = [
       page('touchpoint', 'approvals', 'Approvals', 'inbox'),
       page('touchpoint', 'tasks', 'Tasks', 'circle-check'),
       page('touchpoint', 'updates', 'Updates', 'bell'),
+      // Dec 11: the teammate's own Google calendars (not a page of the current dashboard)
+      page('touchpoint', 'calendar', 'Calendar', 'calendar'),
       // v166: Today's queue in full, and every agent run; reached from Today, not the sidebar
       unlisted('touchpoint', 'attention', 'Needs your attention', 'inbox'),
       unlisted('touchpoint', 'agent-runs', 'Agent runs', 'sparkles'),
@@ -141,7 +143,7 @@ export function safeNext(next: string | null | undefined, fallback = '/today'): 
 }
 
 /** Pages that have moved to this app; every other page shows a card that opens it in the current dashboard. */
-export const PORTED: ReadonlySet<string> = new Set(['today', 'approvals', 'tasks', 'updates', 'engine-1', 'lead-pipeline', 'hubspot', 'calls', 'intel-tracker', 'ad-strategist', 'engine-3', 'briefs', 'runs', 'landing-pages', 'ad-testing', 'content-transformation', 'deliverables', 'attention', 'agent-runs', 'client-files'])
+export const PORTED: ReadonlySet<string> = new Set(['today', 'approvals', 'tasks', 'updates', 'engine-1', 'lead-pipeline', 'hubspot', 'calls', 'intel-tracker', 'ad-strategist', 'engine-3', 'briefs', 'runs', 'landing-pages', 'ad-testing', 'content-transformation', 'deliverables', 'attention', 'agent-runs', 'client-files', 'calendar'])
 
 /** A page's heading when it is not its title (the browser tab says "Catalyst overview", the page "Overview"). */
 export const HEADINGS: Readonly<Record<string, string>> = { 'engine-1': 'Overview' }

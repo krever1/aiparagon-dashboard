@@ -1,6 +1,6 @@
 # AI Paragon internal dashboard (Next.js)
 
-Brief for Claude sessions in this repo. Last reviewed 2026-12-02.
+Brief for Claude sessions in this repo. Last reviewed 2026-12-11.
 
 ## What this is
 The AI Paragon Consulting Group team workspace: Touchpoint (home and tasks), Catalyst (clients and meetings),
@@ -145,6 +145,12 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   managers save and fill it, and the reset page says a password manager saves the new password for this site only.
   Needs before it works: a Google OAuth client, the Google provider on in Supabase, /auth/callback for this app's
   addresses in the project's Redirect URLs (as /auth/reset is), and the database's team-only rule for Google sign-ups.
+- Google Calendar (Dec 11, branch `nx/google-calendar`; Erica: her Google calendars on the dashboard, "select which would
+  be synced or add new ones or delete", from her personal @gmail.com account): Calendar, a Touchpoint page (`/calendar`),
+  not a page of the current dashboard. Each teammate connects their own Google account in a small window (the Connect
+  with Notion flow); n8n keeps the login (Integrations · Google Calendar Connect, rfEO3af7GfZjptlh) and Dashboard ·
+  Google Calendar Proxy (0h7oR6fjG3ZRgdlT) uses it. Events are shown, not changed. See Touchpoint below. Needs before
+  it works: a Google OAuth client and the n8n row for it (see Gotchas).
 - Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
@@ -184,6 +190,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Shell | The icon rail from 900 to 1199px wide (flyouts, counts, the person), Collapse sidebar from 1200px | here (v163, in production) |
 | Shell | The top bar's "Live · updated 4:07 PM PST": when the page last read its data, in the person's zone | here (v163, in production) |
 | Touchpoint | Updates (every update of the last 30 days, the search, read and unread shared with Today) | here (v161, in production) |
+| Touchpoint | Calendar: your own Google calendars (Connect, which show, add one, remove from your list, delete, the month and the day) | here (Google Calendar, not released) |
 | Touchpoint | Needs your attention as a page (`/attention`, Today's View all); Agent runs as a page (`/agent-runs`, Today's All runs) with Run an agent | here (v166, not released) |
 | Touchpoint | Tasks: All tasks (one list of every to-do and team task, a search and four filters) beside By call; Approvals: Deliverables (Mark ready, Mark reviewed) | here (v166, not released) |
 | Catalyst | Calls: the Calendar tab, Folders and types, filing by people; a lead's HubSpot tab read live | here (feedback round 2, in production) |
@@ -1129,6 +1136,35 @@ signed-in teammate's token, as the current dashboard's do.
   product, the category and the status) and Mark all read; each update opens where it happened. What is read is each
   person's own and the same as on Today (ap_prefs `prefs.rd.v154`, POST /api/today), so reading on one page reads on the
   other. It reads the same data as Today (`loadToday`) and again every 10 minutes while open.
+- Calendar (Dec 11; `src/lib/touchpoint/gcal.ts` pure rules, `src/app/(app)/calendar` with its actions,
+  `src/components/calendar`): the sidebar's Calendar, after Updates. Each person's own Google account, connected in a
+  small window (`GoogleConnect`, Connect with Notion's flow: opened before any await, the return page's message from
+  `DONE_ORIGIN` with provider google, n8n asked every 4 seconds for 4 minutes, Cancel, the same tab when windows are
+  blocked, `?ap_oauth=google` read once by the page); Google is asked for `openid email` and
+  `https://www.googleapis.com/auth/calendar`, offline, with the account picker. No Google token reaches this app.
+  - n8n: Integrations · Google Calendar Connect (`gcal-oauth`, POST start, status, disconnect; GET is Google's return,
+    which swaps the code, checks the calendar scope was granted and keeps the login in `oauth_connections`, provider
+    gcal, account_name the Google email) and Dashboard · Google Calendar Proxy (`gcal-proxy`: calendars, events (30
+    calendars and 70 days at most, one at a time first so a renewal happens once), create, subscribe, remove, delete;
+    it renews the hour-long token when under 2 minutes are left or on a 401, saves it, and drops the login when Google
+    refuses the refresh: `gcal_reconnect`). Both check the caller is an @aiparagonconsulting.com account.
+  - The page (`gcalLoad` on the server, in the page's Suspense): not set up, not connected (Connect Google Calendar),
+    an error with Try again, else the list and the month. The list as Google's sidebar groups it (`groupCals`: My
+    calendars the main one, the ones owned and Birthdays; Other calendars the rest), a tick per calendar in its colour,
+    and its options (Show only this, Remove from my list, Delete calendar for one it owns; the main one stays). + on Other
+    calendars: Create new calendar (name, description, made in the person's zone) or Subscribe to calendar (an ID or the
+    email of whoever shared it). Remove and Delete ask first; Delete says it is for everyone and can't be undone. The
+    account box: the Google email, Refresh, Switch account (a new login, waited for by `since`), Disconnect (asks first;
+    revokes the login in Google and drops it in n8n).
+  - Which show (`shownIds`): the person's picks, kept in their own ap_prefs row at `prefs.gcal` {ids, at} (`gcalPick`,
+    the row read fresh and only that part replaced, half a second after the last tick), else what is ticked in Google.
+    A calendar made or subscribed to is picked at once.
+  - The month (`monthDays`): whole weeks from Monday, drawn once the page is in the browser, in the person's zone; the
+    events are read for the grid's weeks a day either side (`rangeOf`), only for the calendars not read yet
+    (`gcalEvents`), kept while the page is open, and read again on Refresh and every 10 minutes
+    (`html[data-gcal-refresh="on"]`). A day: up to three events (time and title, the calendar's colour at the left),
+    "+N more", dots on a phone. The day picked is listed beside it (`whenText`, the calendar, where, Join Google Meet,
+    Open in Google Calendar). A calendar Google could not read is named above the month.
 - Needs your attention (v166; `src/app/(app)/attention`, `src/components/today/attention-view.tsx`; v166AttHtml):
   `/attention`, Touchpoint, not in the sidebar (Today's View all opens it; the top bar says "Touchpoint › Needs your
   attention"). "Your decisions, outstanding tasks and agent issues in one queue. Overdue work and blockers first, then
@@ -2107,7 +2143,10 @@ signed-in teammate's token, as the current dashboard's do.
   path and its toast, a token near its end fetched again, a pasted token winning, a phone); `notion-connect.spec.ts`
   Connect with Notion in the Send to Notion window (the window and the return page's message, your own databases
   after, the 4-second check, nothing shared, Pick pages again waiting for a new login, denied, Cancel, not set up,
-  switched off, a connection that stopped working, the same-tab path, a phone);
+  switched off, a connection that stopped working, the same-tab path, a phone); `gcal-logic.spec.ts` (without a
+  browser) and `calendar.spec.ts` the Calendar page (Connect in a window, the list and its ticks kept in ap_prefs, Show
+  only this, add, remove, delete, the month, Disconnect, a login Google stopped taking, not set up, switched off, a
+  calendar Google can't read, the same-tab return, a phone);
   `approvals-logic.spec.ts` (without a browser) and `approvals.spec.ts` Approvals, on the rows in
   `approvals-fixtures.ts` (times count back from now, so a week and 14 days hold on any day; `approvalRows` empties
   e1_leads and dashboard_comments, so the stand-in's own leads do not wait there, and `catalystRows` seeds leads and
@@ -2258,6 +2297,18 @@ signed-in teammate's token, as the current dashboard's do.
   holds for Connect with Notion (key notion_oauth_app). The stub's `notion-oauth` (GET/POST `/__notionOwn`: connected,
   name, since, setUp, off, reconnect, the teammate's own `dbs`, the starts and disconnects) makes `notion-proxy` answer
   from the teammate's own databases while connected, as the real proxy does.
+- Google Calendar needs, before it works: a Google Cloud OAuth client (Web application, the Google Calendar API
+  switched on, an External consent screen since Erica's account is @gmail.com, the redirect URI
+  https://n8n.aiparagonconsulting.com/webhook/gcal-oauth), and its id and secret in n8n's `dashboard_integrations`
+  (key google_calendar_oauth_app, info the client id, secret the client secret). While the consent screen is in
+  Testing, only its test users can connect and Google ends their login after 7 days (the page then says to connect
+  again); published, an unverified app shows Google's warning screen first. The return page (oauth-done.html) names
+  only Asana and Notion, so it says "The app is connected" for Google. The stub's `gcal-oauth` and `gcal-proxy` (GET/POST
+  `/__gcal`: setUp, off, proxyOff, connected, account, since, reconnect, failCal, calendars, events, and what was asked,
+  made, added, removed and deleted) follow the two workflows; its events are dated from the day of the reset.
+- Calendar's picks are in ap_prefs (`prefs.gcal`), which the current dashboard saves whole from what it loaded (see the
+  Today note below): a pick made here while the current dashboard has the person's workspace open from before can be
+  put back by its next save.
 - The Send to Notion window (`NotionDialog`) is shared by Tasks and the client workspace: Tasks' own words live in
   `NotionSend`, the workspace's in `workspace.tsx`. A change to the window reaches both, so run `notion.spec.ts` and
   `ws-send.spec.ts` together. The window reads its `load` once per try (kept in state), so a caller may pass a new

@@ -14,6 +14,7 @@ export const VIEW_OF: Readonly<Record<string, string>> = {
   approvals: 'approvals',
   tasks: 'tasks',
   updates: 'updates',
+  calendar: 'calendar',
   attention: 'attention',
   'agent-runs': 'agentruns',
   'engine-1': 'e1overview',

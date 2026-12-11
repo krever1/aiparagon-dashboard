@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 test('every page has its address, heading and tab title; a page not moved yet links to it in the current dashboard', async ({ page }) => {
   await signIn(page, '/today')
-  expect(PAGES).toHaveLength(29)
+  expect(PAGES).toHaveLength(30)
   for (const p of PAGES) {
     await page.goto('/' + p.slug)
     await expect(page).toHaveTitle(p.title + ' · AI Paragon')
@@ -33,7 +33,7 @@ test('the sidebar: Touchpoint’s pages, the four workspaces and Settings, the c
   await signIn(page, '/lead-pipeline')
   const nav = page.getByRole('navigation', { name: 'Main' })
   // v161: Touchpoint's pages sit at the top as links; the workspaces and Settings open to their pages
-  for (const label of ['Today', 'Approvals', 'Tasks', 'Updates']) await expect(nav.getByRole('list', { name: 'Touchpoint' }).getByRole('link', { name: label })).toBeVisible()
+  for (const label of ['Today', 'Approvals', 'Tasks', 'Updates', 'Calendar']) await expect(nav.getByRole('list', { name: 'Touchpoint' }).getByRole('link', { name: label })).toBeVisible()
   for (const g of [...PRODUCTS.slice(1), SETTINGS]) await expect(nav.locator(`button[data-product="${g.key}"]`)).toBeVisible()
   await expect(nav.locator('button[data-product="touchpoint"]')).toHaveCount(0)
   await expect(nav.locator('button[data-product="catalyst"]')).toHaveAttribute('aria-expanded', 'true')

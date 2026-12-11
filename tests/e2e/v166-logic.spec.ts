@@ -30,12 +30,12 @@ const proposal = (n: number, o: Partial<DelivRow> = {}): DelivRow => ({
 })
 
 test('the new pages: Touchpoint’s two are reached from Today, Client files sits in Catalyst after Calls', () => {
-  expect(PAGES).toHaveLength(29)
+  expect(PAGES).toHaveLength(30)
   for (const s of ['attention', 'agent-runs', 'client-files']) expect(PORTED.has(s)).toBe(true)
   expect(pageForPath('/attention')).toMatchObject({ product: 'touchpoint', title: 'Needs your attention', hidden: true })
   expect(pageForPath('/agent-runs')).toMatchObject({ product: 'touchpoint', title: 'Agent runs', hidden: true })
   expect(pageForPath('/client-files')).toMatchObject({ product: 'catalyst', title: 'Client files', legacy: 'client-files' })
-  expect(listed(PRODUCTS[0]).map((p) => p.label)).toEqual(['Today', 'Approvals', 'Tasks', 'Updates'])
+  expect(listed(PRODUCTS[0]).map((p) => p.label)).toEqual(['Today', 'Approvals', 'Tasks', 'Updates', 'Calendar'])
   expect(listed(PRODUCTS[1]).map((p) => p.label)).toEqual(['Overview', 'Lead pipeline', 'HubSpot contacts', 'Calls', 'Client files'])
   // a feedback note left on each is on the same page in both apps
   expect(fbKey('/attention')).toBe('fb:attention')

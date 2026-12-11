@@ -76,7 +76,7 @@ test('the sidebar: navy, the brand, Touchpoint’s pages with their counts, Your
   await expect(n.getByRole('link', { name: 'AI Paragon home' })).toContainText('YOUR CONNECTED WORKSPACE')
   // Touchpoint's own pages first, in the mockup's order, Today current with the gold bar
   const top = n.getByRole('list', { name: 'Touchpoint' }).getByRole('link')
-  await expect(top).toHaveText([/^Today$/, /^Approvals\d*$/, /^Tasks\d*$/, /^Updates\d*$/])
+  await expect(top).toHaveText([/^Today$/, /^Approvals\d*$/, /^Tasks\d*$/, /^Updates\d*$/, /^Calendar$/])
   // the counts are what the links say about themselves; their names stay the pages'
   await expect(n.getByRole('link', { name: 'Tasks', exact: true })).toHaveAttribute('title', '2 open')
   await expect(n.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
