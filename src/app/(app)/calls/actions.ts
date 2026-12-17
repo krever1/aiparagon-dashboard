@@ -77,12 +77,12 @@ export async function callAccess(tokens: string[]): Promise<Res<{ access: Record
   }
 }
 
-export async function fathomKey(): Promise<Res<{ connected: boolean; hint: string; updatedBy: string; updatedAt: string; error: string }>> {
+export async function fathomKey(): Promise<Res<{ connected: boolean; hint: string; updatedBy: string; updatedAt: string; via: '' | 'own' | 'team'; team: boolean; error: string }>> {
   if (!(await getCurrentUser())) return { ok: false, error: SIGNED_OUT }
   try {
     return { ok: true, ...(await ftStatus()), error: '' }
   } catch (e) {
-    return { ok: true, connected: false, hint: '', updatedBy: '', updatedAt: '', error: msgOf(e) }
+    return { ok: true, connected: false, hint: '', updatedBy: '', updatedAt: '', via: '', team: false, error: msgOf(e) }
   }
 }
 

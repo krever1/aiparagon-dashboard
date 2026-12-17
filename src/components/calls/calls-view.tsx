@@ -19,6 +19,7 @@ import { FoldersTypes } from './folders-types'
 import { TypeNamesProvider } from './names'
 import { CallDetail, SEGS, type Seg, type Transcript } from './call-detail'
 import { FathomKeyDialog, FathomSetup } from './fathom-key'
+import { FathomOwnDialog } from './fathom-connect'
 import type { WriteRequest } from './post-call'
 import { useTz } from '@/components/ui/time-zone'
 import { partsIn } from '@/lib/tz'
@@ -70,6 +71,7 @@ export function CallsView({ data }: { data: CallsData }) {
   const [writing, setWriting] = useState<Record<string, { since: string; title: string }>>({})
   const [editing, setEditing] = useState<string | null>(null)
   const [keyOpen, setKeyOpen] = useState(false)
+  const [ownOpen, setOwnOpen] = useState(false)
   const [run, setRun] = useState<NewRunPrefill | null>(null)
   const [manage, setManage] = useState(false)
   const [checked, setChecked] = useState(() => Date.now())
@@ -291,7 +293,7 @@ export function CallsView({ data }: { data: CallsData }) {
       <>
         <Banner
           tag="Fathom"
-          text={bad ? 'Fathom could not be reached' : 'Connect Fathom once for the whole team'}
+          text={bad ? 'Fathom could not be reached' : 'Connect Fathom to see your calls here'}
           tip="Paste a Fathom API key and every call it can see shows up here for the team."
         />
         <Tabs<'setup'> label="Calls" active="setup" onPick={() => {}} tabs={[{ key: 'setup', label: bad ? 'Connection' : 'Set up' }]} />
@@ -325,8 +327,11 @@ export function CallsView({ data }: { data: CallsData }) {
     <TypeNamesProvider value={data.names}>
       <Banner
         tag="Fathom"
-        text="Read live from Fathom"
-        tip="Fathom’s recordings are not copied into the dashboard. Pick a call to watch it here, skim the summary or search the transcript."
+        text={data.via === 'own' ? 'Read live from your own Fathom' : data.team ? 'Read live from the team’s Fathom' : 'Read live from Fathom'}
+        tip={
+          (data.via === 'own' ? 'The calls your own Fathom can see, on any computer you sign in on. ' : '') +
+          'Fathom’s recordings are not copied into the dashboard. Pick a call to watch it here, skim the summary or search the transcript.'
+        }
         right={
           <>
             <button
@@ -341,9 +346,24 @@ export function CallsView({ data }: { data: CallsData }) {
               <RefreshCw size={14} aria-hidden="true" />
               Refresh from Fathom
             </button>
-            <button type="button" onClick={() => setKeyOpen(true)} className="rounded-md border border-line bg-panel px-3 py-1.5 text-[13.5px] font-semibold text-ink-2 hover:border-line-2">
-              Key ending {data.hint || '····'}
-            </button>
+            {data.via === 'own' ? (
+              <button type="button" onClick={() => setKeyOpen(true)} className="rounded-md border border-line bg-panel px-3 py-1.5 text-[13.5px] font-semibold text-ink-2 hover:border-line-2">
+                Your Fathom
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setOwnOpen(true)}
+                  className="rounded-md border border-line bg-panel px-3 py-1.5 text-[13.5px] font-semibold text-ink hover:border-line-2"
+                >
+                  Connect your own Fathom
+                </button>
+                <button type="button" onClick={() => setKeyOpen(true)} className="rounded-md border border-line bg-panel px-3 py-1.5 text-[13.5px] font-semibold text-ink-2 hover:border-line-2">
+                  Key ending {data.hint || '····'}
+                </button>
+              </>
+            )}
           </>
         }
       />
@@ -570,6 +590,7 @@ export function CallsView({ data }: { data: CallsData }) {
         })()
       ) : null}
       {keyOpen ? <FathomKeyDialog onClose={() => setKeyOpen(false)} /> : null}
+      {ownOpen ? <FathomOwnDialog onClose={() => setOwnOpen(false)} /> : null}
       {run ? <NewRunDialog prefill={run} onClose={() => setRun(null)} /> : null}
       {manage ? (
         <FoldersTypes
