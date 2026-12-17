@@ -9,7 +9,9 @@ import { type FtCall, type FtLine, normCall } from './calls'
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v))
 const WORKFLOW = 'Dashboard · Fathom Proxy'
 
-export type FtStatus = { connected: boolean; hint: string; updatedBy: string; updatedAt: string }
+/** `via` says whose Fathom the proxy reads for this teammate (v172): 'own' (they connected their own) or 'team' (the team key);
+ *  `team` whether a team key is set at all. Both empty before the proxy knew of own logins. */
+export type FtStatus = { connected: boolean; hint: string; updatedBy: string; updatedAt: string; via: '' | 'own' | 'team'; team: boolean }
 
 export class FathomError extends Error {
   code: string
@@ -35,7 +37,8 @@ async function ask(body: Record<string, unknown>, timeoutMs?: number): Promise<A
 /** Whether the team's Fathom key is connected, its last characters, and who added it. */
 export async function ftStatus(): Promise<FtStatus> {
   const j = await ask({ action: 'status' })
-  return { connected: j.connected === true, hint: str(j.hint), updatedBy: str(j.updated_by), updatedAt: str(j.updated_at) }
+  const via = j.via === 'own' || j.via === 'team' ? j.via : ''
+  return { connected: j.connected === true, hint: str(j.hint), updatedBy: str(j.updated_by), updatedAt: str(j.updated_at), via, team: j.team === true || (via !== 'own' && !!str(j.hint)) }
 }
 
 /** A page of calls, newest first, and the cursor for the older ones; a time limit for a page that cannot wait long. */

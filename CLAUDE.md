@@ -145,7 +145,19 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   managers save and fill it, and the reset page says a password manager saves the new password for this site only.
   Needs before it works: a Google OAuth client, the Google provider on in Supabase, /auth/callback for this app's
   addresses in the project's Redirect URLs (as /auth/reset is), and the database's team-only rule for Google sign-ups.
-- Next: Content Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
+- Connect with Fathom (Dec 17, branch `nx/fathom-connect`; the current dashboard's v172; Kser: HubSpot, Fathom, Slack and
+  Calendly as easy as Asana and Notion, Fathom first; his picks: Fathom and Calendly per teammate with the team's as the
+  fallback, HubSpot and Slack once for the team, one at a time, both dashboards): each teammate can sign in to their own
+  Fathom in a small window (Fathom's OAuth: authorize at fathom.video/external/v1/oauth2/authorize, scope public_api);
+  n8n keeps the login (Integrations · Fathom Connect, `fathom-oauth`: start, status, disconnect) and Dashboard · Fathom
+  Proxy reads their calls with it, else the team's API key. Calls says whose Fathom it reads ("Read live from your own
+  Fathom", "…the team’s Fathom" with Connect your own Fathom), Set up offers Connect with Fathom first with the key folded
+  under "Or use an API key for the whole team", and the Fathom window has Your Fathom (Disconnect your Fathom) above The
+  team’s key. The window and the wait are a shared component now (`src/components/ui/own-connect.tsx`: `OwnConnect`,
+  `useOwnReturn`, `ownErrors`), so Calendly is a config of its own. Not live until the n8n side is published and the Fathom
+  OAuth app's client id and secret are in n8n (`dashboard_integrations`, key fathom_oauth_app).
+- Next: Calendly (per teammate), then HubSpot and Slack (once for the team), each on both dashboards. Then Content
+  Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
 - Not checked yet in production: the first calls from Vercel's servers to n8n (a Read here through the Doc Reader, a
   run question's Reads, a stage run). The current dashboard calls n8n from the browser; this app never does.
@@ -174,6 +186,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Touchpoint | Connect with Asana (each teammate's own Asana, signed in once, on any computer) | here (v167, in production) |
 | Touchpoint | Connect with Notion in the Send to Notion window (each teammate's own Notion, the pages they pick) | here (v168, not released) |
 | Touchpoint | Today: a new contact on a call; Approvals: feedback notes | here (feedback round 2, in production) |
+| Catalyst | Calls: Connect with Fathom (each teammate's own Fathom; the team's key as the fallback) | here (v172, not released) |
 | Shell | Continue with Google on the sign-in page; the sign-in form password managers can read | here (Google sign-in, not released) |
 | Shell | Back in the top bar | here (feedback round 1, in production) |
 | Shell | Back in gold, "Back to <page>" from 1640px wide; dates the US way across the app | here (v155, in production) |
@@ -645,6 +658,12 @@ signed-in teammate's token, as the current dashboard's do.
   Calls; File it on a call with no lead opens the client question in the current dashboard, but here File it is only on
   a lead's own Calls tab, where the lead is known, so that case does not come up (the question opens from Today's card);
   a call's live HubSpot read is the tab's own box above the synced copy (the old one was added into the section).
+- Connect with Fathom (v172; `fathom-connect.tsx`, `fathom-oauth-actions.ts`, `own-connect.tsx`): `ftStatus` reads the
+  proxy's `via` ('own' or 'team') and `team` (whether a team key is set; true when the proxy says nothing and a key hint
+  exists), and CallsData carries both. The banner and the Fathom window follow them (see Where it stands). Back in the
+  same tab, `FathomReturn` (in the shell, next to `NotionReturn`) takes `?ap_oauth=fathom` out of the address, says who is
+  connected and reads the page again. The stub's `fathom-oauth` and `/__fathomOwn` (connected, name, setUp, off, starts,
+  disconnects) make `fathom-proxy` answer as the teammate's own Fathom while connected (`fathom-connect.spec.ts`).
 - Changed on purpose in part 3 (reported to Kser): no Integrations switcher above HubSpot contacts and Calls (the
   sidebar has them under Catalyst); Send to Asana came later (Nov 26, see Touchpoint), and Use as content source came
   with Pipeline 4c; Refresh from Fathom and

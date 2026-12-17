@@ -25,6 +25,10 @@ export type CallsData = {
   hint: string
   updatedBy: string
   updatedAt: string
+  /** whose Fathom this teammate reads (v172): their own, or the team key */
+  via: '' | 'own' | 'team'
+  /** whether a team key is set */
+  team: boolean
   error: { message: string; code: string } | null
   calls: FtCall[]
   next: string | null
@@ -115,7 +119,7 @@ export async function callLeads(): Promise<CallLead[]> {
 
 export async function loadCalls(): Promise<CallsData> {
   const base: CallsData = {
-    connected: false, hint: '', updatedBy: '', updatedAt: '', error: null, calls: [], next: null, meta: {}, outputs: {}, auto: true, types: [], names: {},
+    connected: false, hint: '', updatedBy: '', updatedAt: '', via: '', team: false, error: null, calls: [], next: null, meta: {}, outputs: {}, auto: true, types: [], names: {},
     teamFolders: [], leads: [], filing: { leads: [], contacts: [], folders: [] },
   }
   let st
@@ -124,13 +128,13 @@ export async function loadCalls(): Promise<CallsData> {
   } catch (e) {
     return { ...base, error: errOf(e) }
   }
-  if (!st.connected) return { ...base, hint: st.hint }
+  if (!st.connected) return { ...base, hint: st.hint, team: st.team }
   let list
   try {
     list = await ftList()
   } catch (e) {
     // the key no longer works (bad_key), or the list failed: the page offers the key again
-    return { ...base, hint: st.hint, error: errOf(e) }
+    return { ...base, hint: st.hint, via: st.via, team: st.team, error: errOf(e) }
   }
   const [rows, leads, contacts] = await Promise.all([
     readCallRows(),
@@ -142,6 +146,8 @@ export async function loadCalls(): Promise<CallsData> {
     ...base,
     connected: true,
     hint: st.hint,
+    via: st.via,
+    team: st.team,
     updatedBy: st.updatedBy,
     updatedAt: st.updatedAt,
     calls: list.items,

@@ -31,6 +31,9 @@
 // notion-oauth (start, status, disconnect) answers as Integrations · Notion Connect would (Connect with Notion): not
 // connected until a suite says so; while connected, notion-proxy answers from the teammate's own databases (`dbs`), and
 // `reconnect` makes its next answer the one for a connection that stopped working. GET/POST /__notionOwn.
+// fathom-oauth (start, status, disconnect) answers as Integrations · Fathom Connect would (Connect with Fathom): not
+// connected until a suite says so; while connected, fathom-proxy reads as the teammate's own Fathom (status via 'own',
+// team says whether a team key is set). GET/POST /__fathomOwn.
 import http from 'node:http'
 import crypto from 'node:crypto'
 import { createRest } from './rest.mjs'
@@ -106,6 +109,8 @@ const NOTION_OWN = () => ({
   disconnects: 0,
 })
 let notionOwn = NOTION_OWN()
+const FATHOM_OWN = () => ({ connected: false, name: 'Pat QA', since: 1796000000000, setUp: true, off: false, starts: [], disconnects: 0 })
+let fathomOwn = FATHOM_OWN()
 const refresh = new Map() // refresh token -> email
 // Storage: path -> {type, body (Buffer)}, lead-files in `store`, the ads' pictures (creatives) in `creatives`, the
 // example files and template documents (guide-files) in `guides`; signed upload tokens -> bucket and path
@@ -247,6 +252,7 @@ http
         asana = ASANA()
         asanaOwn = ASANA_OWN()
         notionOwn = NOTION_OWN()
+        fathomOwn = FATHOM_OWN()
         store = new Map()
         signed = new Map()
         creatives = new Map()
@@ -276,6 +282,10 @@ http
       if (url.pathname === '/__notion') {
         if (req.method === 'POST') { notion = { ...notion, ...body }; return send(res, 200, { ok: true }) }
         return send(res, 200, notion)
+      }
+      if (url.pathname === '/__fathomOwn') {
+        if (req.method === 'POST') { fathomOwn = { ...fathomOwn, ...body }; return send(res, 200, { ok: true }) }
+        return send(res, 200, fathomOwn)
       }
       if (url.pathname === '/__notionOwn') {
         if (req.method === 'POST') { notionOwn = { ...notionOwn, ...body }; return send(res, 200, { ok: true }) }
@@ -369,7 +379,10 @@ http
         }
         if (name === 'fathom-proxy') {
           const off = { ok: false, code: 'not_connected', message: 'Fathom is not connected. Paste a Fathom API key to connect it.' }
-          if (body.action === 'status') return send(res, 200, fathom.connected ? { ok: true, ...fathom } : { ok: true, connected: false })
+          if (body.action === 'status') {
+            if (fathomOwn.connected) return send(res, 200, { ok: true, ...(fathom.connected ? fathom : {}), connected: true, via: 'own', team: !!fathom.connected })
+            return send(res, 200, fathom.connected ? { ok: true, ...fathom, via: 'team', team: true } : { ok: true, connected: false })
+          }
           if (body.action === 'connect') {
             const key = String(body.key || '')
             if (key.startsWith('bad')) return send(res, 200, { ok: false, code: 'bad_key', message: 'Fathom did not accept that key.' })
@@ -380,7 +393,7 @@ http
             fathom = { connected: false }
             return send(res, 200, { ok: true, connected: false })
           }
-          if (!fathom.connected) return send(res, 200, off)
+          if (!fathom.connected && !fathomOwn.connected) return send(res, 200, off)
           if (body.action === 'list') {
             if (body.cursor === 'page2') return send(res, 200, { ok: true, items: fathom.older ?? fathomOlderCalls(), next_cursor: null })
             // a test can give its own first page ({connected: true, items}), dated from now
@@ -416,6 +429,19 @@ http
             return send(res, 200, { results: [{ object: 'page', id: 'page-' + notion.added.length }] })
           }
           return send(res, 200, { object: 'error', message: 'stub: unknown action' })
+        }
+        // Integrations · Fathom Connect: the teammate's own Fathom (start gives Fathom's sign-in; the proxy uses the login)
+        if (name === 'fathom-oauth') {
+          if (fathomOwn.off) return send(res, 404, { code: 404, message: 'The requested webhook is not registered.' })
+          const a = String(body.action || '')
+          if (a === 'start') {
+            fathomOwn.starts.push(String(body.return_to || ''))
+            if (!fathomOwn.setUp) return send(res, 200, { ok: false, code: 'not_set_up', message: 'Connect with Fathom is not set up yet.' })
+            return send(res, 200, { ok: true, url: 'https://fathom.video/external/v1/oauth2/authorize?client_id=qa&response_type=code&scope=public_api&state=qa' })
+          }
+          if (a === 'status') return send(res, 200, { ok: true, set_up: fathomOwn.setUp, connected: fathomOwn.connected, name: fathomOwn.connected ? fathomOwn.name : '', since: fathomOwn.connected ? fathomOwn.since : 0 })
+          if (a === 'disconnect') { fathomOwn.disconnects++; fathomOwn.connected = false; return send(res, 200, { ok: true, connected: false }) }
+          return send(res, 200, { ok: false, code: 'bad_request', message: 'Unknown action.' })
         }
         // Integrations · Notion Connect: the teammate's own Notion (start gives Notion's sign-in; the proxy uses the login)
         if (name === 'notion-oauth') {
