@@ -90,13 +90,13 @@ export function CallsView({ data }: { data: CallsData }) {
   const calls = useMemo(() => {
     const seen = new Set<string>()
     const out: FtCall[] = []
-    for (const c of [...data.calls, ...older]) {
+    for (const c of [...data.calls, ...older, ...data.huddles]) {
       if (seen.has(c.id)) continue
       seen.add(c.id)
       out.push(c)
     }
     return out.sort((a, b) => b.start.localeCompare(a.start))
-  }, [data.calls, older])
+  }, [data.calls, older, data.huddles])
   const next = cursor === undefined ? data.next : cursor
 
   const rows = useMemo(

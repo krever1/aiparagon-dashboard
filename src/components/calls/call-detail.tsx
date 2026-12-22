@@ -8,7 +8,7 @@ import { Ago, LocalCallWhen, usDateText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
 import type { CallLead } from '@/lib/catalyst/calls-load'
 import {
-  type CallRow, type FtLine, crmBody, crmEmails, fathomLink, ftGuests, guestsOf, isFathomUrl, isOutside, minutesOf, peopleOf, shareToken, slackText,
+  type CallRow, type FtLine, crmBody, crmEmails, fathomLink, ftGuests, guestsOf, isFathomUrl, isHuddle, isOutside, minutesOf, peopleOf, shareToken, slackText,
   suggestedName, typeLabel, withLine,
 } from '@/lib/catalyst/calls'
 import { leadHref } from '@/lib/catalyst/view'
@@ -295,7 +295,11 @@ export function CallDetail({
   const people = peopleOf(c, m)
   const fg = ftGuests(c)
   const mins = minutesOf(c)
-  const link = fathomLink(c)
+  // a Slack huddle (Meetings · Slack Huddles): Slack AI's notes, no Fathom recording, video or transcript
+  const huddle = isHuddle(c.id)
+  const link = huddle ? '' : fathomLink(c)
+  const segs: Seg[] = huddle ? ['summary', 'post', 'people'] : SEGS
+  const tab: Seg = segs.includes(seg) ? seg : 'summary'
   const [newType, setNewType] = useState(false)
   const [typeBusy, setTypeBusy] = useState(false)
   const [crmBusy, setCrmBusy] = useState(false)
@@ -304,8 +308,8 @@ export function CallDetail({
   const zone = useTz()
 
   useEffect(() => {
-    if (seg === 'transcript' && !transcript) void loadTranscript(c.id)
-  }, [seg, transcript, c.id, loadTranscript])
+    if (seg === 'transcript' && !transcript && !huddle) void loadTranscript(c.id)
+  }, [seg, transcript, c.id, loadTranscript, huddle])
 
   const saveType = async (v: string) => {
     setTypeBusy(true)
@@ -371,7 +375,7 @@ export function CallDetail({
   ].filter(Boolean)
   const synced = !!(m?.crm_synced_at && m.crm_result?.ok)
   const segLabel: Record<Seg, string> = {
-    summary: 'Summary',
+    summary: huddle ? 'Huddle notes' : 'Summary',
     post: writing ? 'Post-call …' : o?.status === 'done' ? 'Post-call ✓' : 'Post-call',
     transcript: 'Transcript',
     actions: 'Fathom actions' + (c.actions.length ? ` (${c.actions.length})` : ''),
@@ -402,6 +406,7 @@ export function CallDetail({
       <p className="mt-1 text-[13.5px] text-ink-3">
         <LocalCallWhen iso={c.start} />
         {mins ? ` · ${mins} min` : ''}
+        {huddle ? ' · Slack huddle' : ''}
         {c.recordedBy?.name ? ` · recorded by ${c.recordedBy.name}` : ''}
         {fg.length ? ` · ${fg.length} guest${fg.length === 1 ? '' : 's'}` : ''}
       </p>
@@ -444,9 +449,11 @@ export function CallDetail({
           <button type="button" className={ghost} onClick={onEdit}>
             {chips.length || m?.description ? '✎ Edit details' : '✎ Add details'}
           </button>
-          <button type="button" className={ghost} disabled={crmBusy} onClick={sync}>
-            {crmBusy ? 'Syncing…' : synced ? 'Sync to HubSpot again' : 'Sync to HubSpot'}
-          </button>
+          {huddle ? null : (
+            <button type="button" className={ghost} disabled={crmBusy} onClick={sync}>
+              {crmBusy ? 'Syncing…' : synced ? 'Sync to HubSpot again' : 'Sync to HubSpot'}
+            </button>
+          )}
           {m?.crm_result ? (
             m.crm_result.ok ? (
               <span className="text-[13px] text-good">
@@ -470,22 +477,38 @@ export function CallDetail({
         ) : null}
       </div>
 
-      <div className="mt-4">
-        <Player key={c.id} row={row} access={access} onCheck={onCheckAccess} />
-      </div>
+      {huddle ? (
+        <p className="mt-4 rounded-md border border-line bg-sunk/60 p-3.5 text-[13.5px] text-ink-2" data-testid="huddle-note">
+          A Slack huddle. Its notes and action items come from the huddle notes Slack AI wrote; the recording and transcript stay in Slack.
+        </p>
+      ) : (
+        <div className="mt-4">
+          <Player key={c.id} row={row} access={access} onCheck={onCheckAccess} />
+        </div>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <Link href={'/content-transformation?' + new URLSearchParams({ call: c.id, title: row.title, ...(link ? { link } : {}) })} className={primaryCls} title="Pulls this call’s transcript into New draft on Content Transformation as the source">
-          ✎ Use as content source
-        </Link>
+        {huddle ? (
+          c.url ? (
+            <a href={c.url} target="_blank" rel="noopener noreferrer" className={primaryCls}>
+              Open the notes in Slack ↗
+            </a>
+          ) : null
+        ) : (
+          <Link href={'/content-transformation?' + new URLSearchParams({ call: c.id, title: row.title, ...(link ? { link } : {}) })} className={primaryCls} title="Pulls this call’s transcript into New draft on Content Transformation as the source">
+            ✎ Use as content source
+          </Link>
+        )}
         {link ? (
           <a href={link} target="_blank" rel="noopener noreferrer" className={ghost}>
             Open in Fathom ↗
           </a>
         ) : null}
-        <button type="button" className={ghost} onClick={copyTranscript}>
-          {copyLabel}
-        </button>
+        {huddle ? null : (
+          <button type="button" className={ghost} onClick={copyTranscript}>
+            {copyLabel}
+          </button>
+        )}
         {folderLead ? (
           <Link href={leadHref(folderLead.id, 'files') + '&ws=calls'} className={ghost} title="The client’s folder, with all their calls and files">
             <FolderOpen size={15} aria-hidden="true" />
@@ -500,29 +523,29 @@ export function CallDetail({
       </div>
 
       <div role="tablist" aria-label="About this call" className="mt-4 flex flex-wrap gap-1 border-b border-line">
-        {SEGS.map((s) => (
+        {segs.map((s) => (
           <button
             key={s}
             type="button"
             role="tab"
-            aria-selected={seg === s}
+            aria-selected={tab === s}
             onClick={() => setSeg(s)}
-            className={`-mb-px border-b-2 px-3 py-2 text-[14px] font-semibold ${seg === s ? 'border-accent text-ink' : 'border-transparent text-ink-3 hover:text-ink'}`}
+            className={`-mb-px border-b-2 px-3 py-2 text-[14px] font-semibold ${tab === s ? 'border-accent text-ink' : 'border-transparent text-ink-3 hover:text-ink'}`}
           >
             {segLabel[s]}
           </button>
         ))}
       </div>
-      <div className="pt-4" role="tabpanel" aria-label={segLabel[seg]}>
-        {seg === 'summary' ? (
+      <div className="pt-4" role="tabpanel" aria-label={segLabel[tab]}>
+        {tab === 'summary' ? (
           c.summary ? (
             <MiniMd text={c.summary} />
           ) : (
-            <p className="text-[14px] text-ink-3">Fathom has no summary for this call.</p>
+            <p className="text-[14px] text-ink-3">{huddle ? 'Slack has no notes for this huddle.' : 'Fathom has no summary for this call.'}</p>
           )
-        ) : seg === 'transcript' ? (
+        ) : tab === 'transcript' ? (
           <TranscriptView t={transcript} />
-        ) : seg === 'actions' ? (
+        ) : tab === 'actions' ? (
           c.actions.length ? (
             <ul className="space-y-2">
               {c.actions.map((a, i) => (
@@ -553,7 +576,7 @@ export function CallDetail({
           ) : (
             <p className="text-[14px] text-ink-3">No action items on this call.</p>
           )
-        ) : seg === 'people' ? (
+        ) : tab === 'people' ? (
           c.recordedBy || fg.length ? (
             <ul className="space-y-2">
               {[...(c.recordedBy ? [{ name: c.recordedBy.name, email: c.recordedBy.email, role: 'Recorded the call' }] : []), ...fg.map((g) => ({ name: g.name, email: g.email, role: g.external ? 'Guest from outside' : 'Teammate' }))].map(
