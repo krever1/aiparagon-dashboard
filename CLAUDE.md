@@ -156,6 +156,13 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   team’s key. The window and the wait are a shared component now (`src/components/ui/own-connect.tsx`: `OwnConnect`,
   `useOwnReturn`, `ownErrors`), so Calendly is a config of its own. Not live until the n8n side is published and the Fathom
   OAuth app's client id and secret are in n8n (`dashboard_integrations`, key fathom_oauth_app).
+- Slack huddles on Calls (Dec 22, branch `nx/slack-huddles`; Kser: huddles synced to the dashboard): n8n's Meetings ·
+  Slack Huddles saves each huddle Slack AI took notes for as post-call actions (call_outputs, call id `slack:<file id>`,
+  source slack_huddle, the notes in `deliverable` with `url`, the notes in Slack, and `attendees`). Calls lists them with
+  the Fathom calls (`huddleCalls` in `calls.ts`, `CallsData.huddles`), filed under AI Paragon (internal): the tabs Huddle
+  notes, Post-call and People, Open the notes in Slack, and no video, transcript, Use as content source, HubSpot sync,
+  Write again or Auto for new calls (nothing on a huddle asks Fathom). Tasks, Today and Updates show and open them as
+  calls. Tests: `huddles.spec.ts`.
 - Next: Calendly (per teammate), then HubSpot and Slack (once for the team), each on both dashboards. Then Content
   Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
@@ -186,6 +193,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Touchpoint | Connect with Asana (each teammate's own Asana, signed in once, on any computer) | here (v167, in production) |
 | Touchpoint | Connect with Notion in the Send to Notion window (each teammate's own Notion, the pages they pick) | here (v168, not released) |
 | Touchpoint | Today: a new contact on a call; Approvals: feedback notes | here (feedback round 2, in production) |
+| Catalyst | Calls: Slack huddles (Slack AI's notes and action items, as calls) | here (Slack huddles, not released) |
 | Catalyst | Calls: Connect with Fathom (each teammate's own Fathom; the team's key as the fallback) | here (v172, not released) |
 | Shell | Continue with Google on the sign-in page; the sign-in form password managers can read | here (Google sign-in, not released) |
 | Shell | Back in the top bar | here (feedback round 1, in production) |

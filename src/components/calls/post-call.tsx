@@ -5,7 +5,7 @@ import { setAutoActions, tickTask } from '@/app/(app)/calls/actions'
 import { Dialog } from '@/components/ui/dialog'
 import { Ago, dueText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
-import { type CallRow, type Task, deliverableOf, guestsOf, tasksText, typeLabel } from '@/lib/catalyst/calls'
+import { type CallRow, type Task, deliverableOf, guestsOf, isHuddle, tasksText, typeLabel } from '@/lib/catalyst/calls'
 import { SlackShare, TypeOptions } from './call-dialogs'
 import { useTypeNames } from './names'
 import { MiniMd } from './mini-md'
@@ -74,6 +74,8 @@ export function PostCall({
   const [ticks, setTicks] = useState<Record<string, boolean>>({})
   const [autoOn, setAutoOn] = useState(auto)
   const deliv = deliverableOf(row.type)
+  // a Slack huddle's actions come from Slack AI's notes (Meetings · Slack Huddles): nothing to write again from Fathom
+  const huddle = isHuddle(row.call.id)
 
   const start = async (r: WriteRequest) => {
     setBusy(true)
@@ -131,13 +133,17 @@ export function PostCall({
         <div className="min-w-[240px] flex-1">
           <h3 className="text-[15px] font-semibold text-ink">Meeting intelligence · post-call actions</h3>
           <p className="mt-0.5 text-[13.5px] leading-snug text-ink-2">
-            A summary, next steps, the {deliv} and a follow-up email, written from this call. They stay here, and can go to Slack or HubSpot.
+            {huddle
+              ? 'The huddle’s summary points and action items, from the notes Slack AI wrote. Ticks stay here, and they can go to Slack.'
+              : `A summary, next steps, the ${deliv} and a follow-up email, written from this call. They stay here, and can go to Slack or HubSpot.`}
           </p>
         </div>
-        <label className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-ink-2" title="When on, every new recorded call gets its actions within the hour">
-          <input type="checkbox" checked={autoOn} onChange={(e) => toggleAuto(e.target.checked)} />
-          Auto for new calls
-        </label>
+        {huddle ? null : (
+          <label className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-ink-2" title="When on, every new recorded call gets its actions within the hour">
+            <input type="checkbox" checked={autoOn} onChange={(e) => toggleAuto(e.target.checked)} />
+            Auto for new calls
+          </label>
+        )}
       </div>
 
       {writing ? (
@@ -162,16 +168,19 @@ export function PostCall({
           <div className="flex flex-wrap items-center gap-2">
             {row.type ? <span data-tone={callTypeTone(row.type)} className={`rounded-full px-2.5 py-1 text-[12.5px] font-semibold ${TONE[callTypeTone(row.type)]}`}>{typeLabel(row.type, names)}</span> : null}
             <span className="text-[13.5px] text-ink-2">
-              Written <Ago iso={o.created_at} />
-              {o.source === 'auto' ? ' automatically' : o.created_by ? ' by ' + o.created_by.split('@')[0] : ''}
+              {huddle ? 'From Slack AI’s huddle notes, read ' : 'Written '}
+              <Ago iso={o.created_at} />
+              {huddle ? '' : o.source === 'auto' ? ' automatically' : o.created_by ? ' by ' + o.created_by.split('@')[0] : ''}
             </span>
             <span className="ml-auto flex flex-wrap gap-2">
               <button type="button" className={ghost} onClick={() => setSlack(true)}>
                 Share to Slack
               </button>
-              <button type="button" className={ghost} onClick={() => setAgain(true)}>
-                ↻ Write again
-              </button>
+              {huddle ? null : (
+                <button type="button" className={ghost} onClick={() => setAgain(true)}>
+                  ↻ Write again
+                </button>
+              )}
             </span>
           </div>
           {o.slack_posted_at ? (
@@ -224,7 +233,7 @@ export function PostCall({
             )}
           </section>
 
-          {o.deliverable ? (
+          {o.deliverable && !huddle ? (
             <section className={card} aria-label={o.deliverable.title || 'Deliverable'}>
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <h4 className="text-[14px] font-semibold text-ink">{o.deliverable.title || 'Deliverable'}</h4>

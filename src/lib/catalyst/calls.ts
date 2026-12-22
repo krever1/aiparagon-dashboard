@@ -108,7 +108,8 @@ export type CallOutput = {
   error: string
   summary: string[]
   tasks: Task[]
-  deliverable: { title: string; markdown: string } | null
+  /** a Slack huddle's (Meetings · Slack Huddles) also has its notes' link in Slack and who was on it */
+  deliverable: { title: string; markdown: string; url?: string; attendees?: string[] } | null
   follow_up: { subject: string; body: string } | null
   slack_posted_at: string
   source: string
@@ -140,6 +141,36 @@ const obj = (v: unknown): Record<string, unknown> | null => {
   const p = parsed(v)
   return p && typeof p === 'object' && !Array.isArray(p) ? (p as Record<string, unknown>) : null
 }
+
+/** A Slack huddle the dashboard read from Slack AI's huddle notes (n8n Meetings · Slack Huddles): its "call id" is
+ * slack:<the notes' file id>, and it has no Fathom recording. */
+export const isHuddle = (id: string) => id.startsWith('slack:')
+
+/** A huddle as a call on Calls: its notes for the summary, the people on it, and its notes in Slack for the link. */
+export function huddleCall(o: CallOutput): FtCall {
+  const d = o.deliverable
+  return {
+    id: o.call_id,
+    title: o.call_title || 'Slack huddle',
+    start: o.call_start || o.created_at,
+    end: '',
+    shareUrl: '',
+    url: d?.url ?? '',
+    recordedBy: null,
+    invitees: (d?.attendees ?? []).map((name) => ({ name, email: '', external: false })),
+    summary: d?.markdown ?? '',
+    actions: [],
+    sharedWith: '',
+    external: false,
+  }
+}
+
+/** The huddles among the post-call actions read: written ones only, newest first. */
+export const huddleCalls = (outputs: Record<string, CallOutput>): FtCall[] =>
+  Object.values(outputs)
+    .filter((o) => isHuddle(o.call_id) && o.status === 'done')
+    .map(huddleCall)
+    .sort((a, b) => b.start.localeCompare(a.start))
 
 export function normMeta(r: Record<string, unknown>): CallMeta {
   const crm = obj(r.crm_result)
@@ -191,7 +222,14 @@ export function normOutput(r: Record<string, unknown>): CallOutput {
         ...(o.done_at ? { done_at: str(o.done_at) } : {}),
       }
     }),
-    deliverable: d ? { title: str(d.title), markdown: str(d.markdown) } : null,
+    deliverable: d
+      ? {
+          title: str(d.title),
+          markdown: str(d.markdown),
+          ...(/^https:\/\/[a-z0-9-]+\.slack\.com\/\S+$/i.test(str(d.url)) ? { url: str(d.url) } : {}),
+          ...(Array.isArray(parsed(d.attendees)) ? { attendees: arr(d.attendees).map(str).filter(Boolean).slice(0, 20) } : {}),
+        }
+      : null,
     follow_up: f ? { subject: str(f.subject), body: str(f.body) } : null,
     slack_posted_at: str(r.slack_posted_at),
     source: str(r.source),

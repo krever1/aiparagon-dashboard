@@ -1,6 +1,6 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
-import { type CallMeta, type CallOutput, type FileContact, type FilingCtx, type FtCall, type TypeNames, cleanNames, customTypes, knownFolders, normMeta, normOutput } from './calls'
+import { type CallMeta, type CallOutput, type FileContact, type FilingCtx, type FtCall, type TypeNames, cleanNames, customTypes, huddleCalls, knownFolders, normMeta, normOutput } from './calls'
 import { FathomError, ftList, ftStatus } from './fathom'
 import { buildLeads } from './leads'
 import { readCatalyst, toView } from './load'
@@ -31,6 +31,8 @@ export type CallsData = {
   team: boolean
   error: { message: string; code: string } | null
   calls: FtCall[]
+  /** Slack huddles (Meetings · Slack Huddles), listed with the calls */
+  huddles: FtCall[]
   next: string | null
   meta: Record<string, CallMeta>
   outputs: Record<string, CallOutput>
@@ -119,7 +121,7 @@ export async function callLeads(): Promise<CallLead[]> {
 
 export async function loadCalls(): Promise<CallsData> {
   const base: CallsData = {
-    connected: false, hint: '', updatedBy: '', updatedAt: '', via: '', team: false, error: null, calls: [], next: null, meta: {}, outputs: {}, auto: true, types: [], names: {},
+    connected: false, hint: '', updatedBy: '', updatedAt: '', via: '', team: false, error: null, calls: [], huddles: [], next: null, meta: {}, outputs: {}, auto: true, types: [], names: {},
     teamFolders: [], leads: [], filing: { leads: [], contacts: [], folders: [] },
   }
   let st
@@ -151,6 +153,7 @@ export async function loadCalls(): Promise<CallsData> {
     updatedBy: st.updatedBy,
     updatedAt: st.updatedAt,
     calls: list.items,
+    huddles: huddleCalls(rows.outputs),
     next: list.next,
     meta: rows.meta,
     outputs: rows.outputs,
