@@ -109,7 +109,10 @@ test('your own Fathom with no team key: Calls reads it; the window lets you disc
 
 test('back from Fathom in the same tab: a toast, and the address cleaned', async ({ page }) => {
   await own({ connected: true })
-  await signIn(page, '/calls?ap_oauth=fathom&ok=1')
+  // signed in first, as on a real return: the app cleans the address as it loads, so
+  // waiting for it with the query still on raced the cleanup (CI, Dec 25)
+  await signIn(page, '/calls')
+  await page.goto('/calls?ap_oauth=fathom&ok=1')
   await expect(toasts(page)).toContainText('Fathom connected as Pat QA.')
   await expect(page).toHaveURL(/\/calls$/)
 })

@@ -178,7 +178,7 @@ export function ProposalCard({ lead, data, asks }: { lead: LeadView; data: Propo
           <p className="text-[13.5px] text-ink-2">It takes a few minutes and shows here when it is ready. Nothing goes to the client: you review it first.</p>
         </div>
       ) : null}
-      {v && open ? <ProposalDocument view={v} /> : null}
+      {v && open ? <ProposalDocument view={v} lead={{ id: lead.id, name: lead.name, email: lead.email }} /> : null}
       {ask ? <ProposalQuestion lead={lead} onClose={() => setAsk(false)} /> : null}
     </div>
   )

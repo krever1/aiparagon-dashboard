@@ -163,6 +163,19 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   notes, Post-call and People, Open the notes in Slack, and no video, transcript, Use as content source, HubSpot sync,
   Write again or Auto for new calls (nothing on a huddle asks Fathom). Tasks, Today and Updates show and open them as
   calls. Tests: `huddles.spec.ts`.
+- Send for signature with DocuSign (Dec 25, branch `nx/docusign`; the current dashboard's v177; Kser: secure document
+  signing in both dashboards, DocuSign, the team's own account): on a lead's uploaded file or transcript (the client
+  workspace's preview, its foot) and on the client proposal (its toolbar, not while editing). Who signs (the lead first,
+  + Add a signer, up to 10, in order or not), subject and message, then DocuSign's own window (the sender view) to place
+  the fields and press Send; the page watches every 4 seconds until it goes out. Where each envelope stands shows on the
+  preview and under the proposal's toolbar (Draft, Out for signature, Opened by a signer, Signed, Declined, Canceled).
+  When everyone has signed, the signed copy (with DocuSign's certificate) is filed in the lead's files, " - signed.pdf",
+  source docusign, note "Signed with DocuSign on <day>", and to HubSpot like any upload, once (n8n's claim decides which
+  browser of either app files it). This app has no Integrations page yet, so the team's one DocuSign login is made from
+  the Send window (Connect with DocuSign, the shared `OwnConnect`); it is the same login the current dashboard's
+  Integrations card makes. Uses the current dashboard's two n8n workflows, Integrations · DocuSign Connect and Dashboard ·
+  DocuSign, unchanged; both are inactive until the DocuSign app's keys are in n8n and Kser OKs it. Not checked against
+  real DocuSign. See Catalyst.
 - Next: Calendly (per teammate), then HubSpot and Slack (once for the team), each on both dashboards. Then Content
   Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
@@ -195,6 +208,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Touchpoint | Today: a new contact on a call; Approvals: feedback notes | here (feedback round 2, in production) |
 | Catalyst | Calls: Slack huddles (Slack AI's notes and action items, as calls) | here (Slack huddles, not released) |
 | Catalyst | Calls: Connect with Fathom (each teammate's own Fathom; the team's key as the fallback) | here (v172, not released) |
+| Catalyst | Send for signature with DocuSign on a lead's files and the client proposal; signed copies filed with the lead | here (v177, not released) |
 | Shell | Continue with Google on the sign-in page; the sign-in form password managers can read | here (Google sign-in, not released) |
 | Shell | Back in the top bar | here (feedback round 1, in production) |
 | Shell | Back in gold, "Back to <page>" from 1640px wide; dates the US way across the app | here (v155, in production) |
@@ -666,6 +680,23 @@ signed-in teammate's token, as the current dashboard's do.
   Calls; File it on a call with no lead opens the client question in the current dashboard, but here File it is only on
   a lead's own Calls tab, where the lead is known, so that case does not come up (the question opens from Today's card);
   a call's live HubSpot read is the tab's own box above the synced copy (the old one was added into the section).
+- Send for signature (v177; `src/lib/catalyst/docusign.ts` pure rules, `src/app/(app)/lead-pipeline/docusign-actions.ts`,
+  `src/components/catalyst/docusign.tsx` and `docusign-store.ts`): `dsOauth` (start, status, disconnect) and `dsStatus`
+  ask Integrations · DocuSign Connect (`docusign-oauth`); `dsList`, `dsSync`, `dsVoid`, `dsSendFile`, `dsSendProposal`
+  and `dsFile` ask Dashboard · DocuSign (`docusign`: send, list, sync, void, signed, filed). A file is read on the server
+  from the lead files' storage (only a lead-files public address, the row's lead the page's lead, 10 MB at most), so it
+  never passes through the browser; the proposal goes as the web page the browser draws (`proposalHtml` in
+  proposal-doc.tsx: the document as drawn, with only the style rules it uses, under 900,000 characters for the Server
+  Action). DocuSign's window is opened before anything awaits (a pop-up opened after an await is blocked), then sent to
+  the sender view (only a docusign.net or docusign.com address); tests hand in `window.__apDsPop`. The list is read at
+  most every 20 seconds and shared (`useDsRows`); reading it files any signed copy not filed yet (`dsFile`, which reads
+  the list itself, uploads through a signed upload address as the teammate, saves the lead_files row, sends the HubSpot
+  copy after, and tells n8n it is filed), then the shell reads the page again (`ap:ds-filed`). `DocuSignTick` (in the
+  shell) checks 4 seconds after a page opens and every 5 minutes while visible, only in a browser that has read the list
+  once (localStorage `ap.next.ds.on`; dropped when Dashboard · DocuSign answers 404, and the list is then not asked for
+  10 minutes), and takes `?ap_oauth=docusign` out of the address after a same-tab sign-in. Changed on purpose: no
+  Integrations card (no Integrations page here; Connect with DocuSign is in the Send window, and the list with Cancel
+  stays on the current dashboard's Integrations card); the status line shows on a file's preview and the proposal only.
 - Connect with Fathom (v172; `fathom-connect.tsx`, `fathom-oauth-actions.ts`, `own-connect.tsx`): `ftStatus` reads the
   proxy's `via` ('own' or 'team') and `team` (whether a team key is set; true when the proxy says nothing and a key hint
   exists), and CallsData carries both. The banner and the Fathom window follow them (see Where it stands). Back in the
@@ -2098,7 +2129,10 @@ signed-in teammate's token, as the current dashboard's do.
   `call-name.spec.ts` v157's rename in place and Open client folder; `proposal.spec.ts` the client proposal;
   `lead-docs.spec.ts` What should change? and the meeting prep charts; `workspace.spec.ts` a lead's Files tab as the
   client workspace (an upload, a pasted transcript read by a run, star, folders, move, edit, a call filed by a move,
-  delete, a lead whose email has capitals); `ws-send.spec.ts` its Select and Send to Notion (the bar, a send, a stop
+  delete, a lead whose email has capitals); `docusign-logic.spec.ts` (without a browser) and `docusign.spec.ts` Send for
+  signature (Connect with DocuSign from the window, a file and the proposal sent, the watch, the signed copy filed once
+  and to HubSpot, the workflow off, not set up, a blocked window, a file outside the lead files' storage, a phone; the
+  stub's `docusign-oauth`, `docusign` and `/__ds`, and `/__storage {put}`); `ws-send.spec.ts` its Select and Send to Notion (the bar, a send, a stop
   and Send the rest, nothing shared, the saved `catalyst_ws` shape with another lead and an Asana entry kept, the chips,
   a phone); `ws-preview-logic.spec.ts` (without a browser) and `ws-preview.spec.ts` its preview panel, change log, "/" and folder suggestions (made-up Fathom calls, files
   and post-call actions for Pat; a filing stopped halfway with `__refuse`); `setup-logic.spec.ts` (without a browser) and `stages.spec.ts` Meeting Types

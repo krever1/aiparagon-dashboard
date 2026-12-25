@@ -8,6 +8,7 @@ import { Toaster } from '@/components/ui/toast'
 import { AsanaReturn } from '@/components/tasks/asana-return'
 import { NotionReturn } from '@/components/tasks/notion-return'
 import { FathomReturn } from '@/components/calls/fathom-connect'
+import { DocuSignTick } from '@/components/catalyst/docusign'
 import { pageForPath, productOf } from '@/lib/nav'
 import { previousPlace, recordPlace, subscribePlaces, takeBack } from './back-store'
 import { FeedbackButton, FeedbackLayer } from './feedback'
@@ -129,6 +130,7 @@ export function AppShell({ userCard, railUser, live, children }: { userCard: Rea
         <AsanaReturn />
         <NotionReturn />
         <FathomReturn />
+        <DocuSignTick />
         <Suspense fallback={null}>
           <FeedbackLayer />
         </Suspense>

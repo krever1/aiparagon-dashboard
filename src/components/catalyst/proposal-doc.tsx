@@ -13,6 +13,9 @@ import {
 import { ChartFigure } from './chart'
 import { lineOf, toMd } from './proposal-dom'
 import { useTz } from '@/components/ui/time-zone'
+import { dsForProposal } from '@/lib/catalyst/docusign'
+import { DsStatusLine, SendForSignature } from './docusign'
+import { useDsRows } from './docusign-store'
 
 const btn = 'inline-flex items-center gap-1.5 rounded-sm border border-line bg-panel px-3 py-1.5 text-[13.5px] font-semibold text-ink hover:border-line-2'
 const primary =
@@ -255,7 +258,7 @@ export function printProposal(view: ProposalView) {
  * markdown and the server applies them to the saved document. The document is drawn once and left alone while it is
  * edited (React never redraws text a teammate is changing); Cancel or a save draws it afresh.
  */
-export function ProposalDocument({ view }: { view: ProposalView }) {
+export function ProposalDocument({ view, lead }: { view: ProposalView; lead?: { id: string; name: string; email: string } }) {
   const [busy, setBusy] = useState(false)
   const [gen, setGen] = useState(0)
   // a new version (a save, a teammate's save, a new proposal) draws the document afresh and ends editing
@@ -266,6 +269,9 @@ export function ProposalDocument({ view }: { view: ProposalView }) {
   const zone = useTz()
   useBrandFonts(view.brand)
   const pages = useMemo(() => <ProposalPages key={docKey} view={view} />, [view, docKey])
+  // v177: what was sent to DocuSign from this lead's proposal, newest first
+  const dsRows = useDsRows()
+  const dsMine = lead ? dsForProposal(dsRows, lead.email).slice(0, 1) : []
 
   const editedNote = view.edited
     ? `Edited ${dateText(view.edited.at, zone)} by ${view.edited.by.split('@')[0]}. Save as PDF prints this version.`
@@ -335,11 +341,67 @@ export function ProposalDocument({ view }: { view: ProposalView }) {
             <button type="button" className={btn} onClick={() => printProposal(view)}>
               Save as PDF
             </button>
+            {lead ? (
+              <SendForSignature
+                doc={{
+                  kind: 'proposal',
+                  leadId: lead.id,
+                  leadName: lead.name === lead.email ? view.doc.client || '' : lead.name,
+                  leadEmail: lead.email,
+                  name: ((view.doc.kicker || 'Proposal') + (view.doc.client ? ' - ' + view.doc.client : '')).slice(0, 140),
+                  html: () => proposalHtml(box.current, view),
+                }}
+              />
+            ) : null}
             <span className="text-[13px] text-ink-3">{editedNote}</span>
           </>
         )}
       </div>
+      {lead && !edit ? <DsStatusLine rows={dsMine} filedNote="· signed copy in the lead’s files" /> : null}
       {pages}
     </div>
+  )
+}
+
+/** The page DocuSign gets for the proposal (v177PropHtml): the document as drawn, with only the style rules it uses. */
+function proposalHtml(box: HTMLElement | null, view: ProposalView): string {
+  const doc = box?.querySelector('.prop-doc')
+  if (!doc) return ''
+  const copy = doc.cloneNode(true) as HTMLElement
+  copy.classList.remove('edit')
+  copy.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'))
+  const css: string[] = []
+  const uses = (sel: string) => {
+    if (/(^|,)\s*(:root|:host|html|body|\*)/.test(sel)) return true
+    try {
+      return doc.matches(sel) || !!doc.querySelector(sel)
+    } catch {
+      return false
+    }
+  }
+  const walk = (rules: CSSRuleList) => {
+    for (const r of Array.from(rules)) {
+      if (r instanceof CSSStyleRule) {
+        if (uses(r.selectorText)) css.push(r.cssText)
+      } else if (typeof CSSPropertyRule !== 'undefined' && r instanceof CSSPropertyRule) css.push(r.cssText)
+      else if ((typeof CSSLayerBlockRule !== 'undefined' && r instanceof CSSLayerBlockRule) || r instanceof CSSSupportsRule) walk((r as CSSGroupingRule).cssRules)
+    }
+  }
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      walk(sheet.cssRules)
+    } catch {
+      // a stylesheet from another address keeps its rules to itself
+    }
+  }
+  const title = (view.doc.kicker || 'Proposal') + (view.doc.client ? ' · ' + view.doc.client : '')
+  const fonts = fontLinks(view.brand)
+    .flatMap((f) => f.urls)
+    .map((u) => `<link rel="stylesheet" href="${escHtml(u)}">`)
+    .join('')
+  return (
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escHtml(title)}</title>${fonts}<style>${css.join('\n')}</style>` +
+    `<style>html,body{margin:0;background:#fff}.prop-doc{background:none;padding:0;gap:0;display:block;border-radius:0}.prop-page{box-shadow:none;border-radius:0;max-width:none;width:auto;padding:.6in .6in}.prop-sec{break-inside:avoid-page}</style>` +
+    `</head><body>${copy.outerHTML}</body></html>`
   )
 }
