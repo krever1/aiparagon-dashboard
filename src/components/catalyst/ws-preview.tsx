@@ -20,6 +20,7 @@ import { type Loaded, loadDocument } from './doc-reader'
 import { Md } from './markdown'
 import { plural } from './bits'
 import { useTz } from '@/components/ui/time-zone'
+import { DsStatusLine, SendForSignature, useDsFile } from './docusign'
 
 // v153: the client workspace's preview panel (a click on an item's name) and the folder suggestions for calls (the
 // Calls view's Review suggestions), as the current dashboard's v153 has them.
@@ -168,6 +169,8 @@ export function WsPreview({
   const up = i.kind === 'upload' || i.kind === 'transcript'
   const fname = folders.find((f) => f.id === i.folder)?.name ?? ''
   const link = firstLink(i)
+  // v177: what was sent to DocuSign from this file
+  const dsRows = useDsFile(up ? i.id : undefined)
   const rel = relatedCall(i, calls)
   const tabOf = i.fm.find((f) => f.tab)?.tab
   const say = (text: string, bad?: boolean) => setMsg({ text, bad })
@@ -555,6 +558,9 @@ export function WsPreview({
           Open in Fathom
         </a>
       ) : null}
+      {up && i.id && link ? (
+        <SendForSignature doc={{ kind: 'file', leadId: data.lead.id, leadName: data.lead.name === data.lead.email ? '' : data.lead.name, leadEmail: data.lead.email, name: i.name, fileId: i.id }} />
+      ) : null}
       <span className="flex-1" />
       {i.kind === 'call' && i.id && i.src !== 'Uploaded' ? (
         <Link className={primary} href={`/calls?call=${encodeURIComponent(i.id)}&seg=post`}>
@@ -575,6 +581,7 @@ export function WsPreview({
   ] as const
   return (
     <Drawer open onClose={onClose} eyebrow={i.kind === 'call' ? 'Call preview' : 'File preview'} title={i.name} meta={head} footer={footer} label="ws-preview">
+      {up && i.id && link ? <DsStatusLine rows={dsRows} filedNote="signed copy filed" /> : null}
       <div role="tablist" aria-label="Preview, details and activity" className="mb-3 flex gap-[18px] border-b border-line">
         {TABS.map(([k, l]) => (
           <button

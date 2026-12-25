@@ -34,6 +34,10 @@
 // fathom-oauth (start, status, disconnect) answers as Integrations · Fathom Connect would (Connect with Fathom): not
 // connected until a suite says so; while connected, fathom-proxy reads as the teammate's own Fathom (status via 'own',
 // team says whether a team key is set). GET/POST /__fathomOwn.
+// docusign-oauth (start, status, disconnect) answers as Integrations · DocuSign Connect would (the team's one DocuSign
+// login), and docusign (send, list, sync, void, signed, filed) as Dashboard · DocuSign would, with its envelopes kept here:
+// GET/POST /__ds (connected, setUp, off, envelopes, sends; POST {set: {envelope_id, ...}} changes one envelope).
+// POST /__storage {put: {path, b64, type}} puts a file in lead-files.
 import http from 'node:http'
 import crypto from 'node:crypto'
 import { createRest } from './rest.mjs'
@@ -109,6 +113,9 @@ const NOTION_OWN = () => ({
   disconnects: 0,
 })
 let notionOwn = NOTION_OWN()
+// Integrations · DocuSign Connect and Dashboard · DocuSign: the team's login and the envelopes sent
+const DS_OWN = () => ({ connected: false, name: 'QA Team DocuSign', user: 'QA Teammate', by: 'qa.teammate@aiparagonconsulting.com', env: 'demo', setUp: true, off: false, listOff: false, noSender: false, starts: [], sends: [], envelopes: [] })
+let ds = DS_OWN()
 const FATHOM_OWN = () => ({ connected: false, name: 'Pat QA', since: 1796000000000, setUp: true, off: false, starts: [], disconnects: 0 })
 let fathomOwn = FATHOM_OWN()
 const refresh = new Map() // refresh token -> email
@@ -253,6 +260,7 @@ http
         asanaOwn = ASANA_OWN()
         notionOwn = NOTION_OWN()
         fathomOwn = FATHOM_OWN()
+        ds = DS_OWN()
         store = new Map()
         signed = new Map()
         creatives = new Map()
@@ -263,6 +271,10 @@ http
       }
       if (url.pathname === '/__storage') {
         if (req.method === 'POST') {
+          if (body.put) {
+            bucketOf('lead-files').set(String(body.put.path), { type: String(body.put.type || 'application/pdf'), body: Buffer.from(String(body.put.b64 || ''), 'base64') })
+            return send(res, 200, { ok: true })
+          }
           denyStorage = !!body.deny
           return send(res, 200, { ok: true })
         }
@@ -286,6 +298,16 @@ http
       if (url.pathname === '/__fathomOwn') {
         if (req.method === 'POST') { fathomOwn = { ...fathomOwn, ...body }; return send(res, 200, { ok: true }) }
         return send(res, 200, fathomOwn)
+      }
+      if (url.pathname === '/__ds') {
+        if (req.method === 'POST') {
+          if (body.set) {
+            const e = ds.envelopes.find((x) => x.envelope_id === body.set.envelope_id)
+            if (e) Object.assign(e, body.set)
+          } else ds = { ...ds, ...body }
+          return send(res, 200, { ok: true })
+        }
+        return send(res, 200, ds)
       }
       if (url.pathname === '/__notionOwn') {
         if (req.method === 'POST') { notionOwn = { ...notionOwn, ...body }; return send(res, 200, { ok: true }) }
@@ -454,6 +476,49 @@ http
           }
           if (a === 'status') return send(res, 200, { ok: true, set_up: notionOwn.setUp, connected: notionOwn.connected, name: notionOwn.connected ? notionOwn.name : '', since: notionOwn.connected ? notionOwn.since : 0 })
           if (a === 'disconnect') { notionOwn.disconnects++; notionOwn.connected = false; return send(res, 200, { ok: true, connected: false }) }
+          return send(res, 200, { ok: false, code: 'bad_request', message: 'Unknown action.' })
+        }
+        // Integrations · DocuSign Connect: the team's one DocuSign login
+        if (name === 'docusign-oauth') {
+          if (ds.off) return send(res, 404, { code: 404, message: 'The requested webhook is not registered.' })
+          const a = String(body.action || '')
+          if (a === 'start') {
+            ds.starts.push(String(body.return_to || ''))
+            if (!ds.setUp) return send(res, 200, { ok: false, code: 'not_set_up', message: 'Connect with DocuSign is not set up yet.' })
+            return send(res, 200, { ok: true, url: 'https://account-d.docusign.com/oauth/auth?response_type=code&scope=signature%20extended&client_id=qa&state=qa' })
+          }
+          if (a === 'status') {
+            if (!ds.connected) return send(res, 200, { ok: true, set_up: ds.setUp, connected: false, env: 'demo' })
+            return send(res, 200, { ok: true, set_up: true, connected: true, env: ds.env, name: ds.name, since: 1796000000000, by: ds.by, user_name: ds.user })
+          }
+          if (a === 'disconnect') { ds.connected = false; return send(res, 200, { ok: true, connected: false }) }
+          return send(res, 200, { ok: false, code: 'bad_request', message: 'Unknown action.' })
+        }
+        // Dashboard · DocuSign: a document made a draft (and DocuSign's sender view to send it from), the envelopes, a
+        // check of one, cancel, the signed copy handed over once (claimed), and filed
+        if (name === 'docusign') {
+          if (ds.listOff) return send(res, 404, { code: 404, message: 'The requested webhook is not registered.' })
+          const a = String(body.action || '')
+          const env = ds.envelopes.find((x) => x.envelope_id === body.envelope_id)
+          if (a === 'send') {
+            if (!ds.connected) return send(res, 200, { ok: false, code: 'not_connected', message: 'Connect the team’s DocuSign first.' })
+            const bytes = Buffer.from(String(body.b64 || ''), 'base64')
+            const signers = Array.isArray(body.signers) ? body.signers : []
+            if (!bytes.length || !signers.length) return send(res, 200, { ok: false, code: 'bad_request', message: 'stub: a file and a signer are needed' })
+            const id = 'env-' + (ds.envelopes.length + 1)
+            ds.sends.push({ id, name: body.name, size: bytes.length, head: bytes.subarray(0, 2000000).toString('utf8'), signers, order: body.order, subject: body.subject, message: body.message, lead_email: body.lead_email, lead_name: body.lead_name, source: body.source, file_id: body.file_id })
+            ds.envelopes.unshift({ envelope_id: id, status: 'draft', doc_name: body.name, lead_email: String(body.lead_email || ''), lead_name: String(body.lead_name || ''), source: body.source, file_id: String(body.file_id || ''), signers: signers.map((x) => ({ name: x.name, email: x.email, status: 'created' })), sent_ms: 0, completed_ms: 0, filed_ms: 0, claimed: false })
+            return send(res, 200, ds.noSender ? { ok: true, envelope_id: id, warn: 'Sent without the sender view.' } : { ok: true, envelope_id: id, sender_url: 'https://appdemo.docusign.com/send/prepare/' + id })
+          }
+          if (a === 'list') return send(res, 200, { ok: true, rows: ds.envelopes })
+          if (a === 'sync') return send(res, 200, env ? { ok: true, rows: [env] } : { ok: false, message: 'stub: no such envelope' })
+          if (a === 'void') { if (env) env.status = 'voided'; return send(res, 200, { ok: !!env }) }
+          if (a === 'signed') {
+            if (!env || env.status !== 'completed' || env.filed_ms || env.claimed) return send(res, 200, { ok: true, claimed: false })
+            env.claimed = true
+            return send(res, 200, { ok: true, claimed: true, b64: Buffer.from('%PDF-1.4 stub signed copy of ' + env.doc_name).toString('base64') })
+          }
+          if (a === 'filed') { if (env) env.filed_ms = Date.now(); return send(res, 200, { ok: !!env }) }
           return send(res, 200, { ok: false, code: 'bad_request', message: 'Unknown action.' })
         }
         // Integrations · Asana Connect: the teammate's own Asana (start gives Asana's sign-in, token an hour-long token)
