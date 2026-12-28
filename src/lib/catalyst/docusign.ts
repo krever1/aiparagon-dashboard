@@ -1,7 +1,8 @@
-// DocuSign for the team (the current dashboard's v177): the rules shared by the server actions and the page. The
-// envelopes live in n8n (Dashboard · DocuSign, data table esign_envelopes); this file only reads and checks them.
+// DocuSign for the team (the current dashboard's v177, v178 and v179): the rules shared by the server actions and the
+// page. The envelopes live in n8n (Dashboard · DocuSign, data table esign_envelopes); this file only reads and checks them.
 
-export type DsSigner = { name: string; email: string; status: string }
+/** `here`: signs on this computer, in the dashboard's DocuSign window (v178: DocuSign emails them nothing). */
+export type DsSigner = { name: string; email: string; status: string; here: boolean }
 
 export type DsRow = {
   envelope_id: string
@@ -58,7 +59,7 @@ export function dsRowsOf(raw: unknown): DsRow[] {
         signers: Array.isArray(o.signers)
           ? (o.signers as unknown[]).slice(0, DS_SIGNERS).map((s) => {
               const x = (s && typeof s === 'object' ? s : {}) as Record<string, unknown>
-              return { name: str(x.name).slice(0, 100), email: str(x.email).slice(0, 200), status: str(x.status).toLowerCase() }
+              return { name: str(x.name).slice(0, 100), email: str(x.email).slice(0, 200), status: str(x.status).toLowerCase(), here: x.here === true }
             })
           : [],
         sent_ms: num(o.sent_ms),
@@ -107,5 +108,51 @@ export function withEnding(name: string, path: string): string {
   return ext ? n + '.' + ext.toLowerCase() : n
 }
 
-/** DocuSign's own window (the sender view): only DocuSign's addresses. */
+/** DocuSign's own window (the sender view, and v178's signing page): only DocuSign's addresses. */
 export const SENDER_URL = /^https:\/\/[a-z0-9.-]+\.docusign\.(net|com)\//i
+
+/** How they sign (v178), kept per browser: here (the default) or by email. */
+export const DS_HOW = 'ap.next.ds.how'
+export type DsHow = 'here' | 'email'
+export const dsHowOf = (v: unknown): DsHow => (v === 'email' ? 'email' : 'here')
+
+/** Someone still to sign here, on this computer (v178Pending): Sign now opens their signing page. */
+export const dsPending = (r: DsRow | null | undefined) =>
+  !!r && ['sent', 'delivered'].includes(r.status) && r.signers.some((s) => s.here && !['completed', 'signed', 'declined'].includes(s.status))
+
+/** Out, or signed and not filed yet (v178Out): the list is read every 2 minutes while there is one (sent in the last 2 days). */
+export const dsOut = (rows: DsRow[], now = Date.now()) =>
+  rows.some((r) => (['sent', 'delivered'].includes(r.status) && now - r.sent_ms < 2 * 864e5) || (r.status === 'completed' && !r.filed_ms))
+
+/** What DocuSign's signing page ended with (the return page's event), when it wasn't signed (v178After). */
+export function dsAfterText(ev: string, name: string): string {
+  if (ev === 'decline') return 'Declined: ' + name + '. It won’t be signed.'
+  if (ev === 'cancel') return 'Not signed yet: ' + name + '. When they’re ready, use Sign now on it.'
+  if (ev === 'session_timeout' || ev === 'ttl_expired') return 'The signing page timed out before it was signed. Use Sign now on ' + name + ' to open it again.'
+  return 'DocuSign closed the signing page before it was signed. Use Sign now on ' + name + ' to open it again.'
+}
+
+/** A lead file that is a signed copy from DocuSign (dsFile saves them with source docusign). */
+export type DsCopy = { name: string; ds: boolean }
+
+/**
+ * The envelope a signed copy came from (v179EnvOf): filed, for this lead, whose signed name is the copy's. Newest first,
+ * as n8n lists them; none while the list hasn't been read on this page.
+ */
+export function dsEnvOfCopy(rows: DsRow[], leadEmail: string, copy: DsCopy): DsRow | undefined {
+  if (!copy.ds) return undefined
+  const e = str(leadEmail).trim().toLowerCase()
+  return rows.find((r) => r.status === 'completed' && !!r.filed_ms && r.lead_email === e && signedName(r.doc_name) === copy.name)
+}
+
+/** The original a signed copy came from, by name alone, when the envelope isn't known (v179OrigByName): the newest. */
+export function dsOrigByName<T extends { name: string; ds?: boolean }>(files: T[], copy: DsCopy): T | undefined {
+  if (!copy.ds) return undefined
+  return files.find((f) => !f.ds && signedName(f.name) === copy.name)
+}
+
+/** The signed copy of an envelope among a lead's files (v179SignedOf): the newest with its signed name. */
+export function dsCopyOf<T extends { name: string; ds?: boolean }>(files: T[], r: DsRow): T | undefined {
+  if (r.status !== 'completed' || !r.filed_ms) return undefined
+  return files.find((f) => !!f.ds && f.name === signedName(r.doc_name))
+}

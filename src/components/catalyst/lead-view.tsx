@@ -184,7 +184,7 @@ export function LeadView({ data }: { data: Found }) {
           onRun={() => isStageKey(doc.key) && byKey[doc.key] && askFor(doc.key, false)}
         >
           {doc.key === 'proposal' && (data.proposal.view || data.proposal.run || data.docs.some((x) => x.key === 'assessment' && x.done)) ? (
-            <ProposalCard lead={lead} data={data.proposal} asks={data.asks.client_proposal ?? 0} />
+            <ProposalCard lead={lead} data={data.proposal} asks={data.asks.client_proposal ?? 0} signedFiles={data.files.rows.filter((f) => f.source === 'upload' && f.ds)} />
           ) : null}
         </DocPanel>
       ) : null}

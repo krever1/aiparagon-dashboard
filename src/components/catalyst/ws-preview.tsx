@@ -21,6 +21,8 @@ import { Md } from './markdown'
 import { plural } from './bits'
 import { useTz } from '@/components/ui/time-zone'
 import { DsStatusLine, SendForSignature, useDsFile } from './docusign'
+import { useDsRows } from './docusign-store'
+import { dsCopyOf, dsEnvOfCopy, dsOrigByName } from '@/lib/catalyst/docusign'
 
 // v153: the client workspace's preview panel (a click on an item's name) and the folder suggestions for calls (the
 // Calls view's Review suggestions), as the current dashboard's v153 has them.
@@ -171,6 +173,23 @@ export function WsPreview({
   const link = firstLink(i)
   // v177: what was sent to DocuSign from this file
   const dsRows = useDsFile(up ? i.id : undefined)
+  // v179: a signed copy and its original open each other
+  const allDs = useDsRows()
+  const leadUploads = data.files.rows.filter((f) => f.source === 'upload')
+  const own = up ? leadUploads.find((f) => f.id === i.id) : undefined
+  const copyEnv = own?.ds ? dsEnvOfCopy(allDs, data.lead.email, { name: own.name, ds: true }) : undefined
+  const origFile = own?.ds
+    ? copyEnv
+      ? copyEnv.source === 'file'
+        ? leadUploads.find((f) => f.id === copyEnv.file_id)
+        : undefined
+      : dsOrigByName(leadUploads, { name: own.name, ds: true })
+    : undefined
+  const origProposal = copyEnv?.source === 'proposal'
+  const openSigned = (r: Parameters<typeof dsCopyOf>[1]) => {
+    const c = dsCopyOf(leadUploads, r)
+    return c ? () => onOpen('f:' + c.id) : null
+  }
   const rel = relatedCall(i, calls)
   const tabOf = i.fm.find((f) => f.tab)?.tab
   const say = (text: string, bad?: boolean) => setMsg({ text, bad })
@@ -581,7 +600,27 @@ export function WsPreview({
   ] as const
   return (
     <Drawer open onClose={onClose} eyebrow={i.kind === 'call' ? 'Call preview' : 'File preview'} title={i.name} meta={head} footer={footer} label="ws-preview">
-      {up && i.id && link ? <DsStatusLine rows={dsRows} filedNote="signed copy filed" /> : null}
+      {up && i.id && link ? <DsStatusLine rows={dsRows} filedNote="signed copy filed" openSigned={openSigned} /> : null}
+      {own?.ds && (origFile || origProposal) ? (
+        <p className="mb-2 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-3" data-testid="ds-from">
+          <span>
+            Signed with DocuSign from {origProposal ? 'the client proposal' : <b className="text-ink-2 [overflow-wrap:anywhere]">{origFile?.name}</b>}
+            {copyEnv?.completed_ms ? ' on ' + usDateText(new Date(copyEnv.completed_ms).toISOString(), tz) : ''}.
+          </span>
+          <button
+            type="button"
+            className="inline-flex items-center rounded-sm border border-line bg-panel px-2 py-0.5 text-[12.5px] font-semibold text-ink hover:border-line-2"
+            data-testid="ds-open-orig"
+            onClick={() => {
+              if (origFile) return onOpen('f:' + origFile.id)
+              onClose()
+              onTab('proposal')
+            }}
+          >
+            Open the original
+          </button>
+        </p>
+      ) : null}
       <div role="tablist" aria-label="Preview, details and activity" className="mb-3 flex gap-[18px] border-b border-line">
         {TABS.map(([k, l]) => (
           <button

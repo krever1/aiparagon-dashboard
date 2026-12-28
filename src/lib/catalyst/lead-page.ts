@@ -74,6 +74,8 @@ export type FileRow = {
   path: string
   /** an upload the HubSpot sync brought in */
   hs: boolean
+  /** a signed copy DocuSign sent back (v177: lead_files.source docusign) */
+  ds?: boolean
   note: string
   by: string
   at: string | null
@@ -259,6 +261,7 @@ export async function loadLeadPage(id: string): Promise<LeadPageData> {
     category: str(f.category),
     path: str(f.file_path),
     hs: str(f.source) === 'hubspot' || /^hubspot\//.test(str(f.file_path)),
+    ds: str(f.source) === 'docusign',
   }))
   const order = (a: string) => (a === 'manual' ? 99 : E1_DOCS.findIndex((s) => s.agent === a))
   const rows = [...agentRows, ...uploads].sort((a, b) => order(a.stage) - order(b.stage))

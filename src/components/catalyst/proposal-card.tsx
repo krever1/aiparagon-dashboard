@@ -102,7 +102,7 @@ function useProposalWatch(run: ProposalRun | null, emails: string[], onReady: ()
  * client proposal; once written, Read here (the document, editable), Save as PDF, What should change? and Write it
  * again. A run in progress shows for the whole team.
  */
-export function ProposalCard({ lead, data, asks }: { lead: LeadView; data: ProposalData; asks: number }) {
+export function ProposalCard({ lead, data, asks, signedFiles = [] }: { lead: LeadView; data: ProposalData; asks: number; signedFiles?: { id: string; name: string; ds?: boolean }[] }) {
   const v = data.view
   const run = data.run
   const params = useSearchParams()
@@ -178,7 +178,7 @@ export function ProposalCard({ lead, data, asks }: { lead: LeadView; data: Propo
           <p className="text-[13.5px] text-ink-2">It takes a few minutes and shows here when it is ready. Nothing goes to the client: you review it first.</p>
         </div>
       ) : null}
-      {v && open ? <ProposalDocument view={v} lead={{ id: lead.id, name: lead.name, email: lead.email }} /> : null}
+      {v && open ? <ProposalDocument view={v} lead={{ id: lead.id, name: lead.name, email: lead.email }} signedFiles={signedFiles} /> : null}
       {ask ? <ProposalQuestion lead={lead} onClose={() => setAsk(false)} /> : null}
     </div>
   )

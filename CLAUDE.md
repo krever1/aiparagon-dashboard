@@ -176,6 +176,19 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   Integrations card makes. Uses the current dashboard's two n8n workflows, Integrations · DocuSign Connect and Dashboard ·
   DocuSign, unchanged; both are inactive until the DocuSign app's keys are in n8n and Kser OKs it. Not checked against
   real DocuSign. See Catalyst.
+- Sign here now and the signed copy in its folder (Dec 28, branch `nx/docusign-sign-here`; the current dashboard's v178
+  and v179; Kser: port it). The Send window asks How they sign: Sign here now (the default, kept in this browser) or
+  Email them a link (v177's way, with the order, subject and message). Signing here, no signing email goes out: after
+  Send, DocuSign's window stays open and goes on to the signing page for each signer in turn, the lead first, then the
+  signed copy is filed once DocuSign calls it completed (it can take a few seconds). Sign now, on a file's preview and
+  under the proposal's toolbar, opens the signing page again for anyone still to sign here; finish later, declined and a
+  signing window closed early are each said. A signed copy nobody has moved shows in its original's folder (the client
+  proposal's in the Proposal folder), the original's status line has Open the signed copy, and the signed copy's preview
+  says "Signed with DocuSign from <original> on <day>." with Open the original. The list is read again every 2 minutes
+  while something sent in the last two days is out, and on coming back to the tab (at most every 15 seconds), so a copy
+  signed by email is filed too. Dashboard · DocuSign's `send` with `here` and its `sign` were already live for the
+  current dashboard (checked there on Dec 28 with a real signature); nothing changed in n8n. Not checked against real
+  DocuSign from this app. See Catalyst.
 - Next: Calendly (per teammate), then HubSpot and Slack (once for the team), each on both dashboards. Then Content
   Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
@@ -209,6 +222,7 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
 | Catalyst | Calls: Slack huddles (Slack AI's notes and action items, as calls) | here (Slack huddles, not released) |
 | Catalyst | Calls: Connect with Fathom (each teammate's own Fathom; the team's key as the fallback) | here (v172, not released) |
 | Catalyst | Send for signature with DocuSign on a lead's files and the client proposal; signed copies filed with the lead | here (v177, not released) |
+| Catalyst | Sign here now (no signing email), Sign now, the signed copy in its original's folder with Open the signed copy and Open the original | here (v178 and v179, not released) |
 | Shell | Continue with Google on the sign-in page; the sign-in form password managers can read | here (Google sign-in, not released) |
 | Shell | Back in the top bar | here (feedback round 1, in production) |
 | Shell | Back in gold, "Back to <page>" from 1640px wide; dates the US way across the app | here (v155, in production) |
@@ -697,6 +711,26 @@ signed-in teammate's token, as the current dashboard's do.
   10 minutes), and takes `?ap_oauth=docusign` out of the address after a same-tab sign-in. Changed on purpose: no
   Integrations card (no Integrations page here; Connect with DocuSign is in the Send window, and the list with Cancel
   stays on the current dashboard's Integrations card); the status line shows on a file's preview and the proposal only.
+- Sign here now and the signed copy's folder (v178 and v179; the same files, plus `workspace.ts`, `ws-preview.tsx`,
+  `proposal-doc.tsx`): `dsSendFile` and `dsSendProposal` pass `here` (Dashboard · DocuSign then gives each signer a
+  clientUserId and signs them in order, and the sender view comes back with keep=1), and `DsSent.here` is true only when
+  n8n says so. `watchEnvelope(..., here)` keeps DocuSign's window after Send, asks n8n about the envelope first (so the
+  line is not Draft for a minute), then `signHere` asks `dsSign` (n8n's `sign`: the recipient view for the next one
+  still to sign here; not_sent is asked again up to 4 times) and sends the same window there; `watchSigning` takes the
+  return page's message (signing_complete with keep goes to the next signer, without it `finished`, which asks n8n up to
+  10 times every 3 s until completed, then reads the list, which files the copy; anything else says why with
+  `dsAfterText`), and a window closed with no word is asked about once (`closedEarly`). One signing loop at a time.
+  `signNow` opens a new window before any await. `dsPending` (someone signing here still to sign, on a sent or opened
+  envelope) decides Sign now; `dsOut` (sent in the last two days and out, or completed and not filed) the 2-minute check
+  in `DocuSignTick`. The folder: `wsFiles` takes the envelopes and the lead's email, and an upload with source docusign
+  and no folder of its own (`FileRow.ds`) takes its original's: the Proposal folder for a proposal envelope, else the
+  folder of the envelope's `file_id`, else of a file whose name it was signed from (`dsEnvOfCopy` and `dsOrigByName`, by
+  the name `dsFile` writes: "<name> - signed.pdf"). Worked out as the workspace draws, so nothing is saved and a copy
+  someone moves stays where they put it. `dsCopyOf` finds an envelope's signed copy for Open the signed copy. Changed on
+  purpose: the filing toast says "next to the original" (or "in the Proposal folder") rather than the folder's name,
+  since the list holds the envelopes, not the workspace; and the window takes no `return_to`, so a preview deployment
+  also comes back to the live return page. The stub's `docusign` takes `here` and answers `sign` as the current
+  dashboard's stand-in does (`/__ds {notSent}`).
 - Connect with Fathom (v172; `fathom-connect.tsx`, `fathom-oauth-actions.ts`, `own-connect.tsx`): `ftStatus` reads the
   proxy's `via` ('own' or 'team') and `team` (whether a team key is set; true when the proxy says nothing and a key hint
   exists), and CallsData carries both. The banner and the Fathom window follow them (see Where it stands). Back in the
@@ -2132,7 +2166,7 @@ signed-in teammate's token, as the current dashboard's do.
   delete, a lead whose email has capitals); `docusign-logic.spec.ts` (without a browser) and `docusign.spec.ts` Send for
   signature (Connect with DocuSign from the window, a file and the proposal sent, the watch, the signed copy filed once
   and to HubSpot, the workflow off, not set up, a blocked window, a file outside the lead files' storage, a phone; the
-  stub's `docusign-oauth`, `docusign` and `/__ds`, and `/__storage {put}`); `ws-send.spec.ts` its Select and Send to Notion (the bar, a send, a stop
+  stub's `docusign-oauth`, `docusign` and `/__ds`, and `/__storage {put}`); `docusign-here.spec.ts` v178 and v179 (signing here with two signers, finish later then Sign now, a window closed early, declined, by email with no signing page, the signed copy in its original's folder and in Proposal with Open the signed copy and Open the original, by name alone, a phone; `docusign.spec.ts` picks Email them a link); `ws-send.spec.ts` its Select and Send to Notion (the bar, a send, a stop
   and Send the rest, nothing shared, the saved `catalyst_ws` shape with another lead and an Asana entry kept, the chips,
   a phone); `ws-preview-logic.spec.ts` (without a browser) and `ws-preview.spec.ts` its preview panel, change log, "/" and folder suggestions (made-up Fathom calls, files
   and post-call actions for Pat; a filing stopped halfway with `__refuse`); `setup-logic.spec.ts` (without a browser) and `stages.spec.ts` Meeting Types
