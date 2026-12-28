@@ -8,6 +8,7 @@
 // as `log` ([{at, by, what}], the last 30), and the preview panel and the folder suggestions for calls read these rules.
 // Pure functions, for the server and the browser.
 
+import { type DsRow, dsEnvOfCopy, dsOrigByName } from './docusign'
 import type { Stage } from './stages'
 
 export type WsAsana = { at?: string; by?: string; project?: string; project_name?: string; url?: string }
@@ -167,21 +168,32 @@ export type WsUpload = {
   category: string
   indexed: boolean
   hs: boolean
+  /** a signed copy DocuSign sent back (lead_files.source docusign) */
+  ds?: boolean
 }
 
-/** Everything in the Files view (v145WsItems): the stage documents, the meeting prep and the uploads. */
+/**
+ * Everything in the Files view (v145WsItems): the stage documents, the meeting prep and the uploads. v179: a signed copy
+ * from DocuSign that nobody moved shows in its original's folder (the client proposal's in the Proposal stage's), found
+ * by its envelope when the page has read the list (`envs`), else by name. Nothing is saved for it, so copies filed
+ * before follow too, and one someone moved stays where they put it.
+ */
 export function wsFiles({
   docs,
   prep,
   uploads,
   stages,
   meta,
+  envs = [],
+  leadEmail = '',
 }: {
   docs: WsDoc[]
   prep: WsPrep[]
   uploads: WsUpload[]
   stages: readonly Stage[]
   meta: WsMeta
+  envs?: DsRow[]
+  leadEmail?: string
 }): WsItem[] {
   const list: WsItem[] = []
   for (const d of docs) {
@@ -207,13 +219,25 @@ export function wsFiles({
       at: p.at ?? '', by: 'AI generated', desc: m.desc || '', star: !!m.star, sent: sentOf(m),
     })
   }
+  // where an upload sits: the folder it was put in, else its stage's
+  const ownFolder = (f: WsUpload) => {
+    const m = meta.items['f:' + f.id]
+    return m && m.folder != null ? m.folder : stageOfAgent(stages, f.stage)
+  }
+  const signedFolder = (f: WsUpload): string | null => {
+    const env = dsEnvOfCopy(envs, leadEmail, { name: f.name, ds: !!f.ds })
+    if (env && env.source === 'proposal') return 'proposal'
+    const orig = env && env.source === 'file' ? uploads.find((u) => u.id === env.file_id) : dsOrigByName(uploads, { name: f.name, ds: !!f.ds })
+    return orig ? ownFolder(orig) : null
+  }
   for (const f of uploads) {
     const key = 'f:' + f.id
     const m = meta.items[key] ?? {}
     const tr = f.category === 'transcript'
+    const auto = m.folder == null && f.ds ? signedFolder(f) : null
     list.push({
       key, kind: tr ? 'transcript' : 'upload', id: f.id, name: m.name || f.name, fm: [{ l: tr ? 'Transcript' : extOf(f.name), u: f.url }],
-      folder: m.folder != null ? m.folder : stageOfAgent(stages, f.stage), at: f.at ?? '', by: f.by, desc: m.desc != null ? m.desc : f.note,
+      folder: m.folder != null ? m.folder : auto ?? stageOfAgent(stages, f.stage), at: f.at ?? '', by: f.by, desc: m.desc != null ? m.desc : f.note,
       star: !!m.star, source: isSource(m, f.category), hs: f.hs, sent: sentOf(m),
     })
   }

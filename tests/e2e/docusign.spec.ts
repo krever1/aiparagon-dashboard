@@ -90,6 +90,8 @@ test('a file: the team’s DocuSign connects from the window, then the file goes
   // who signs: the lead first, a second signer, the checks
   await expect(page.getByLabel('Signer 1 name')).toHaveValue('Pat Example')
   await expect(page.getByLabel('Signer 1 email')).toHaveValue(EM)
+  // v178: Sign here now is the usual way; this test sends by email, as v177 did
+  await page.getByText('Email them a link').click()
   await expect(page.getByLabel('Email subject')).toHaveValue('Please sign: Engagement letter.pdf')
   await page.getByRole('button', { name: '+ Add a signer' }).click()
   await page.getByLabel('Signer 2 name').fill('Alex Rivera')
@@ -134,7 +136,7 @@ test('the signed copy is filed with the lead once, and goes to HubSpot', async (
   // a browser that has used DocuSign before checks a few seconds after the page opens
   await page.addInitScript(() => localStorage.setItem('ap.next.ds.on', '1'))
   await signIn(page, `/lead-pipeline/${PAT}?tab=files`)
-  await expect(toasts(page)).toContainText('Signed: Engagement letter. The signed copy is in Pat Example’s files.', { timeout: 15_000 })
+  await expect(toasts(page)).toContainText('Signed: Engagement letter. The signed copy is in Pat Example’s files, next to the original.', { timeout: 15_000 })
   await expect(item(page, 'Engagement letter - signed.pdf')).toBeVisible()
 
   const rows = (await stubRows<Record<string, unknown>>('lead_files')).filter((r) => r.source === 'docusign')
@@ -189,6 +191,8 @@ test('the client proposal goes to DocuSign as its own web page, and its status s
   await bar.getByTestId('ds-send').click()
   await expect(dialog(page)).toContainText('Sending Proposal and Scope of Work - Example Ridge Advisors · Pat Example')
   await expect(page.getByLabel('Signer 1 email')).toHaveValue(EM)
+  // by email, as v177 (signing here is tests/e2e/docusign-here.spec.ts)
+  await page.getByText('Email them a link').click()
   await fakeWindow(page)
   await page.getByTestId('ds-go').click()
   await expect.poll(() => winHref(page)).toBe('https://appdemo.docusign.com/send/prepare/env-1')

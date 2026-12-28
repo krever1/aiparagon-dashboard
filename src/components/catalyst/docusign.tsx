@@ -8,13 +8,15 @@ import { Dialog } from '@/components/ui/dialog'
 import { type OwnApp, OwnConnect, ownErrors, useOwnReturn } from '@/components/ui/own-connect'
 import { Chip, type Tone } from '@/components/ui/tone'
 import { toast } from '@/components/ui/toast'
-import { DS_SIGNERS, DS_STATUS, type DsRow, signerProblem } from '@/lib/catalyst/docusign'
-import { DS_FILED, DS_SEEN, type DsWin, loadDs, useDsRows, watchEnvelope } from './docusign-store'
+import { DS_HOW, DS_SIGNERS, DS_STATUS, type DsHow, type DsRow, dsHowOf, dsOut, dsPending, signerProblem } from '@/lib/catalyst/docusign'
+import { DS_FILED, DS_SEEN, dsPopup, dsRowsNow, loadDs, signNow, useDsRows, watchEnvelope } from './docusign-store'
 
-// Send for signature (the current dashboard's v177): on a lead's uploaded file (its preview's foot) and on the client
-// proposal (its toolbar). Who signs, then DocuSign's own window to place the fields and press Send; the page watches
-// until it goes out. The team's one DocuSign login is made here too (Connect with DocuSign, the shared sign-in window),
-// since this app has no Integrations page yet: it is the same login the current dashboard's Integrations card makes.
+// Send for signature (the current dashboard's v177 and v178): on a lead's uploaded file (its preview's foot) and on the
+// client proposal (its toolbar). How they sign (v178): here on this computer, one after another with no email (the
+// default), or by email. Who signs, then DocuSign's own window to place the fields and press Send; signing here, the same
+// window then opens each signer's signing page in turn. Sign now opens it again for anyone still to sign here. The
+// team's one DocuSign login is made here too (Connect with DocuSign, the shared sign-in window), since this app has no
+// Integrations page yet: it is the same login the current dashboard's Integrations card makes.
 
 const btnCls = 'inline-flex items-center gap-1.5 rounded-sm border border-line bg-panel px-3 py-1.5 text-[13.5px] font-semibold text-ink hover:border-line-2'
 const primary =
@@ -54,8 +56,14 @@ export function DsChip({ row }: { row: DsRow }) {
   )
 }
 
-/** "DocuSign: Out for signature" under a file's preview or the proposal's toolbar, once something was sent. */
-export function DsStatusLine({ rows, filedNote }: { rows: DsRow[]; filedNote: string }) {
+const smallBtn = 'inline-flex items-center rounded-sm border border-line bg-panel px-2 py-0.5 text-[12.5px] font-semibold text-ink hover:border-line-2'
+const smallPri = 'inline-flex items-center rounded-sm bg-action px-2 py-0.5 text-[12.5px] font-semibold text-action-ink hover:bg-action-hover'
+
+/**
+ * "DocuSign: Out for signature" under a file's preview or the proposal's toolbar, once something was sent. Sign now
+ * (v178) for one still to sign here; Open the signed copy (v179) once it is filed, when the page can open it.
+ */
+export function DsStatusLine({ rows, filedNote, openSigned }: { rows: DsRow[]; filedNote: string; openSigned?: (r: DsRow) => (() => void) | null }) {
   useEffect(() => {
     void loadDs()
   }, [])
@@ -63,12 +71,25 @@ export function DsStatusLine({ rows, filedNote }: { rows: DsRow[]; filedNote: st
   return (
     <p className="mb-2 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-3" data-testid="ds-status">
       <span>DocuSign:</span>
-      {rows.map((r) => (
-        <span key={r.envelope_id} className="inline-flex items-center gap-1.5">
-          <DsChip row={r} />
-          {r.filed_ms ? <span>{filedNote}</span> : null}
-        </span>
-      ))}
+      {rows.map((r) => {
+        const open = r.filed_ms && openSigned ? openSigned(r) : null
+        return (
+          <span key={r.envelope_id} className="inline-flex flex-wrap items-center gap-1.5">
+            <DsChip row={r} />
+            {r.filed_ms ? <span>{filedNote}</span> : null}
+            {dsPending(r) ? (
+              <button type="button" className={smallPri} data-testid="ds-sign-now" onClick={() => signNow(r)}>
+                Sign now
+              </button>
+            ) : null}
+            {open ? (
+              <button type="button" className={smallBtn} data-testid="ds-open-signed" onClick={open}>
+                Open the signed copy
+              </button>
+            ) : null}
+          </span>
+        )
+      })}
     </p>
   )
 }
@@ -92,24 +113,13 @@ export function SendForSignature({ doc, className = btnCls }: { doc: DsDoc; clas
 
 type Signer = { name: string; email: string }
 
-function popup(): DsWin | null {
-  const hook = (window as unknown as { __apDsPop?: () => DsWin | null }).__apDsPop
-  if (hook) return hook()
-  let w: Window | null = null
+/** How they sign, as this browser last picked it (here unless email was picked). */
+function howSaved(): DsHow {
   try {
-    w = window.open('about:blank', 'apDocuSign', 'popup=yes,width=1100,height=820')
+    return dsHowOf(localStorage.getItem(DS_HOW))
   } catch {
-    w = null
+    return 'here'
   }
-  if (w) {
-    try {
-      w.document.title = 'DocuSign'
-      w.document.body.innerHTML = '<p style="font:16px system-ui,sans-serif;margin:40px;color:#172c3c">Opening DocuSign…</p>'
-    } catch {
-      // a window from another address: nothing to write
-    }
-  }
-  return w
 }
 
 function DsSendDialog({ doc, onClose }: { doc: DsDoc; onClose: () => void }) {
@@ -120,6 +130,16 @@ function DsSendDialog({ doc, onClose }: { doc: DsDoc; onClose: () => void }) {
   const [message, setMessage] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [how, setHowState] = useState<DsHow>(howSaved)
+  const here = how === 'here'
+  const setHow = (h: DsHow) => {
+    setHowState(h)
+    try {
+      localStorage.setItem(DS_HOW, h)
+    } catch {
+      // nothing kept
+    }
+  }
   const check = async () => {
     setSt(null)
     const s = await dsStatus().catch((): DsState => ({ st: 'err', name: '', user: '', by: '', since: 0, env: '', msg: 'The dashboard could not be reached.' }))
@@ -144,11 +164,11 @@ function DsSendDialog({ doc, onClose }: { doc: DsDoc; onClose: () => void }) {
     const bad = signerProblem(signers)
     if (bad) return setErr(bad)
     // the window opens before anything waits, or the browser takes it for a pop-up nobody asked for
-    const win = popup()
+    const win = dsPopup()
     if (!win) return setErr('Your browser blocked the DocuSign window. Allow pop-ups for this site, then try again.')
     setErr('')
     setBusy(true)
-    const input = { leadId: doc.leadId, signers, order, subject, message }
+    const input = { leadId: doc.leadId, signers, order, subject, message, here }
     let r: DsSent
     try {
       r = doc.kind === 'file' ? await dsSendFile({ ...input, fileId: doc.fileId }) : await dsSendProposal({ ...input, html: doc.html(), name: doc.name })
@@ -181,8 +201,8 @@ function DsSendDialog({ doc, onClose }: { doc: DsDoc; onClose: () => void }) {
     } catch {
       // the window went away: the watch says it isn't sent
     }
-    toast('In the DocuSign window: place the signature fields, then press Send.')
-    watchEnvelope(win, r.envelopeId, doc.name)
+    toast(r.here ? 'In the DocuSign window: place the signature fields, then press Send. The signing page opens right after.' : 'In the DocuSign window: place the signature fields, then press Send.')
+    watchEnvelope(win, r.envelopeId, doc.name, 4000, r.here)
   }
 
   const on = st?.st === 'on'
@@ -239,6 +259,28 @@ function DsSendDialog({ doc, onClose }: { doc: DsDoc; onClose: () => void }) {
                 {st.user ? ' (' + st.user + ')' : ''}
               </p>
             ) : null}
+            <span className={lbl} id="ds-how-l">
+              How they sign
+            </span>
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-labelledby="ds-how-l" data-testid="ds-how">
+              {(
+                [
+                  ['here', 'Sign here now', 'On this computer, one after another. No email goes out.'],
+                  ['email', 'Email them a link', 'DocuSign emails each signer.'],
+                ] as const
+              ).map(([v, t, sub]) => (
+                <label
+                  key={v}
+                  className={`flex min-w-0 cursor-pointer items-start gap-2 rounded-sm border px-3 py-2 text-[14px] ${how === v ? 'border-ink bg-sunk' : 'border-line bg-panel'}`}
+                >
+                  <input type="radio" name="ds-how" value={v} className="mt-1" checked={how === v} onChange={() => setHow(v)} />
+                  <span className="min-w-0">
+                    <b className="block text-ink">{t}</b>
+                    <span className="block text-[13px] text-ink-3">{sub}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
             <span className={lbl}>Who signs</span>
             <div className="grid gap-2" data-testid="ds-signers">
               {signers.map((x, i) => (
@@ -274,20 +316,26 @@ function DsSendDialog({ doc, onClose }: { doc: DsDoc; onClose: () => void }) {
                 + Add a signer
               </button>
             ) : null}
-            <label className="mt-3 flex items-start gap-2 text-[14px] text-ink-2">
-              <input type="checkbox" className="mt-1" checked={order} onChange={(e) => setOrder(e.target.checked)} />
-              <span>Sign in this order (each signer gets it after the one before)</span>
-            </label>
-            <label className={lbl} htmlFor="ds-subj">
-              Email subject
-            </label>
-            <input id="ds-subj" className={field} maxLength={100} value={subject} onChange={(e) => setSubject(e.target.value)} />
-            <label className={lbl} htmlFor="ds-msg">
-              Message (optional)
-            </label>
-            <textarea id="ds-msg" className={field} rows={3} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
-            <p className="mt-3 text-[13px] text-ink-3">
-              Next, DocuSign opens in its own window so you can place the signature and date fields, then press Send. The signed copy comes back to{' '}
+            {here ? null : (
+              <div data-testid="ds-mail">
+                <label className="mt-3 flex items-start gap-2 text-[14px] text-ink-2">
+                  <input type="checkbox" className="mt-1" checked={order} onChange={(e) => setOrder(e.target.checked)} />
+                  <span>Sign in this order (each signer gets it after the one before)</span>
+                </label>
+                <label className={lbl} htmlFor="ds-subj">
+                  Email subject
+                </label>
+                <input id="ds-subj" className={field} maxLength={100} value={subject} onChange={(e) => setSubject(e.target.value)} />
+                <label className={lbl} htmlFor="ds-msg">
+                  Message (optional)
+                </label>
+                <textarea id="ds-msg" className={field} rows={3} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
+              </div>
+            )}
+            <p className="mt-3 text-[13px] text-ink-3" data-testid="ds-note">
+              {here
+                ? 'Next, DocuSign opens in its own window: place the signature and date fields, then press Send. The signing page opens right after in that window, for each signer in turn. No email goes out. The signed copy comes back to '
+                : 'Next, DocuSign opens in its own window so you can place the signature and date fields, then press Send. The signed copy comes back to '}
               {doc.leadName || 'the lead'}’s files.
             </p>
             <p role="status" aria-live="polite" className="mt-2 min-h-[1em] text-[13.5px] text-bad" data-testid="ds-err">
@@ -324,11 +372,25 @@ export function DocuSignTick() {
       }
       if (on && document.visibilityState === 'visible') void loadDs(true)
     }, 300_000)
+    // v178: while something is out (sent in the last 2 days) or signed and not filed, every 2 minutes; and coming back
+    // to the tab, at most every 15 seconds
+    const out = setInterval(() => {
+      if (document.visibilityState === 'visible' && dsOut(dsRowsNow())) void loadDs(true)
+    }, 120_000)
+    let lastBack = 0
+    const back = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - lastBack < 15_000 || !dsRowsNow().length) return
+      lastBack = Date.now()
+      void loadDs(true)
+    }
+    document.addEventListener('visibilitychange', back)
     const filed = () => router.refresh()
     window.addEventListener(DS_FILED, filed)
     return () => {
       if (first) clearTimeout(first)
       clearInterval(every)
+      clearInterval(out)
+      document.removeEventListener('visibilitychange', back)
       window.removeEventListener(DS_FILED, filed)
     }
   }, [router])

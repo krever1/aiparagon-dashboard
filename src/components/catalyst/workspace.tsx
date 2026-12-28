@@ -22,6 +22,7 @@ import {
 } from '@/lib/catalyst/workspace'
 import { plural } from './bits'
 import { WsPreview, WsSuggest } from './ws-preview'
+import { useDsRows } from './docusign-store'
 import { typeLabel } from '@/lib/catalyst/calls'
 import { useTz } from '@/components/ui/time-zone'
 
@@ -144,6 +145,7 @@ export function Workspace({
     return () => document.removeEventListener('keydown', on)
   }, [])
 
+  const dsRows = useDsRows()
   const folders = useMemo(() => wsFolders(stages, meta), [stages, meta])
   const files = useMemo(
     () =>
@@ -154,11 +156,14 @@ export function Workspace({
           .map((p) => ({ key: p.key, at: p.at })),
         uploads: data.files.rows
           .filter((f) => f.source === 'upload')
-          .map((f) => ({ id: f.id, name: f.name, url: safeUrl(f.url), stage: f.stage, note: f.note, by: f.by, at: f.at, category: f.category, indexed: f.indexed, hs: f.hs })),
+          .map((f) => ({ id: f.id, name: f.name, url: safeUrl(f.url), stage: f.stage, note: f.note, by: f.by, at: f.at, category: f.category, indexed: f.indexed, hs: f.hs, ds: f.ds })),
         stages,
         meta,
+        // v179: a signed copy shows in its original's folder (the envelopes once the page has read them, else by name)
+        envs: dsRows,
+        leadEmail: data.lead.email,
       }),
-    [data.docs, data.prep, data.files.rows, stages, meta],
+    [data.docs, data.prep, data.files.rows, stages, meta, dsRows, data.lead.email],
   )
   const callItems = useMemo(() => wsCalls({ calls: calls?.rows ?? [], files, stages, meta }), [calls, files, stages, meta])
   const list = view === 'calls' ? callItems : files

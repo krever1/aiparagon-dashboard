@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -13,7 +14,7 @@ import {
 import { ChartFigure } from './chart'
 import { lineOf, toMd } from './proposal-dom'
 import { useTz } from '@/components/ui/time-zone'
-import { dsForProposal } from '@/lib/catalyst/docusign'
+import { dsCopyOf, dsForProposal } from '@/lib/catalyst/docusign'
 import { DsStatusLine, SendForSignature } from './docusign'
 import { useDsRows } from './docusign-store'
 
@@ -258,7 +259,17 @@ export function printProposal(view: ProposalView) {
  * markdown and the server applies them to the saved document. The document is drawn once and left alone while it is
  * edited (React never redraws text a teammate is changing); Cancel or a save draws it afresh.
  */
-export function ProposalDocument({ view, lead }: { view: ProposalView; lead?: { id: string; name: string; email: string } }) {
+export function ProposalDocument({
+  view,
+  lead,
+  signedFiles = [],
+}: {
+  view: ProposalView
+  lead?: { id: string; name: string; email: string }
+  /** v179: the lead's signed copies from DocuSign, so the status line can open this proposal's */
+  signedFiles?: { id: string; name: string; ds?: boolean }[]
+}) {
+  const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [gen, setGen] = useState(0)
   // a new version (a save, a teammate's save, a new proposal) draws the document afresh and ends editing
@@ -357,7 +368,16 @@ export function ProposalDocument({ view, lead }: { view: ProposalView; lead?: { 
           </>
         )}
       </div>
-      {lead && !edit ? <DsStatusLine rows={dsMine} filedNote="· signed copy in the lead’s files" /> : null}
+      {lead && !edit ? (
+        <DsStatusLine
+          rows={dsMine}
+          filedNote="· signed copy in the lead’s files"
+          openSigned={(r) => {
+            const c = dsCopyOf(signedFiles, r)
+            return c ? () => router.push(`/lead-pipeline/${encodeURIComponent(lead.id)}?tab=files&file=${encodeURIComponent('f:' + c.id)}`) : null
+          }}
+        />
+      ) : null}
       {pages}
     </div>
   )

@@ -36,7 +36,9 @@
 // team says whether a team key is set). GET/POST /__fathomOwn.
 // docusign-oauth (start, status, disconnect) answers as Integrations · DocuSign Connect would (the team's one DocuSign
 // login), and docusign (send, list, sync, void, signed, filed) as Dashboard · DocuSign would, with its envelopes kept here:
-// GET/POST /__ds (connected, setUp, off, envelopes, sends; POST {set: {envelope_id, ...}} changes one envelope).
+// GET/POST /__ds (connected, setUp, off, envelopes, sends, signs; notSent: how many sign asks answer not_sent first;
+// POST {set: {envelope_id, ...}} changes one envelope). v178: send takes here (signers marked here, in order), and sign
+// gives the next one signing here a made-up signing page, as Dashboard · DocuSign does.
 // POST /__storage {put: {path, b64, type}} puts a file in lead-files.
 import http from 'node:http'
 import crypto from 'node:crypto'
@@ -114,7 +116,7 @@ const NOTION_OWN = () => ({
 })
 let notionOwn = NOTION_OWN()
 // Integrations · DocuSign Connect and Dashboard · DocuSign: the team's login and the envelopes sent
-const DS_OWN = () => ({ connected: false, name: 'QA Team DocuSign', user: 'QA Teammate', by: 'qa.teammate@aiparagonconsulting.com', env: 'demo', setUp: true, off: false, listOff: false, noSender: false, starts: [], sends: [], envelopes: [] })
+const DS_OWN = () => ({ connected: false, name: 'QA Team DocuSign', user: 'QA Teammate', by: 'qa.teammate@aiparagonconsulting.com', env: 'demo', setUp: true, off: false, listOff: false, noSender: false, starts: [], sends: [], envelopes: [], notSent: 0, signs: [] })
 let ds = DS_OWN()
 const FATHOM_OWN = () => ({ connected: false, name: 'Pat QA', since: 1796000000000, setUp: true, off: false, starts: [], disconnects: 0 })
 let fathomOwn = FATHOM_OWN()
@@ -506,13 +508,24 @@ http
             const signers = Array.isArray(body.signers) ? body.signers : []
             if (!bytes.length || !signers.length) return send(res, 200, { ok: false, code: 'bad_request', message: 'stub: a file and a signer are needed' })
             const id = 'env-' + (ds.envelopes.length + 1)
-            ds.sends.push({ id, name: body.name, size: bytes.length, head: bytes.subarray(0, 2000000).toString('utf8'), signers, order: body.order, subject: body.subject, message: body.message, lead_email: body.lead_email, lead_name: body.lead_name, source: body.source, file_id: body.file_id })
-            ds.envelopes.unshift({ envelope_id: id, status: 'draft', doc_name: body.name, lead_email: String(body.lead_email || ''), lead_name: String(body.lead_name || ''), source: body.source, file_id: String(body.file_id || ''), signers: signers.map((x) => ({ name: x.name, email: x.email, status: 'created' })), sent_ms: 0, completed_ms: 0, filed_ms: 0, claimed: false })
-            return send(res, 200, ds.noSender ? { ok: true, envelope_id: id, warn: 'Sent without the sender view.' } : { ok: true, envelope_id: id, sender_url: 'https://appdemo.docusign.com/send/prepare/' + id })
+            const here = body.here === true
+            ds.sends.push({ id, name: body.name, size: bytes.length, head: bytes.subarray(0, 2000000).toString('utf8'), signers, order: body.order, subject: body.subject, message: body.message, lead_email: body.lead_email, lead_name: body.lead_name, source: body.source, file_id: body.file_id, here: body.here })
+            ds.envelopes.unshift({ envelope_id: id, status: 'draft', doc_name: body.name, lead_email: String(body.lead_email || ''), lead_name: String(body.lead_name || ''), source: body.source, file_id: String(body.file_id || ''), signers: signers.map((x) => ({ name: x.name, email: x.email, status: 'created', ...(here ? { here: true } : {}) })), sent_ms: 0, completed_ms: 0, filed_ms: 0, claimed: false })
+            return send(res, 200, ds.noSender ? { ok: true, envelope_id: id, here, warn: 'Sent without the sender view.' } : { ok: true, envelope_id: id, here, sender_url: 'https://appdemo.docusign.com/send/prepare/' + id })
           }
           if (a === 'list') return send(res, 200, { ok: true, rows: ds.envelopes })
           if (a === 'sync') return send(res, 200, env ? { ok: true, rows: [env] } : { ok: false, message: 'stub: no such envelope' })
           if (a === 'void') { if (env) env.status = 'voided'; return send(res, 200, { ok: !!env }) }
+          if (a === 'sign') {
+            if (ds.notSent > 0) { ds.notSent--; return send(res, 200, { ok: false, code: 'not_sent', message: 'It hasn’t been sent yet: press Send in DocuSign’s window first.' }) }
+            if (!env) return send(res, 200, { ok: false, code: 'not_found', message: 'That envelope isn’t one of the team’s.' })
+            if (env.status === 'completed') return send(res, 200, { ok: false, code: 'signed', message: 'Everyone has signed this one already.' })
+            if (env.status === 'draft') return send(res, 200, { ok: false, code: 'not_sent', message: 'It hasn’t been sent yet.' })
+            const w = (env.signers || []).filter((x) => x.here && x.status !== 'completed')
+            if (!w.length) return send(res, 200, { ok: false, code: 'by_email', message: 'This one went to the signers by email, so it is signed from DocuSign’s email.' })
+            ds.signs.push(w[0].name)
+            return send(res, 200, { ok: true, url: 'https://demo.docusign.net/Signing/' + env.envelope_id + '/' + w[0].name.replace(/\W/g, ''), signer: w[0].name, left: w.length - 1 })
+          }
           if (a === 'signed') {
             if (!env || env.status !== 'completed' || env.filed_ms || env.claimed) return send(res, 200, { ok: true, claimed: false })
             env.claimed = true

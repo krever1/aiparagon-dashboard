@@ -12,9 +12,9 @@ import { N8nError, callN8n } from '@/lib/n8n'
 import { createClient } from '@/lib/supabase/server'
 import { savedTimeZone } from '@/lib/tz-load'
 
-// DocuSign for the team (the current dashboard's v177). Integrations · DocuSign Connect (`docusign-oauth`: start,
-// status, disconnect) keeps one DocuSign login for the whole team in n8n; Dashboard · DocuSign (`docusign`: send, list,
-// sync, void, signed, filed) does the rest, with the envelopes in the n8n data table esign_envelopes. Both workflows
+// DocuSign for the team (the current dashboard's v177 and v178). Integrations · DocuSign Connect (`docusign-oauth`:
+// start, status, disconnect) keeps one DocuSign login for the whole team in n8n; Dashboard · DocuSign (`docusign`: send,
+// list, sync, void, sign, signed, filed) does the rest, with the envelopes in the n8n data table esign_envelopes. Both workflows
 // are the current dashboard's, so a login made in either app works in both. The browser never holds a DocuSign token.
 // Files go to n8n from here (read from the lead files' storage as the teammate), never from the browser, so a 10 MB
 // file never passes through the page; a proposal goes as the web page the browser draws.
@@ -115,8 +115,33 @@ export async function dsVoid(envelopeId: string): Promise<{ ok: true } | { ok: f
   }
 }
 
-export type DsSendInput = { leadId: string; signers: { name: string; email: string }[]; order: boolean; subject: string; message: string }
-export type DsSent = { ok: true; envelopeId: string; senderUrl: string; warn: string } | { ok: false; error: string }
+/** here (v178): they sign on this computer, one after another, and DocuSign emails them nothing. */
+export type DsSendInput = { leadId: string; signers: { name: string; email: string }[]; order: boolean; subject: string; message: string; here?: boolean }
+/** here: n8n took it as signing here (an older Dashboard · DocuSign sends by email whatever it is asked). */
+export type DsSent = { ok: true; envelopeId: string; senderUrl: string; warn: string; here: boolean } | { ok: false; error: string }
+
+/** DocuSign's signing page for the next one signing here (v178Sign): its address, who, and how many sign after them. */
+export type DsSignPage = { ok: true; url: string; signer: string; left: number } | { ok: false; code: string; error: string }
+
+/**
+ * The signing page (DocuSign's recipient view) for the next one still to sign here. n8n answers not_sent while DocuSign
+ * hasn't sent it yet, signed when nobody is left and by_email for an envelope sent by email. The page comes back to the
+ * current dashboard's oauth-done.html (signed=1, keep=1 while someone signs after them), which tells this page how it went.
+ */
+export async function dsSign(envelopeId: string): Promise<DsSignPage> {
+  if (!(await getCurrentUser())) return { ok: false, code: 'unauthorized', error: SIGNED_OUT }
+  if (!ENV_ID.test(str(envelopeId))) return { ok: false, code: 'bad_request', error: 'That is not an envelope.' }
+  let j: Record<string, unknown>
+  try {
+    j = await callN8n<Record<string, unknown>>('docusign', { action: 'sign', envelope_id: envelopeId }, { ...DS, timeoutMs: 30_000 })
+  } catch (e) {
+    return { ok: false, code: 'error', error: msgOf(e) }
+  }
+  if (!j || j.ok === false) return { ok: false, code: str(j?.code) || 'error', error: str(j?.message) || 'DocuSign didn’t open the signing page. Use Sign now to try again.' }
+  const url = str(j.url)
+  if (!SENDER_URL.test(url)) return { ok: false, code: 'error', error: 'DocuSign didn’t open the signing page. Use Sign now to try again.' }
+  return { ok: true, url, signer: str(j.signer).slice(0, 100), left: Math.max(0, Math.min(10, Number(j.left) || 0)) }
+}
 
 async function leadOf(leadId: string) {
   const read = await readCatalyst()
@@ -137,9 +162,11 @@ async function send(name: string, b64: string, input: DsSendInput, lead: { email
         name,
         b64,
         signers,
-        order: !!input.order,
+        // v178: signing here goes one after another, with no email message (n8n uses the live return page)
+        order: !!input.here || !!input.order,
         subject: str(input.subject).trim().slice(0, 100),
-        message: str(input.message).trim().slice(0, 2000),
+        message: input.here ? '' : str(input.message).trim().slice(0, 2000),
+        ...(input.here ? { here: true } : {}),
         lead_email: lead.email.toLowerCase(),
         lead_name: str(lead.prospect_name).trim().slice(0, 200),
         source,
@@ -152,7 +179,7 @@ async function send(name: string, b64: string, input: DsSendInput, lead: { email
   }
   if (!j || j.ok === false) return { ok: false, error: str(j?.message) || 'DocuSign didn’t take the document. Try again.' }
   const url = str(j.sender_url)
-  return { ok: true, envelopeId: str(j.envelope_id).slice(0, 80), senderUrl: SENDER_URL.test(url) ? url : '', warn: str(j.warn).slice(0, 300) }
+  return { ok: true, envelopeId: str(j.envelope_id).slice(0, 80), senderUrl: SENDER_URL.test(url) ? url : '', warn: str(j.warn).slice(0, 300), here: !!input.here && j.here === true }
 }
 
 /** Send for signature on one of a lead's uploaded files: read from the lead files' storage here, then to DocuSign. */
@@ -201,7 +228,7 @@ export async function dsSendProposal(input: DsSendInput & { html: string; name: 
  * n8n hands over the combined PDF once (claimed for 5 minutes, so one browser of either app files it); it goes into the
  * lead's files (Storage, a lead_files row, source docusign), to HubSpot like any upload, and n8n is told it is filed.
  */
-export async function dsFile(): Promise<{ ok: true; filed: { doc: string; lead: string }[] } | { ok: false; error: string }> {
+export async function dsFile(): Promise<{ ok: true; filed: { doc: string; lead: string; source: string }[] } | { ok: false; error: string }> {
   const user = await getCurrentUser()
   if (!user) return { ok: false, error: SIGNED_OUT }
   const list = await dsList()
@@ -212,7 +239,7 @@ export async function dsFile(): Promise<{ ok: true; filed: { doc: string; lead: 
   const leads = buildLeads(read.rows, read.outs).leads
   const supabase = await createClient()
   const zone = (await savedTimeZone().catch(() => null)) || 'America/Los_Angeles'
-  const filed: { doc: string; lead: string }[] = []
+  const filed: { doc: string; lead: string; source: string }[] = []
   for (const r of todo) {
     try {
       const j = await callN8n<Record<string, unknown>>('docusign', { action: 'signed', envelope_id: r.envelope_id }, { ...DS, timeoutMs: 60_000 })
@@ -245,7 +272,7 @@ export async function dsFile(): Promise<{ ok: true; filed: { doc: string; lead: 
         }
       })
       await callN8n('docusign', { action: 'filed', envelope_id: r.envelope_id }, { ...DS, timeoutMs: 30_000 })
-      filed.push({ doc: fname.replace(/ - signed\.pdf$/, ''), lead: r.lead_name || email })
+      filed.push({ doc: fname.replace(/ - signed\.pdf$/, ''), lead: r.lead_name || email, source: r.source })
     } catch {
       // n8n's claim lapses in 5 minutes, so the next read files it
     }
