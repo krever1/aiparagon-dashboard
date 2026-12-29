@@ -219,16 +219,19 @@ export function wsFiles({
       at: p.at ?? '', by: 'AI generated', desc: m.desc || '', star: !!m.star, sent: sentOf(m),
     })
   }
-  // where an upload sits: the folder it was put in, else its stage's
-  const ownFolder = (f: WsUpload) => {
+  // where an upload sits: the folder it was put in, else, for a signed copy, its original's (v180: and so on back, so a
+  // signed copy of a signed copy goes to the first original's folder), else its stage's
+  const ownFolder = (f: WsUpload, depth = 0): string => {
     const m = meta.items['f:' + f.id]
-    return m && m.folder != null ? m.folder : stageOfAgent(stages, f.stage)
+    if (m && m.folder != null) return m.folder
+    const auto = f.ds && depth < 6 ? signedFolder(f, depth + 1) : null
+    return auto ?? stageOfAgent(stages, f.stage)
   }
-  const signedFolder = (f: WsUpload): string | null => {
+  const signedFolder = (f: WsUpload, depth = 0): string | null => {
     const env = dsEnvOfCopy(envs, leadEmail, { name: f.name, ds: !!f.ds })
     if (env && env.source === 'proposal') return 'proposal'
     const orig = env && env.source === 'file' ? uploads.find((u) => u.id === env.file_id) : dsOrigByName(uploads, { name: f.name, ds: !!f.ds })
-    return orig ? ownFolder(orig) : null
+    return orig && orig.id !== f.id ? ownFolder(orig, depth) : null
   }
   for (const f of uploads) {
     const key = 'f:' + f.id

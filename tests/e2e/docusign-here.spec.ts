@@ -259,6 +259,40 @@ test('by name alone, before the list is read: a signed copy still shows in its o
   await expect(panel(page).getByTestId('ds-from')).toContainText('Signed with DocuSign from Form-ADV.pdf.')
 })
 
+test('a signed copy of a signed copy goes to the first original’s folder, with the envelopes and by name (v180)', async ({ page }) => {
+  const C1 = '20000000-0000-4000-8000-0000000d6006'
+  const C2 = '20000000-0000-4000-8000-0000000d6007'
+  const copy = (id: string, name: string, at: string) => ({
+    id, lead_email: EM, file_name: name, file_url: STUB + '/storage/v1/object/public/lead-files/' + PATH, file_path: EM + '/' + id + '.pdf', stage: 'manual',
+    source: 'docusign', note: 'Signed with DocuSign', uploaded_by: 'QA Teammate', created_at: at,
+  })
+  const env = (id: string, doc: string, file: string, day: string) => ({
+    envelope_id: id, status: 'completed', doc_name: doc, lead_email: EM, lead_name: 'Pat Example', source: 'file', file_id: file,
+    signers: [{ name: 'Pat Example', email: EM, status: 'completed', here: true }], sent_ms: Date.parse(day + 'T17:00:00Z'), completed_ms: Date.parse(day + 'T18:00:00Z'), filed_ms: Date.parse(day + 'T18:05:00Z'),
+  })
+  await seedFiles([copy(C1, 'Form-ADV - signed.pdf', '2026-11-23T18:05:00Z'), copy(C2, 'Form-ADV - signed - signed.pdf', '2026-11-25T18:05:00Z')])
+  await setDs({ connected: true, envelopes: [env('env-9', 'Form-ADV - signed.pdf', C1, '2026-11-25'), env('env-7', 'Form-ADV.pdf', ADV, '2026-11-23')] })
+  await page.addInitScript(() => localStorage.setItem('ap.next.ds.on', '1'))
+  await signIn(page, `/lead-pipeline/${PAT}?tab=files`)
+
+  // the second copy (signed from the first, which nobody moved) is in the first original's folder, not To organize
+  await openFile(page, 'Form-ADV - signed - signed.pdf')
+  await expect(panel(page).getByTestId('ws-folder-chip')).toHaveText('Prospect research', { timeout: 10_000 })
+  await expect(panel(page).getByTestId('ds-from')).toContainText('Signed with DocuSign from Form-ADV - signed.pdf on Nov 25, 2026.')
+  await panel(page).getByTestId('ds-open-orig').click()
+  await expect(panel(page).getByTestId('ds-from')).toContainText('Signed with DocuSign from Form-ADV.pdf on Nov 23, 2026.')
+  await expect(panel(page).getByTestId('ws-folder-chip')).toHaveText('Prospect research')
+  await page.keyboard.press('Escape')
+
+  // with no list read, each copy is matched by name to the one before it
+  await setDs({ listOff: true, envelopes: [] })
+  await page.evaluate(() => localStorage.removeItem('ap.next.ds.on'))
+  await page.reload()
+  await openFile(page, 'Form-ADV - signed - signed.pdf')
+  await expect(panel(page).getByTestId('ws-folder-chip')).toHaveText('Prospect research')
+  await expect(panel(page).getByTestId('ds-from')).toContainText('Signed with DocuSign from Form-ADV - signed.pdf.')
+})
+
 test('a phone: How they sign fits', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await seedFiles()

@@ -189,6 +189,10 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   signed by email is filed too. Dashboard · DocuSign's `send` with `here` and its `sign` were already live for the
   current dashboard (checked there on Dec 28 with a real signature); nothing changed in n8n. Not checked against real
   DocuSign from this app. See Catalyst.
+- A signed copy of a signed copy (Dec 28, branch `nx/ds-copy-chain`; the current dashboard's v180; found in Kser's test
+  of the above on `dev`: he signed "DocuSign-test-agreement - signed.pdf" again and the new copy landed under To
+  organize). A signed copy nobody has moved follows its original, and so on back (at most six steps), to the first
+  original's folder; matching by name takes a signed copy as the original of the next one too.
 - Next: Calendly (per teammate), then HubSpot and Slack (once for the team), each on both dashboards. Then Content
   Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
@@ -725,7 +729,8 @@ signed-in teammate's token, as the current dashboard's do.
   in `DocuSignTick`. The folder: `wsFiles` takes the envelopes and the lead's email, and an upload with source docusign
   and no folder of its own (`FileRow.ds`) takes its original's: the Proposal folder for a proposal envelope, else the
   folder of the envelope's `file_id`, else of a file whose name it was signed from (`dsEnvOfCopy` and `dsOrigByName`, by
-  the name `dsFile` writes: "<name> - signed.pdf"). Worked out as the workspace draws, so nothing is saved and a copy
+  the name `dsFile` writes: "<name> - signed.pdf"; v180: a signed copy can be the original, and `ownFolder` and
+  `signedFolder` follow the chain, six steps at most). Worked out as the workspace draws, so nothing is saved and a copy
   someone moves stays where they put it. `dsCopyOf` finds an envelope's signed copy for Open the signed copy. Changed on
   purpose: the filing toast says "next to the original" (or "in the Proposal folder") rather than the folder's name,
   since the list holds the envelopes, not the workspace; and the window takes no `return_to`, so a preview deployment

@@ -148,7 +148,8 @@ export function dsEnvOfCopy(rows: DsRow[], leadEmail: string, copy: DsCopy): DsR
 /** The original a signed copy came from, by name alone, when the envelope isn't known (v179OrigByName): the newest. */
 export function dsOrigByName<T extends { name: string; ds?: boolean }>(files: T[], copy: DsCopy): T | undefined {
   if (!copy.ds) return undefined
-  return files.find((f) => !f.ds && signedName(f.name) === copy.name)
+  // v180: another signed copy can be the original (a signed copy signed again)
+  return files.find((f) => signedName(f.name) === copy.name)
 }
 
 /** The signed copy of an envelope among a lead's files (v179SignedOf): the newest with its signed name. */
