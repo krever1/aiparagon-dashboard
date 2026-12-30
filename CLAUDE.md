@@ -195,9 +195,9 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   original's folder; matching by name takes a signed copy as the original of the next one too.
 - DocuSign's rules for going live (Dec 30, branch `nx/ds-notices`; the current dashboard's v181; Kser: as the care
   portal does since v12.99). DocuSign turns an app down if it reads an envelope more than once every 15 minutes, or at
-  all once finished, and wants notices instead of polling. Dashboard · DocuSign (a draft in n8n until Kser's OK) now reads
-  an envelope at most once every 20 minutes, and DocuSign's notices keep n8n's row (Dashboard · DocuSign Notices, new and
-  inactive). This app tells n8n what DocuSign's window showed: after Send `dsSync(id, true)`, then `dsSign(id, 'send')`
+  all once finished, and wants notices instead of polling. Dashboard · DocuSign (live in n8n since Dec 30, with Kser's
+  OK) now reads an envelope at most once every 20 minutes, and DocuSign's notices keep n8n's row (Dashboard · DocuSign
+  Notices, new, live the same day). Merged into `dev` as krever1/aiparagon-dashboard#67. This app tells n8n what DocuSign's window showed: after Send `dsSync(id, true)`, then `dsSign(id, 'send')`
   when signing here; when a signer with someone after them signs, `dsSign(id, 'complete')`, which also gives the next one's
   page; n8n's `wait` is asked again like not_sent. `watchEnvelope` checks the window every second but n8n only every 15
   seconds (`DS_WATCH`; 100 ms ticks in the tests' fast mode), and `finished` waits a minute for DocuSign's notice, asking
