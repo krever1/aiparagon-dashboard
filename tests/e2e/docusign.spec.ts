@@ -117,7 +117,8 @@ test('a file: the team’s DocuSign connects from the window, then the file goes
 
   // DocuSign says it went out: the watch closes its window and the preview shows where it stands
   await setDs({ set: { envelope_id: 'env-1', status: 'sent', sent_ms: Date.now() } })
-  await expect(toasts(page)).toContainText('Sent for signature: Engagement letter.pdf. The signed copy is filed with the lead once everyone has signed.', { timeout: 10_000 })
+  // v181: with DocuSign's window open the watch asks n8n every 15 seconds (it was every 4)
+  await expect(toasts(page)).toContainText('Sent for signature: Engagement letter.pdf. The signed copy is filed with the lead once everyone has signed.', { timeout: 20_000 })
   await expect(panel(page).getByTestId('ds-status')).toHaveText('DocuSign:Out for signature')
   expect(await page.evaluate(() => (window as unknown as { __dsWin: { closed: boolean } }).__dsWin.closed)).toBe(true)
 })
@@ -207,7 +208,8 @@ test('the client proposal goes to DocuSign as its own web page, and its status s
   expect(html.length).toBeLessThan(900_000)
 
   await setDs({ set: { envelope_id: 'env-1', status: 'delivered' } })
-  await expect(page.getByTestId('ds-status')).toHaveText('DocuSign:Opened by a signer', { timeout: 10_000 })
+  // v181: the watch asks n8n every 15 seconds while DocuSign's window is open (it was every 4)
+  await expect(page.getByTestId('ds-status')).toHaveText('DocuSign:Opened by a signer', { timeout: 20_000 })
 })
 
 test('when DocuSign can’t be used yet the window says why, and nothing is sent', async ({ page }) => {

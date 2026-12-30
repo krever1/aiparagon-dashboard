@@ -1,7 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
-import { type DsSignPage, dsFile, dsList, dsSign, dsSync } from '@/app/(app)/lead-pipeline/docusign-actions'
+import { type DsAfter, type DsSignPage, dsFile, dsList, dsSign, dsSync } from '@/app/(app)/lead-pipeline/docusign-actions'
 import { toast } from '@/components/ui/toast'
 import { DONE_ORIGIN } from '@/lib/asana-oauth'
 import { type DsRow, dsAfterText, dsPending, dsToFile } from '@/lib/catalyst/docusign'
@@ -138,18 +138,19 @@ function stopSigning() {
   signing = null
 }
 
-/** DocuSign's signing page for the next one signing here, in the window given (v178Sign). */
-export async function signHere(win: DsWin | null, id: string, name: string, tries = 0): Promise<void> {
+/** DocuSign's signing page for the next one signing here, in the window given (v178Sign). after (v181): what DocuSign's
+ * window just showed (Send, or a signature), so n8n needn't ask DocuSign. */
+export async function signHere(win: DsWin | null, id: string, name: string, tries = 0, after?: DsAfter): Promise<void> {
   let r: DsSignPage
   try {
-    r = await dsSign(id)
+    r = await dsSign(id, after)
   } catch {
     r = { ok: false, code: 'error', error: 'The dashboard could not be reached. Use Sign now to try again.' }
   }
-  // DocuSign can take a moment after Send before it calls the envelope sent
-  if (!r.ok && r.code === 'not_sent' && tries < 4) {
-    await wait(2000)
-    return signHere(win, id, name, tries + 1)
+  // DocuSign can take a moment after Send or a signature: not sent yet, or n8n says wait
+  if (!r.ok && (r.code === 'not_sent' || r.code === 'wait') && tries < 4) {
+    await wait(r.code === 'wait' ? 3000 : 2000)
+    return signHere(win, id, name, tries + 1, after)
   }
   if (!r.ok) {
     if (r.code === 'signed') return finished(win, id, name)
@@ -193,7 +194,9 @@ function watchSigning(win: DsWin, id: string, name: string) {
     const d = (e.data ?? {}) as DoneMsg
     if (d.type !== 'ap-oauth' || d.provider !== 'docusign' || !d.signed || !end()) return
     const ev = String(d.event ?? '')
-    if (ev === 'signing_complete' && d.keep) return void signHere(win, id, name)
+    // v181: signed with someone after them: n8n marks that signer done from DocuSign's word and gives the next one's page;
+    // the last one: DocuSign's notice calls it completed
+    if (ev === 'signing_complete' && d.keep) return void signHere(win, id, name, 0, 'complete')
     if (ev === 'signing_complete') return void finished(win, id, name)
     void loadDs(true)
     toast(dsAfterText(ev, name), 'warn')
@@ -229,24 +232,25 @@ async function statusOf(id: string): Promise<string> {
   }
 }
 
-/** The signing window closed with no word from DocuSign: ask once where it stands (v178Check). */
+/** The signing window closed with no word from DocuSign: ask once where it stands (v178Check); its notice may still be on its way. */
 async function closedEarly(id: string, name: string) {
   const st = await statusOf(id)
   if (st === 'completed') return finished(null, id, name)
   const rows = await loadDs(true)
   if (st === 'declined') return void toast('Declined: ' + name + '. It won’t be signed.', 'warn')
-  if (dsPending(rows.find((r) => r.envelope_id === id))) toast('Not signed yet: ' + name + '. When they’re ready, use Sign now on it.')
+  if (dsPending(rows.find((r) => r.envelope_id === id))) toast('Not signed yet: ' + name + '. If it was just signed, it shows here in a minute or two. If not, use Sign now on it when they’re ready.')
 }
 
-/** Everyone here has signed: DocuSign can take a few seconds to call it completed, then the copy is filed (v178Finished). */
+/** Everyone here has signed: DocuSign's notice calls it completed, usually within seconds, then the copy is filed
+ * (v178Finished; v181 gives the notice a minute, asking n8n every 5 seconds). */
 async function finished(win: DsWin | null, id: string, name: string) {
   setTimeout(() => shut(win), fast() ? 50 : 3000)
   toast('Signed: ' + name + '. Filing the signed copy…')
   let st = ''
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 12; i++) {
     st = await statusOf(id)
     if (['completed', 'declined', 'voided'].includes(st)) break
-    await wait(3000)
+    await wait(5000)
   }
   S.at = 0
   await loadDs(true)
@@ -264,48 +268,73 @@ function signNowId(id: string, name: string) {
   void signHere(win, id, name)
 }
 
-/** While DocuSign's window is open, ask every 4 seconds whether it went out (v177Watch), at most 10 minutes. Signing here
- * (v178), the same window then goes on to the first signer's signing page. */
-export function watchEnvelope(win: DsWin, id: string, name: string, every = 4000, here = false) {
+/** DocuSign's rules for going live (v181): no envelope read more than once every 15 minutes, none once finished, notices
+ * instead of polling. With DocuSign's window open the window is checked every second but n8n only every 15 seconds, for
+ * 10 minutes; the return page's word (Send) is listened for an hour. In the tests' fast mode a tick is 100 ms. */
+export const DS_WATCH = { tick: 1000, ask: 15, max: 600, end: 3600 }
+
+function notSentText(name: string, why: string, here: boolean) {
+  const later = here ? ', and Sign now opens the signing page' : ''
+  if (why === 'closed') return 'DocuSign’s window closed before it said whether ' + name + ' went out. If you pressed Send, it shows as Out for signature here in a minute or two' + later + '. If not, it’s in the team’s DocuSign drafts.'
+  if (why === 'timeout') return 'Still no Send for ' + name + ', so the dashboard stopped waiting. If it’s sent later, it shows as Out for signature here in a minute or two' + later + '.'
+  return name + ' isn’t sent yet. It’s in the team’s DocuSign drafts.'
+}
+
+/** While DocuSign's window is open (v177Watch): its return page says Send; else n8n's row (kept by DocuSign's notices) is
+ * asked every 15 seconds. Signing here (v178), the same window then goes on to the first signer's signing page. */
+export function watchEnvelope(win: DsWin, id: string, name: string, here = false) {
   let n = 0
   let over = false
+  let busy = false
   let timer: ReturnType<typeof setInterval> | null = null
   const onMsg = (e: MessageEvent) => {
     if (!fromDone(e)) return
     const d = (e.data ?? {}) as DoneMsg
-    if (d.type === 'ap-oauth' && d.provider === 'docusign' && d.sent) void done(!!d.ok)
+    if (d.type === 'ap-oauth' && d.provider === 'docusign' && d.sent) void done(!!d.ok, true)
   }
-  const done = async (sent: boolean) => {
+  const done = async (sent: boolean, told: boolean, why = '') => {
     if (over) return
     over = true
     if (timer) clearInterval(timer)
     window.removeEventListener('message', onMsg)
-    // v178: this envelope is asked about first, so the page doesn't show it as a draft for another minute
-    if (sent) await statusOf(id)
+    // DocuSign's window said Send: n8n marks it out for signature from that, with no read of DocuSign
+    if (sent && told) {
+      try {
+        await dsSync(id, true)
+      } catch {
+        // the list read below says where it stands
+      }
+    }
     if (sent && here) {
       void loadDs(true)
-      return signHere(win, id, name)
+      return signHere(win, id, name, 0, told ? 'send' : undefined)
     }
     const rows = await loadDs(true)
     const row = rows.find((x) => x.envelope_id === id)
     if ((row && row.status !== 'draft') || sent) toast('Sent for signature: ' + name + '. The signed copy is filed with the lead once everyone has signed.')
-    else toast(name + ' isn’t sent yet. It’s in the team’s DocuSign drafts.', 'warn')
+    else toast(notSentText(name, why, here), 'warn')
   }
   window.addEventListener('message', onMsg)
-  timer = setInterval(async () => {
-    n++
-    const closed = !win || win.closed
-    let st = ''
-    try {
-      const r = await dsSync(id)
-      if (r.ok) st = r.status
-    } catch {
-      // asked again on the next tick
-    }
-    if ((st && st !== 'draft') || closed || n > 150) {
-      // signing here keeps the window: the signing page opens in it next
-      if (!here && st && st !== 'draft') shut(win)
-      void done(!!st && st !== 'draft')
-    }
-  }, every)
+  timer = setInterval(
+    async () => {
+      if (over || busy) return
+      n++
+      const closed = !win || win.closed
+      if (!closed && (n % DS_WATCH.ask || n > DS_WATCH.max)) {
+        if (n >= DS_WATCH.end) void done(false, false, 'timeout')
+        return
+      }
+      busy = true
+      const st = await statusOf(id)
+      busy = false
+      if (over) return
+      if (st && st !== 'draft') {
+        // signing here keeps the window: the signing page opens in it next
+        if (!here) shut(win)
+        return void done(true, false)
+      }
+      if (closed) void done(false, false, 'closed')
+    },
+    fast() ? 100 : DS_WATCH.tick,
+  )
 }

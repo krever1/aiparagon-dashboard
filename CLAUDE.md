@@ -193,6 +193,16 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   of the above on `dev`: he signed "DocuSign-test-agreement - signed.pdf" again and the new copy landed under To
   organize). A signed copy nobody has moved follows its original, and so on back (at most six steps), to the first
   original's folder; matching by name takes a signed copy as the original of the next one too.
+- DocuSign's rules for going live (Dec 30, branch `nx/ds-notices`; the current dashboard's v181; Kser: as the care
+  portal does since v12.99). DocuSign turns an app down if it reads an envelope more than once every 15 minutes, or at
+  all once finished, and wants notices instead of polling. Dashboard · DocuSign (a draft in n8n until Kser's OK) now reads
+  an envelope at most once every 20 minutes, and DocuSign's notices keep n8n's row (Dashboard · DocuSign Notices, new and
+  inactive). This app tells n8n what DocuSign's window showed: after Send `dsSync(id, true)`, then `dsSign(id, 'send')`
+  when signing here; when a signer with someone after them signs, `dsSign(id, 'complete')`, which also gives the next one's
+  page; n8n's `wait` is asked again like not_sent. `watchEnvelope` checks the window every second but n8n only every 15
+  seconds (`DS_WATCH`; 100 ms ticks in the tests' fast mode), and `finished` waits a minute for DocuSign's notice, asking
+  every 5 seconds. Works with the old Dashboard · DocuSign too (it only asks less often). The stand-in keeps every
+  docusign call in `calls` and does what the real step does with `sent` and `after`.
 - Next: Calendly (per teammate), then HubSpot and Slack (once for the team), each on both dashboards. Then Content
   Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.
@@ -721,8 +731,9 @@ signed-in teammate's token, as the current dashboard's do.
   n8n says so. `watchEnvelope(..., here)` keeps DocuSign's window after Send, asks n8n about the envelope first (so the
   line is not Draft for a minute), then `signHere` asks `dsSign` (n8n's `sign`: the recipient view for the next one
   still to sign here; not_sent is asked again up to 4 times) and sends the same window there; `watchSigning` takes the
-  return page's message (signing_complete with keep goes to the next signer, without it `finished`, which asks n8n up to
-  10 times every 3 s until completed, then reads the list, which files the copy; anything else says why with
+  return page's message (signing_complete with keep goes to the next signer with `after` complete, without it `finished`,
+  which asks n8n up to 12 times every 5 s until DocuSign's notice calls it completed (v181), then reads the list, which
+  files the copy; anything else says why with
   `dsAfterText`), and a window closed with no word is asked about once (`closedEarly`). One signing loop at a time.
   `signNow` opens a new window before any await. `dsPending` (someone signing here still to sign, on a sent or opened
   envelope) decides Sign now; `dsOut` (sent in the last two days and out, or completed and not filed) the 2-minute check
