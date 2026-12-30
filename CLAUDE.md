@@ -203,6 +203,23 @@ agent Command Center, Advisory demo, website builder) stay in krever1/aiparagon 
   seconds (`DS_WATCH`; 100 ms ticks in the tests' fast mode), and `finished` waits a minute for DocuSign's notice, asking
   every 5 seconds. Works with the old Dashboard · DocuSign too (it only asks less often). The stand-in keeps every
   docusign call in `calls` and does what the real step does with `sent` and `after`.
+- The Ad Strategist after Erica's notes of Dec 30 (branch `nx/ads-top-fallback`; the current dashboard's v182; Run now
+  seemed slow and Top still showed ads from July 30, and the Uploads takeaways should be clearer and follow a chosen or
+  recent set). Top puts ads still running first (`tierOf`: running, not known, stopped), then score and days running,
+  and a stopped ad only fills a spot when there are not enough running ones (`topAds`); above the cards "From the run of
+  <when>: N new ads, M seen again. K ads still running." (`runLine`), and each Ad Library card says "Last seen Dec 30 ·
+  first found Jul 30" (a stopped one "Stopped · last seen …"; a `last_seen` date stays the day it says, `dayOnly`). A run
+  under way says "Run started 4:07 PM [by Erica Dresslar]. It takes about 5 to 10 minutes, and this page updates when it
+  lands" (after 12 minutes, taking longer than usual), the page reads its data again every 30 seconds (`useCheckBack`),
+  and when it lands it says "The Ad Strategist finished: N new ads, M seen again. Top is up to date." The Uploads
+  overview is "Your uploaded ads · What they have in common": All uploads, Last 30 days or Pick ads (a tick list; kept in
+  this browser, localStorage `ap.next.ads.up` {scope, pick}, `upload-scope.ts`), a line that says what it is built from
+  (`overviewHow`), Techniques they use, What to take from them (up to 5, with the advertiser), Offers they make, and Build
+  an ads brief from your uploads. Every Connect with … window (Asana, Notion, Fathom, DocuSign) that has not finished
+  after 10 seconds adds "<App>’s page not loading? Open it in a new tab · Copy the link" (`SignInFallback` in
+  `own-connect.tsx`; the link in a box when the browser will not copy; tests set `window.__apFbAfter`). Tests:
+  `ads-v182.spec.ts`, the v182 checks in `ad-strategist-logic.spec.ts`, and one each in `asana-connect.spec.ts` and
+  `notion-connect.spec.ts`; `ad-strategist.spec.ts` follows the new words.
 - Next: Calendly (per teammate), then HubSpot and Slack (once for the team), each on both dashboards. Then Content
   Transformation's video and audio (Pipeline 4f), then part 5 (Marketing Generation), then Atlas,
   Settings. Then the cutover.

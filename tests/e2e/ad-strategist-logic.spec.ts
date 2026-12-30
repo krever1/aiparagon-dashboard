@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import {
   adRuns, adScheduleOf, adTabOf, adView, adsFollowOf, advertisers, bandOf, capIndex, capOfAd, chipClean, chipProblem, copySetOf, dayDiff, fbPage, filterAds,
   fitCrit, fitOf, forAds, industryAsk, industryFrom, industryLine, industryOf, indMapsOf, libSearch, liveOf, NO_FILTERS, pageUrl, partsSum, pickText, poolOf,
-  runPrefix, sec8, seenOf, sortAds, topAds, topN, uploadsOverview, variantText, whyShort,
+  overviewHow, runLine, runPrefix, sec8, seenOf, sortAds, tierOf, topAds, topN, upName, uploadsOverview, variantText, whyShort,
 } from '../../src/lib/pipeline/ad-strategist'
 import { competitorOf } from '../../src/lib/pipeline/intel'
 import { A, CUSTOM, LIB, RUN0, RUN1, adsRows, ymd } from './ads-fixtures'
@@ -227,7 +227,7 @@ test('industries: the team’s first, the agent’s next, the banner’s words a
 
 test('the uploads overview and the ad copy written from them', () => {
   const O = uploadsOverview(pool, (a) => (a.id === A(7) ? 40 : a.id === A(9) ? 20 : null))
-  expect(O).toEqual({
+  expect(O).toMatchObject({
     total: 3,
     inNext: 3,
     avgFit: 30,
@@ -235,7 +235,7 @@ test('the uploads overview and the ad copy written from them', () => {
       { label: 'Time saving', n: 1 },
       { label: 'Proof first', n: 1 },
     ],
-    takeaways: [{ id: A(7), text: 'Opens with the time it saves' }],
+    takeaways: [{ id: A(7), text: 'Opens with the time it saves', adv: 'Old Mill Advisors' }],
     offers: ['Paperwork review', 'Planning session'],
   })
   const set = copySetOf(R.agent_outputs.find((o) => o.agent === 'ad_copywriter') as Record<string, unknown>)
@@ -283,4 +283,52 @@ test('a score set by hand reads as set, and an ad view without words', () => {
   const v = adView({ ...rec(4), performance_score: 0.9, score_overridden: true }, 1, {}, NOW)
   expect(v).toMatchObject({ score: 90, overridden: true })
   expect(adView({ id: 'z' }, 1, {}, NOW)).toMatchObject({ adv: 'Unknown advertiser', title: 'Untitled ad', live: 'stopped', score: null })
+})
+
+// ---------- v182: running ads first, the run line, the uploads overview by scope ----------
+
+test('v182: a stopped ad only fills a spot when there are not enough running ones', () => {
+  expect([by(1), by(3), by(6)].map(tierOf)).toEqual([0, 2, 1])
+  // a stopped ad with the highest score still comes after a running one with a lower score
+  const stale = { ...by(3), id: 'stale', title: 'An old ad from July', score: 99, days: 200 }
+  expect(topAds([stale, by(2)], 2).map((a) => a.id)).toEqual([A(2), 'stale'])
+  // with enough running ones it is left out
+  expect(topAds([stale, by(1), by(2), by(4)], 3).map((a) => a.id)).toEqual([A(1), A(4), A(2)])
+  // an ad not known to run is before a stopped one, after a running one
+  const unk = { ...by(6), id: 'unk', title: 'Unknown one', score: 95, lib: true }
+  expect(topAds([stale, unk, by(2)], 3).map((a) => a.id)).toEqual([A(2), 'unk', 'stale'])
+})
+
+test('v182: the run line counts the newest run’s new ads, those seen again and those still running', () => {
+  const runs = [
+    { runId: 'agent2_running', at: new Date(NOW).toISOString(), status: 'running', ok: false, running: true, stats: {} },
+    { runId: RUN1, at: by(1).lastSeen + 'T15:00:00Z', status: 'success', ok: true, running: false, stats: {} },
+  ]
+  const L = runLine(pool, runs)!
+  expect(L.at).toBe(runs[1].at)
+  expect(L.fresh).toBe(pool.filter((a) => a.lib && a.runId === RUN1).length)
+  expect(L.live).toBe(pool.filter((a) => a.lib && tierOf(a) === 0).length)
+  expect(L.again).toBe(pool.filter((a) => a.lib && a.runId !== RUN1 && a.lastSeen === by(1).lastSeen).length)
+  expect(runLine([], runs)).toBeNull()
+  expect(runLine(pool, [])).toBeNull()
+})
+
+test('v182: the uploads overview by scope, and what it says it is built from', () => {
+  const fit = () => null
+  const all = uploadsOverview(pool, fit, 'all', [], NOW)
+  expect(all.ups.map((a) => a.id)).toEqual([A(8), A(7), A(9)])
+  expect(all).toMatchObject({ total: 3, recent: 2, shown: 3, read: 2, wait: 1 })
+  const recent = uploadsOverview(pool, fit, '30', [], NOW)
+  expect(recent).toMatchObject({ shown: 2, read: 1, wait: 1, offers: ['Paperwork review'] })
+  const picked = uploadsOverview(pool, fit, 'pick', [A(9)], NOW)
+  expect(picked).toMatchObject({ shown: 1, read: 1, offers: ['Planning session'], takeaways: [] })
+  expect(uploadsOverview(pool, fit, 'pick', [], NOW).shown).toBe(0)
+  expect(overviewHow('all', 2, 1, 3)).toBe(
+    'Built from the ads your team uploaded that have been read (2 ads), newest first. 1 ad is still being read and will be added once read. It updates on its own: a new upload is added about a minute after it is uploaded, once it has been read.',
+  )
+  expect(overviewHow('30', 1, 0, 1)).toMatch(/^Built from the ads uploaded in the last 30 days that have been read \(1 ad\), newest first\. It updates/)
+  expect(overviewHow('pick', 0, 0, 0)).toBe('Tick the ads to include below. The summary covers only those.')
+  expect(overviewHow('all', 0, 1, 1)).toMatch(/^These ads are still being read/)
+  expect(overviewHow('30', 0, 0, 0)).toBe('Nothing was uploaded in the last 30 days. Pick All uploads to see the rest.')
+  expect(upName(by(9))).toBe('Contoso Planning: Plan your next decade')
 })

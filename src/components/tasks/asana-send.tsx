@@ -5,6 +5,7 @@ import { type AsanaMade, type AsanaOwn, asanaMarkCall, asanaOauth, asanaTeamCrea
 import { Dialog } from '@/components/ui/dialog'
 import { usDateText } from '@/components/ui/local-date'
 import { toast } from '@/components/ui/toast'
+import { SignInFallback } from '@/components/ui/own-connect'
 import {
   type AsanaPerson, type AsanaProject, AsanaAuthError, asanaApi, asanaDisconnect, asanaRead, asanaStore, hasAsanaToken, looksLikeToken, subscribeAsana,
   tokenCreate, tokenSetup,
@@ -79,6 +80,8 @@ const ASANA_MARK = (
  */
 function OwnConnect({ onConnected, onTokenSteps }: { onConnected: () => void; onTokenSteps: () => void }) {
   const [phase, setPhase] = useState<'idle' | 'opening' | 'waiting'>('idle')
+  // v182: the sign-in address, for the way out when its window does not load
+  const [signUrl, setSignUrl] = useState('')
   const [err, setErr] = useState('')
   const btn = useRef<HTMLButtonElement>(null)
   const w = useRef<{ on: boolean; t0: number; timer: ReturnType<typeof setInterval> | null; checking: boolean; pop: Window | null; onMsg: ((e: MessageEvent) => void) | null }>({
@@ -173,6 +176,7 @@ function OwnConnect({ onConnected, onTokenSteps }: { onConnected: () => void; on
       return
     }
     try {
+      setSignUrl(r.url)
       pop.location.href = r.url
     } catch {
       window.location.assign(r.url)
@@ -222,6 +226,7 @@ function OwnConnect({ onConnected, onTokenSteps }: { onConnected: () => void; on
             <button type="button" className={link} onClick={cancel}>
               Cancel
             </button>
+            {signUrl ? <SignInFallback name="Asana" url={signUrl} testId="asana-own-fb" /> : null}
           </>
         ) : (
           <>

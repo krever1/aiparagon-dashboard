@@ -6,7 +6,8 @@ import { AlertTriangle, Check, ChevronRight, FileText, Megaphone, Play, Sparkles
 import { suggestIndustries } from '@/app/(app)/ad-strategist/actions'
 import { ErrorNotice, Tabs } from '@/components/catalyst/bits'
 import { useNow } from '@/components/ui/clock'
-import { Ago, dayText } from '@/components/ui/local-date'
+import { dayText } from '@/components/ui/local-date'
+import { useCheckBack } from '@/components/catalyst/check-back'
 import { toast } from '@/components/ui/toast'
 import {
   type AdFilters, type AdTab, type AdView, type Cap, type SortKey, AD_TABS, NO_FILTERS, adTabOf, advertisers, capOfAd, fitOf, forAds, industryLine,
@@ -101,6 +102,14 @@ function addressOf(tab: AdTab, ad: string | null, brief: string, newest: string,
   return '/ad-strategist' + (q ? '?' + q : '')
 }
 
+/** A teammate's name from their email: "erica.dresslar@…" is Erica Dresslar (v182Who). */
+const whoOf = (email: string) =>
+  email
+    .split('@')[0]
+    .replace(/[._-]+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+
 export function AdsView({ data }: { data: AdsData }) {
   const params = useSearchParams()
   const router = useRouter()
@@ -125,6 +134,23 @@ export function AdsView({ data }: { data: AdsData }) {
   const [indMsg, setIndMsg] = useState('')
 
   const newest = data.briefs[0]?.runId ?? ''
+
+  // v182: while a run is under way the page reads its data again every 30 seconds, and says what changed when it lands
+  useCheckBack(!!data.pending)
+  const was = useRef<{ t: number; seen: Map<string, string> } | null>(null)
+  useEffect(() => {
+    if (data.pending) {
+      if (!was.current || was.current.t !== data.pending.t) was.current = { t: data.pending.t, seen: new Map(data.pool.map((a) => [a.id, a.lastSeen])) }
+      return
+    }
+    const w = was.current
+    if (!w) return
+    was.current = null
+    if (!data.runs.some((r) => !r.running && (Date.parse(r.at) || 0) > w.t)) return
+    const fresh = data.pool.filter((a) => a.lib && !w.seen.has(a.id)).length
+    const again = data.pool.filter((a) => a.lib && w.seen.has(a.id) && w.seen.get(a.id) !== a.lastSeen).length
+    toast('The Ad Strategist finished: ' + fresh + ' new ' + (fresh === 1 ? 'ad' : 'ads') + ', ' + again + ' seen again. Top is up to date.', 'ok')
+  }, [data.pending, data.pool, data.runs])
   const brief = data.take?.runId ?? ''
 
   // Next.js keeps the last pages alive (React Activity), so a link back here brings this page back as it was. An
@@ -245,13 +271,16 @@ export function AdsView({ data }: { data: AdsData }) {
   const last = data.runs[0]
   const status: { tone: 'good' | 'warn' | 'bad' | 'info' | ''; node: ReactNode }[] = []
   if (data.pending) {
+    // v182: when it started, by whom when it was not you, and how long it takes
+    const who = data.pending.by && data.pending.by.toLowerCase() !== data.me.toLowerCase() ? whoOf(data.pending.by) : ''
+    const mins = Math.max(0, Math.round((now - data.pending.t) / 60_000))
     status.push({
       tone: 'info',
-      node: (
-        <>
-          A run started <Ago iso={new Date(data.pending.t).toISOString()} />
-        </>
-      ),
+      node:
+        'Run started ' +
+        new Date(data.pending.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz }) +
+        (who ? ' by ' + who : '') +
+        (mins >= 12 ? '. Taking longer than usual; this page checks every 30 seconds' : '. It takes about 5 to 10 minutes, and this page updates when it lands'),
     })
   }
   if (last) {
