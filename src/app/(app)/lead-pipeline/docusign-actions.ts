@@ -89,12 +89,16 @@ export async function dsList(): Promise<{ ok: true; rows: DsRow[] } | { ok: fals
   }
 }
 
-/** One envelope as DocuSign has it now (the watch while DocuSign's window is open). */
-export async function dsSync(envelopeId: string): Promise<{ ok: true; status: string } | { ok: false; error: string }> {
+/**
+ * One envelope as n8n has it (the watch while DocuSign's window is open). DocuSign's notices keep n8n's row, and n8n
+ * reads DocuSign itself only from 20 minutes after it was sent, once every 20 minutes (DocuSign's rule for going live,
+ * v181). sent: DocuSign's window came back with Send, so n8n marks it out for signature with no read.
+ */
+export async function dsSync(envelopeId: string, sent = false): Promise<{ ok: true; status: string } | { ok: false; error: string }> {
   if (!(await getCurrentUser())) return { ok: false, error: SIGNED_OUT }
   if (!ENV_ID.test(str(envelopeId))) return { ok: false, error: 'That is not an envelope.' }
   try {
-    const j = await callN8n<Record<string, unknown>>('docusign', { action: 'sync', envelope_id: envelopeId }, { ...DS, timeoutMs: 20_000 })
+    const j = await callN8n<Record<string, unknown>>('docusign', { action: 'sync', envelope_id: envelopeId, ...(sent === true ? { sent: true } : {}) }, { ...DS, timeoutMs: 20_000 })
     if (!j || j.ok === false) return { ok: false, error: str(j?.message) || 'DocuSign could not be reached.' }
     return { ok: true, status: dsRowsOf(j.rows)[0]?.status ?? '' }
   } catch (e) {
@@ -121,19 +125,24 @@ export type DsSendInput = { leadId: string; signers: { name: string; email: stri
 export type DsSent = { ok: true; envelopeId: string; senderUrl: string; warn: string; here: boolean } | { ok: false; error: string }
 
 /** DocuSign's signing page for the next one signing here (v178Sign): its address, who, and how many sign after them. */
+/** What DocuSign's own window just showed (v181): Send was pressed, or the signer whose page was open signed. */
+export type DsAfter = 'send' | 'complete'
 export type DsSignPage = { ok: true; url: string; signer: string; left: number } | { ok: false; code: string; error: string }
 
 /**
  * The signing page (DocuSign's recipient view) for the next one still to sign here. n8n answers not_sent while DocuSign
  * hasn't sent it yet, signed when nobody is left and by_email for an envelope sent by email. The page comes back to the
  * current dashboard's oauth-done.html (signed=1, keep=1 while someone signs after them), which tells this page how it went.
+ * after (v181): what DocuSign's window just showed, so n8n knows who signs next without reading DocuSign; with it, n8n
+ * answers wait while DocuSign is still catching up.
  */
-export async function dsSign(envelopeId: string): Promise<DsSignPage> {
+export async function dsSign(envelopeId: string, after?: DsAfter): Promise<DsSignPage> {
   if (!(await getCurrentUser())) return { ok: false, code: 'unauthorized', error: SIGNED_OUT }
   if (!ENV_ID.test(str(envelopeId))) return { ok: false, code: 'bad_request', error: 'That is not an envelope.' }
+  const told = after === 'send' || after === 'complete' ? { after } : {}
   let j: Record<string, unknown>
   try {
-    j = await callN8n<Record<string, unknown>>('docusign', { action: 'sign', envelope_id: envelopeId }, { ...DS, timeoutMs: 30_000 })
+    j = await callN8n<Record<string, unknown>>('docusign', { action: 'sign', envelope_id: envelopeId, ...told }, { ...DS, timeoutMs: 30_000 })
   } catch (e) {
     return { ok: false, code: 'error', error: msgOf(e) }
   }

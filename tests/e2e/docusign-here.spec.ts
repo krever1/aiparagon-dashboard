@@ -23,7 +23,7 @@ const toasts = (page: Page) => page.getByTestId('toasts')
 const item = (page: Page, name: string) => page.getByTestId('ws-item').filter({ hasText: name })
 const panel = (page: Page) => page.getByTestId('ws-preview')
 
-type Ds = { sends: Record<string, unknown>[]; envelopes: Record<string, unknown>[]; signs: string[] }
+type Ds = { sends: Record<string, unknown>[]; envelopes: Record<string, unknown>[]; signs: string[]; calls: { action: string; sent?: boolean; after?: string; at: number }[] }
 const ds = async (): Promise<Ds> => (await fetch(STUB + '/__ds')).json()
 const setDs = (body: Record<string, unknown>) => fetch(STUB + '/__ds', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 const done = (page: Page, d: Record<string, unknown>) => page.evaluate((m) => window.postMessage({ type: 'ap-oauth', provider: 'docusign', ok: true, ...m }, '*'), d)
@@ -132,6 +132,8 @@ test('signing here: the Send window asks how they sign, then one DocuSign window
   await done(page, { signed: true, keep: true, event: 'signing_complete' })
   await expect.poll(() => winHref(page)).toBe('https://demo.docusign.net/Signing/env-1/AlexRivera')
   await expect(toasts(page)).toContainText('Signing page open for Alex Rivera.')
+  // v181: n8n is told Pat signed (sign with after complete), so it needn't ask DocuSign who is next
+  expect((await ds()).calls.filter((c) => c.action === 'sign' && c.after === 'complete')).toHaveLength(1)
   expect((await ds()).signs).toEqual(['Pat Example', 'Alex Rivera'])
 
   // the last one signed: the window closes, DocuSign calls it completed, the copy is filed and the toast says where
@@ -151,7 +153,8 @@ test('finish later, then Sign now; a signing window closed early; and sending by
   await openFile(page, 'Engagement letter.pdf')
   await sendHere(page, [{ name: 'Pat Example', email: EM }])
   await setDs({ set: { envelope_id: 'env-1', status: 'sent', sent_ms: Date.now() } })
-  // DocuSign says sent before the return page loads: the signing page opens anyway (the watch asks every 4 seconds)
+  // DocuSign says sent before the return page loads: the signing page opens anyway (the watch asks n8n every 15 seconds;
+  // 1.5 in the tests' fast mode)
   await expect.poll(() => winHref(page), { timeout: 10_000 }).toBe('https://demo.docusign.net/Signing/env-1/PatExample')
 
   // Finish later
@@ -194,6 +197,40 @@ test('finish later, then Sign now; a signing window closed early; and sending by
   await expect(toasts(page)).toContainText('Sent for signature: Engagement letter.pdf.')
   await page.waitForTimeout(500)
   expect((await ds()).signs.length).toBe(before)
+})
+
+test('DocuSign’s rules for going live (v181): with its window open n8n is asked every 15 seconds, and is told what the window showed', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.addInitScript(() => {
+    ;(window as unknown as { __apDsFast: boolean }).__apDsFast = false
+  })
+  await seedFiles()
+  await setDs({ connected: true })
+  await signIn(page, `/lead-pipeline/${PAT}?tab=files`)
+  await openFile(page, 'Engagement letter.pdf')
+  await sendHere(page, [{ name: 'Pat Example', email: EM }])
+  const syncs = async () => (await ds()).calls.filter((c) => c.action === 'sync').length
+  // DocuSign's window open for 12 seconds with no word from it: n8n not asked at all (it was every 4 seconds), then once
+  await page.waitForTimeout(12_000)
+  expect(await syncs()).toBe(0)
+  await expect.poll(syncs, { timeout: 8_000 }).toBe(1)
+
+  // Send pressed: n8n is told so (sync with sent), then asked for the signing page after send, and it opens
+  await done(page, { sent: true, keep: true })
+  await expect.poll(() => winHref(page)).toBe('https://demo.docusign.net/Signing/env-1/PatExample')
+  const c1 = (await ds()).calls
+  expect(c1.some((c) => c.action === 'sync' && c.sent === true)).toBe(true)
+  expect(c1.findIndex((c) => c.action === 'sync' && c.sent === true)).toBeLessThan(c1.findIndex((c) => c.action === 'sign' && c.after === 'send'))
+
+  // the last one signed: no more signing pages asked for; the copy waits for DocuSign's notice
+  await done(page, { signed: true, event: 'signing_complete' })
+  await expect(toasts(page)).toContainText('Signed: Engagement letter.pdf. Filing the signed copy…')
+  expect((await ds()).calls.filter((c) => c.action === 'sign' && c.after === 'complete')).toHaveLength(0)
+  await page.waitForTimeout(6_000)
+  const waiting = (await ds()).calls.filter((c) => c.action === 'sync' && !c.sent)
+  expect(waiting.length).toBeLessThanOrEqual(3)
+  await setDs({ set: { envelope_id: 'env-1', status: 'completed', completed_ms: Date.parse('2026-11-23T18:00:00Z') } })
+  await expect(toasts(page)).toContainText('The signed copy is in Pat Example’s files', { timeout: 20_000 })
 })
 
 test('a signed copy shows in its original’s folder, and the two open each other; the proposal’s in Proposal', async ({ page }) => {

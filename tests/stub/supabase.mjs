@@ -38,7 +38,9 @@
 // login), and docusign (send, list, sync, void, signed, filed) as Dashboard · DocuSign would, with its envelopes kept here:
 // GET/POST /__ds (connected, setUp, off, envelopes, sends, signs; notSent: how many sign asks answer not_sent first;
 // POST {set: {envelope_id, ...}} changes one envelope). v178: send takes here (signers marked here, in order), and sign
-// gives the next one signing here a made-up signing page, as Dashboard · DocuSign does.
+// gives the next one signing here a made-up signing page, as Dashboard · DocuSign does. v181: every docusign call is kept
+// in calls ({action, sent, after, at}); sync with sent and sign with after send mark a draft out for signature, and sign
+// with after complete marks the signer whose page it last gave as signed, as Dashboard · DocuSign does with no read.
 // POST /__storage {put: {path, b64, type}} puts a file in lead-files.
 import http from 'node:http'
 import crypto from 'node:crypto'
@@ -116,7 +118,7 @@ const NOTION_OWN = () => ({
 })
 let notionOwn = NOTION_OWN()
 // Integrations · DocuSign Connect and Dashboard · DocuSign: the team's login and the envelopes sent
-const DS_OWN = () => ({ connected: false, name: 'QA Team DocuSign', user: 'QA Teammate', by: 'qa.teammate@aiparagonconsulting.com', env: 'demo', setUp: true, off: false, listOff: false, noSender: false, starts: [], sends: [], envelopes: [], notSent: 0, signs: [] })
+const DS_OWN = () => ({ connected: false, name: 'QA Team DocuSign', user: 'QA Teammate', by: 'qa.teammate@aiparagonconsulting.com', env: 'demo', setUp: true, off: false, listOff: false, noSender: false, starts: [], sends: [], envelopes: [], notSent: 0, signs: [], calls: [] })
 let ds = DS_OWN()
 const FATHOM_OWN = () => ({ connected: false, name: 'Pat QA', since: 1796000000000, setUp: true, off: false, starts: [], disconnects: 0 })
 let fathomOwn = FATHOM_OWN()
@@ -502,6 +504,9 @@ http
           if (ds.listOff) return send(res, 404, { code: 404, message: 'The requested webhook is not registered.' })
           const a = String(body.action || '')
           const env = ds.envelopes.find((x) => x.envelope_id === body.envelope_id)
+          ds.calls.push({ action: a, sent: body.sent, after: body.after, at: Date.now() })
+          if (env && env.status === 'draft' && ((a === 'sync' && body.sent === true) || (a === 'sign' && body.after === 'send'))) env.status = 'sent'
+          if (env && a === 'sign' && body.after === 'complete' && env.opened) for (const x of env.signers || []) if (x.name === env.opened) x.status = 'completed'
           if (a === 'send') {
             if (!ds.connected) return send(res, 200, { ok: false, code: 'not_connected', message: 'Connect the team’s DocuSign first.' })
             const bytes = Buffer.from(String(body.b64 || ''), 'base64')
@@ -524,6 +529,7 @@ http
             const w = (env.signers || []).filter((x) => x.here && x.status !== 'completed')
             if (!w.length) return send(res, 200, { ok: false, code: 'by_email', message: 'This one went to the signers by email, so it is signed from DocuSign’s email.' })
             ds.signs.push(w[0].name)
+            env.opened = w[0].name
             return send(res, 200, { ok: true, url: 'https://demo.docusign.net/Signing/' + env.envelope_id + '/' + w[0].name.replace(/\W/g, ''), signer: w[0].name, left: w.length - 1 })
           }
           if (a === 'signed') {

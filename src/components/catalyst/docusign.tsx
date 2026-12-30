@@ -202,7 +202,7 @@ function DsSendDialog({ doc, onClose }: { doc: DsDoc; onClose: () => void }) {
       // the window went away: the watch says it isn't sent
     }
     toast(r.here ? 'In the DocuSign window: place the signature fields, then press Send. The signing page opens right after.' : 'In the DocuSign window: place the signature fields, then press Send.')
-    watchEnvelope(win, r.envelopeId, doc.name, 4000, r.here)
+    watchEnvelope(win, r.envelopeId, doc.name, r.here)
   }
 
   const on = st?.st === 'on'
