@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { type NotionOwn, notionOauth } from '@/app/(app)/tasks/notion-oauth-actions'
 import { toast } from '@/components/ui/toast'
+import { SignInFallback } from '@/components/ui/own-connect'
 import { DONE_ORIGIN, doneUrl } from '@/lib/asana-oauth'
 
 // Connect with Notion (v168): Notion's sign-in in a small window (the same tab when the browser blocks windows), where the
@@ -26,6 +27,8 @@ const NOTION_MARK = (
 
 export function NotionConnect({ again = false, since = 0, onConnected }: { again?: boolean; since?: number; onConnected: (name: string) => void }) {
   const [phase, setPhase] = useState<'idle' | 'opening' | 'waiting'>('idle')
+  // v182: the sign-in address, for the way out when its window does not load
+  const [signUrl, setSignUrl] = useState('')
   const [err, setErr] = useState('')
   const btn = useRef<HTMLButtonElement>(null)
   const w = useRef<{ on: boolean; t0: number; since: number; timer: ReturnType<typeof setInterval> | null; checking: boolean; pop: Window | null; onMsg: ((e: MessageEvent) => void) | null }>({
@@ -114,6 +117,7 @@ export function NotionConnect({ again = false, since = 0, onConnected }: { again
       return
     }
     try {
+      setSignUrl(r.url)
       pop.location.href = r.url
     } catch {
       window.location.assign(r.url)
@@ -164,6 +168,7 @@ export function NotionConnect({ again = false, since = 0, onConnected }: { again
             <button type="button" className={link} onClick={cancel}>
               Cancel
             </button>
+            {signUrl ? <SignInFallback name="Notion" url={signUrl} testId="notion-own-fb" /> : null}
           </>
         ) : again ? (
           <>

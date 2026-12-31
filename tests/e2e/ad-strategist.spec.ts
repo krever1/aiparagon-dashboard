@@ -318,8 +318,8 @@ test('an upload in full, one not read yet, a catalog ad, an ad that is gone and 
 test('Uploads: what they show, the cards, and the ad copy written from them', async ({ page }) => {
   await signIn(page, '/ad-strategist?tab=uploads')
   const o = page.getByTestId('uploads-overview')
-  await expect(o).toContainText('3 uploads · 3 in the next ads brief · average fit 0')
-  await expect(o).toContainText('Patterns they shareTime savingProof first')
+  await expect(o).toContainText('3 uploads · 3 in the next ads brief · average fit with what you follow 0')
+  await expect(o).toContainText('Techniques they useTime saving · in 1 adProof first · in 1 ad')
   await expect(o).toContainText('Offers they makePaperwork reviewPlanning session')
   await o.getByRole('button', { name: 'Opens with the time it saves' }).click()
   await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Paperwork in an afternoon')
@@ -606,7 +606,7 @@ test('Run now: a run starts and the header says so; a workflow that is off says 
   expect(((await setting('ad_runs')) as { runs: Record<string, unknown>[] }).runs).toEqual([
     expect.objectContaining({ run_id: 'agent2_stub', by: TEAM.email, cascade: false }),
   ])
-  await expect(page.getByTestId('ads-status')).toContainText('A run started just now')
+  await expect(page.getByTestId('ads-status')).toContainText(/Run started \d{1,2}:\d{2} [AP]M\. It takes about 5 to 10 minutes, and this page updates when it lands/)
 
   await stubHook('ad-strategist-run', 404, { code: 404, message: 'not registered' })
   await page.getByRole('button', { name: 'Run now' }).click()

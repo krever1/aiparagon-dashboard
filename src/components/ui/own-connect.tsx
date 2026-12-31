@@ -36,6 +36,8 @@ export function ownErrors(name: string, fallback = ''): Record<string, string> {
 export function OwnConnect({ app, onConnected }: { app: OwnApp; onConnected: (name: string) => void }) {
   const [phase, setPhase] = useState<'idle' | 'opening' | 'waiting'>('idle')
   const [err, setErr] = useState('')
+  // v182: the sign-in address, for the way out when its window does not load (SignInFallback)
+  const [signUrl, setSignUrl] = useState('')
   const w = useRef<{ on: boolean; t0: number; timer: ReturnType<typeof setInterval> | null; checking: boolean; pop: Window | null; onMsg: ((e: MessageEvent) => void) | null }>({
     on: false,
     t0: 0,
@@ -119,6 +121,7 @@ export function OwnConnect({ app, onConnected }: { app: OwnApp; onConnected: (na
       window.location.assign(r.url)
       return
     }
+    setSignUrl(/^https:\/\//.test(r.url) ? r.url : '')
     try {
       pop.location.href = r.url
     } catch {
@@ -168,6 +171,7 @@ export function OwnConnect({ app, onConnected }: { app: OwnApp; onConnected: (na
             <button type="button" className={link} onClick={cancel}>
               Cancel
             </button>
+            {signUrl ? <SignInFallback name={app.name} url={signUrl} testId={app.key + '-own-fb'} /> : null}
           </>
         ) : (
           app.how
@@ -203,4 +207,52 @@ export function useOwnReturn(app: Pick<OwnApp, 'key' | 'name' | 'err' | 'oauth'>
       })
     } else toast(app.err[err] || app.name + ' didn’t finish connecting. ' + again, 'warn')
   }, [app])
+}
+
+/**
+ * v182: a sign-in window that has not finished after 10 seconds (window.__apFbAfter in tests) offers its page in a new
+ * tab, and its address to copy (shown in a box to copy by hand when the browser will not). Rendered only while waiting.
+ */
+export function SignInFallback({ name, url, testId }: { name: string; url: string; testId: string }) {
+  const [late, setLate] = useState(false)
+  const [box, setBox] = useState(false)
+  useEffect(() => {
+    const w = window as { __apFbAfter?: number }
+    const t = window.setTimeout(() => setLate(true), typeof w.__apFbAfter === 'number' ? w.__apFbAfter : 10_000)
+    return () => window.clearTimeout(t)
+  }, [url])
+  if (!late || !/^https:\/\//.test(url)) return null
+  return (
+    <span className="mt-1 block" data-testid={testId}>
+      {name}’s page not loading?{' '}
+      <a href={url} target="_blank" rel="noopener" className={link}>
+        Open it in a new tab
+      </a>{' '}
+      ·{' '}
+      <button
+        type="button"
+        className={link}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(url)
+            toast('Link copied. Paste it into a new browser tab.')
+          } catch {
+            setBox(true)
+          }
+        }}
+      >
+        Copy the link
+      </button>
+      {box ? (
+        <input
+          readOnly
+          aria-label={name + ' sign-in link'}
+          value={url}
+          onFocus={(e) => e.currentTarget.select()}
+          autoFocus
+          className="mt-1 block w-full rounded border border-line bg-sunk px-2 py-1 text-[12.5px]"
+        />
+      ) : null}
+    </span>
+  )
 }

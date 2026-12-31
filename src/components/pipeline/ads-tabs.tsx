@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ArrowUpRight, Clock, FileText, History, Info, Lightbulb, Megaphone, PenLine, Rocket, Search, Upload } from 'lucide-react'
 import { Drawer } from '@/components/ui/drawer'
 import { dateText, dayText } from '@/components/ui/local-date'
-import { type CopySet, type SortKey, bandOf, filterAds, sortAds, topAds, uploadsOverview, whyShort } from '@/lib/pipeline/ad-strategist'
+import { type CopySet, type SortKey, type UpScope, bandOf, filterAds, overviewHow, runLine, sortAds, topAds, upName, uploadsOverview, whyShort } from '@/lib/pipeline/ad-strategist'
 import { runDateOf } from '@/lib/pipeline/ads'
 import { ageDays, fiveHeading } from '@/lib/pipeline/briefs'
 import { briefHref } from '@/lib/touchpoint/approvals'
@@ -14,6 +14,7 @@ import { Chip, Empty, Pill, Ring, Tag, btn, ghost, inputCls, linkCls, primary, s
 import { OUT_TIP, legacy } from './briefs-parts'
 import { AdCard, LiveTag, clean, clip, isWeb, plural } from './ads-cards'
 import { AdInfoButton } from './ads-info'
+import { pickUpload, setUpScope, useUpScope } from './upload-scope'
 import { CopyBody } from './copy-cards'
 import type { ACtx } from './ads-view'
 
@@ -36,6 +37,7 @@ function RunNowButton({ ctx }: { ctx: ACtx }) {
 export function TopTab({ ctx }: { ctx: ACtx }) {
   const n = ctx.top
   const list = topAds(ctx.data.pool, n)
+  const line = runLine(ctx.data.pool, ctx.data.runs)
   if (!list.length) {
     return (
       <Empty
@@ -70,13 +72,21 @@ export function TopTab({ ctx }: { ctx: ACtx }) {
           How the score works
         </button>
       </div>
+      {line ? (
+        <p className="mb-3 flex items-start gap-2 text-[14px] text-ink-2" data-testid="top-run">
+          <Clock size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-3" />
+          <span>
+            From the run of <b>{whenText(line.at, ctx.tz)}</b>: {plural(line.fresh, 'new ad')}, {line.again} seen again. {plural(line.live, 'ad')} still running.
+          </span>
+        </p>
+      ) : null}
       <div className={grid}>
         {list.map((a) => (
           <AdCard key={a.id} a={a} ctx={ctx} />
         ))}
       </div>
       <p className="mt-4 text-[13px] text-ink-3">
-        Ranked by score, then days running. At most two per advertiser. Running time shows the ad was still paid for, not that it made sales.
+        Ads still running come first, then the highest score and the longest running. A stopped ad only fills a spot when there are not enough running ones. At most two per advertiser. Running time shows the ad was still paid for, not that it made sales.
       </p>
     </div>
   )
@@ -314,68 +324,124 @@ export function AllTab({ ctx }: { ctx: ACtx }) {
 
 // ---------- Uploads ----------
 
+const SCOPE_LABEL: Record<UpScope, string> = { all: 'All uploads', '30': 'Last 30 days', pick: 'Pick ads' }
+
+/** What the uploaded ads have in common (v113UpOverview as v182 left it), for all uploads, the last 30 days or those picked. */
+function UploadsOverview({ ctx }: { ctx: ACtx }) {
+  const { scope, pick } = useUpScope()
+  const O = uploadsOverview(ctx.data.pool, (a) => ctx.fitOf(a)?.score ?? null, scope, pick, ctx.now)
+  const none = <p className="text-[13.5px] text-ink-3">Nothing yet.</p>
+  const count = (k: UpScope) => (k === 'all' ? O.total : k === '30' ? O.recent : scope === 'pick' ? O.shown : null)
+  return (
+    <section className="mb-5 rounded-lg border border-line bg-panel p-4 shadow-card" data-testid="uploads-overview">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-accent-text">Your uploaded ads</p>
+          <h3 className="font-display text-[19px] font-semibold text-ink">What they have in common</h3>
+        </div>
+        <span className="text-[13px] text-ink-3">
+          {plural(O.total, 'upload') + ' · ' + O.inNext + ' in the next ads brief' + (O.avgFit !== null ? ' · average fit with what you follow ' + O.avgFit : '')}
+        </span>
+      </div>
+      <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Which uploads to summarize">
+        {(['all', '30', 'pick'] as const).map((k) => {
+          const n = count(k)
+          return (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={scope === k}
+              onClick={() => setUpScope(k)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-semibold ${scope === k ? 'border-action bg-action text-action-ink' : 'border-line bg-panel text-ink-2 hover:bg-sunk'}`}
+            >
+              {SCOPE_LABEL[k]}
+              {n !== null ? <span className="text-[12px] opacity-80">{n}</span> : null}
+            </button>
+          )
+        })}
+      </div>
+      <p className="mb-3 max-w-[80ch] text-[13.5px] text-ink-2" data-testid="uploads-how">
+        {overviewHow(scope, O.read, O.wait, O.shown)}
+      </p>
+      {scope === 'pick' ? (
+        <div className="mb-3 grid max-h-64 gap-1 overflow-auto rounded-md border border-line p-2" role="group" aria-label="Uploaded ads to include">
+          {O.ups.map((a) => (
+            <label key={a.id} className="flex items-start gap-2 text-[13.5px] text-ink">
+              <input type="checkbox" className="mt-1" checked={pick.includes(a.id)} onChange={(e) => pickUpload(a.id, e.target.checked)} />
+              <span className="min-w-0">
+                {upName(a)}{' '}
+                <span className="text-ink-3">
+                  · {dayText(a.createdAt, ctx.tz)}
+                  {a.pend ? ' · being read' : ''}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+      ) : null}
+      {O.read ? (
+        <div className="grid grid-cols-1 gap-4 min-[761px]:grid-cols-3">
+          <div>
+            <b className="mb-1.5 block text-[13px] text-ink">Techniques they use</b>
+            {O.patterns.length ? (
+              <span className="flex flex-wrap gap-1.5">
+                {O.patterns.map((p) => (
+                  <Tag key={p.label}>{p.label + ' · in ' + plural(p.n, 'ad')}</Tag>
+                ))}
+              </span>
+            ) : (
+              none
+            )}
+          </div>
+          <div>
+            <b className="mb-1.5 block text-[13px] text-ink">What to take from them</b>
+            {O.takeaways.length ? (
+              <ul className="grid gap-1.5">
+                {O.takeaways.map((t) => (
+                  <li key={t.id} className="text-[13.5px]">
+                    <button type="button" className="text-left text-accent-text hover:underline" onClick={() => ctx.openAd(t.id)}>
+                      {clip(clean(t.text), 150)}
+                    </button>{' '}
+                    <span className="text-ink-3">· {t.adv}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              none
+            )}
+          </div>
+          <div>
+            <b className="mb-1.5 block text-[13px] text-ink">Offers they make</b>
+            {O.offers.length ? (
+              <ul className="grid list-disc gap-1 pl-4 text-[13.5px] text-ink-2">
+                {O.offers.map((o) => (
+                  <li key={o}>{clip(o, 110)}</li>
+                ))}
+              </ul>
+            ) : (
+              none
+            )}
+          </div>
+        </div>
+      ) : null}
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        <button type="button" className={btn} onClick={ctx.openBrief}>
+          <FileText size={14} aria-hidden="true" />
+          Build an ads brief from your uploads
+        </button>
+        <span className="text-[13px] text-ink-3">Writes a full ads brief from the uploads you tick.</span>
+      </div>
+    </section>
+  )
+}
+
 export function UploadsTab({ ctx }: { ctx: ACtx }) {
   const { data } = ctx
   const ups = data.pool.filter((a) => a.up || a.sw).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-  const O = uploadsOverview(data.pool, (a) => ctx.fitOf(a)?.score ?? null)
   const anyRead = ups.some((a) => !a.pend)
   return (
     <div data-testid="uploads">
-      {ups.length ? (
-        <section className="mb-5 rounded-lg border border-line bg-panel p-4 shadow-card" data-testid="uploads-overview">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-accent-text">Your uploads</p>
-              <h3 className="font-display text-[19px] font-semibold text-ink">What they show</h3>
-            </div>
-            <span className="text-[13px] text-ink-3">
-              {plural(O.total, 'upload') + ' · ' + O.inNext + ' in the next ads brief' + (O.avgFit !== null ? ' · average fit ' + O.avgFit : '')}
-            </span>
-          </div>
-          <div className="grid grid-cols-1 gap-4 min-[761px]:grid-cols-3">
-            <div>
-              <b className="mb-1.5 block text-[13px] text-ink">Patterns they share</b>
-              {O.patterns.length ? (
-                <span className="flex flex-wrap gap-1.5">
-                  {O.patterns.map((p) => (
-                    <Tag key={p.label}>{p.label + (p.n > 1 ? ' · ' + p.n : '')}</Tag>
-                  ))}
-                </span>
-              ) : (
-                <p className="text-[13.5px] text-ink-3">None read yet.</p>
-              )}
-            </div>
-            <div>
-              <b className="mb-1.5 block text-[13px] text-ink">Key takeaways</b>
-              {O.takeaways.length ? (
-                <ul className="grid gap-1.5">
-                  {O.takeaways.map((t) => (
-                    <li key={t.id}>
-                      <button type="button" className="text-left text-[13.5px] text-accent-text hover:underline" onClick={() => ctx.openAd(t.id)}>
-                        {clip(t.text, 150)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-[13.5px] text-ink-3">None read yet.</p>
-              )}
-            </div>
-            <div>
-              <b className="mb-1.5 block text-[13px] text-ink">Offers they make</b>
-              {O.offers.length ? (
-                <ul className="grid list-disc gap-1 pl-4 text-[13.5px] text-ink-2">
-                  {O.offers.map((o) => (
-                    <li key={o}>{clip(o, 110)}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-[13.5px] text-ink-3">None read yet.</p>
-              )}
-            </div>
-          </div>
-        </section>
-      ) : null}
+      {ups.length ? <UploadsOverview ctx={ctx} /> : null}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <p className="min-w-0 grow basis-[320px] text-[14px] text-ink-2">

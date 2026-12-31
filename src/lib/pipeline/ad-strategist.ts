@@ -238,34 +238,55 @@ export const partsSum = (p: Parts) => Math.round(FX.reduce((t, f) => t + p[f.k] 
 
 export const topN = (picked: number | null, saved: unknown) => Math.max(3, Math.min(10, picked || num(saved) || 5))
 
-/** The n best scored Ad Library ads: real copy first when there are enough, at most two per advertiser, no repeats. */
+/** How sure it is that an ad still runs: 0 running, 1 not known, 2 stopped (v182Tier). */
+export const tierOf = (a: AdView) => (a.live === 'live' ? 0 : a.live === 'stopped' ? 2 : a.act ? 0 : 1)
+
+/**
+ * The n best scored Ad Library ads (nwAdTop as v182 left it): ads still running first, then the highest score and the
+ * longest running; a stopped ad only fills a spot when there are not enough running ones. Real copy first when there
+ * are enough, at most two per advertiser while that fills the spots, no repeats.
+ */
 export function topAds(pool: AdView[], n: number): AdView[] {
   const scored = pool.filter((a) => a.lib && a.score !== null)
   const real = scored.filter((a) => !a.dyn)
   const base = (real.length >= n ? real : scored)
     .slice()
-    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || (b.days ?? 0) - (a.days ?? 0) || Number(b.act) - Number(a.act))
+    .sort((a, b) => tierOf(a) - tierOf(b) || (b.score ?? 0) - (a.score ?? 0) || (b.days ?? 0) - (a.days ?? 0))
   const key = (a: AdView) => a.adv.toLowerCase() + '|' + a.title.toLowerCase().replace(/\s+/g, ' ').slice(0, 80)
   const out: AdView[] = []
   const taken = new Set<string>()
   const per: Record<string, number> = {}
-  for (const a of base) {
-    if (out.length >= n) break
-    const k = key(a)
-    const adv = a.adv.toLowerCase()
-    if (taken.has(k) || (per[adv] ?? 0) >= 2) continue
-    taken.add(k)
-    per[adv] = (per[adv] ?? 0) + 1
-    out.push(a)
+  const pass = (cap: boolean, maxTier: number) => {
+    for (const a of base) {
+      if (out.length >= n) break
+      if (tierOf(a) > maxTier) continue
+      const k = key(a)
+      const adv = a.adv.toLowerCase()
+      if (taken.has(k) || (cap && (per[adv] ?? 0) >= 2)) continue
+      taken.add(k)
+      per[adv] = (per[adv] ?? 0) + 1
+      out.push(a)
+    }
   }
-  for (const a of base) {
-    if (out.length >= n) break
-    const k = key(a)
-    if (taken.has(k)) continue
-    taken.add(k)
-    out.push(a)
-  }
+  pass(true, 1)
+  pass(false, 1)
+  pass(true, 2)
+  pass(false, 2)
   return out
+}
+
+/** What Top's run line says (v182RunLine): the newest run, the ads it found new, those it saw again, how many still run. */
+export function runLine(pool: AdView[], runs: AdRun[]): { at: string; fresh: number; again: number; live: number } | null {
+  const last = runs.find((r) => !r.running)
+  const P = pool.filter((a) => a.lib)
+  if (!last || !P.length) return null
+  const day = last.at.slice(0, 10)
+  return {
+    at: last.at,
+    fresh: P.filter((a) => a.runId === last.runId).length,
+    again: P.filter((a) => a.runId !== last.runId && day && a.lastSeen.slice(0, 10) === day).length,
+    live: P.filter((a) => tierOf(a) === 0).length,
+  }
 }
 
 // ---------- the industries (v96Ind, v111) ----------
@@ -578,26 +599,42 @@ export function adScheduleOf(agentRuns: unknown): AdSchedule {
 /** What a run's label starts with (nwAdRunLabel): uploads, a brief built from uploads, or nothing. */
 export const runPrefix = (run: string) => (/^upload/.test(run) ? 'Uploads · ' : /custom/.test(run) ? 'From uploads · ' : '')
 
-// ---------- the uploads overview (v113UpOverview) ----------
+// ---------- the uploads overview (v113UpOverview as v182 left it) ----------
 
-export function uploadsOverview(pool: AdView[], fit: (a: AdView) => number | null) {
-  const ups = pool.filter((a) => a.up || a.sw)
-  const read = ups.filter((a) => !a.pend)
+/** Which uploads the overview sums up: all of them, the last 30 days, or the ones picked (kept in this browser). */
+export type UpScope = 'all' | '30' | 'pick'
+export const UP_SCOPES: readonly UpScope[] = ['all', '30', 'pick']
+
+/** An upload's name in the pick list: its advertiser and its title (v182UpName). */
+export const upName = (a: AdView) => {
+  const t = tidy(a.title || a.hook)
+  return (a.adv || 'Unknown advertiser') + (t ? ': ' + (t.length > 70 ? t.slice(0, 69).replace(/\s+\S*$/, '') + '…' : t) : '')
+}
+
+export function uploadsOverview(pool: AdView[], fit: (a: AdView) => number | null, scope: UpScope = 'all', picked: string[] = [], now = Date.now()) {
+  const ups = pool.filter((a) => a.up || a.sw).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const cut = now - 30 * 86_400_000
+  const recent = ups.filter((a) => (Date.parse(a.createdAt) || 0) >= cut)
+  const L = scope === '30' ? recent : scope === 'pick' ? ups.filter((a) => picked.includes(a.id)) : ups
+  const read = L.filter((a) => !a.pend)
   const counts: Record<string, { label: string; n: number }> = {}
-  for (const a of read)
+  for (const a of read) {
+    const mine = new Set<string>()
     for (const p of a.patterns) {
       const label = p.split(':')[0].trim()
-      if (!label) continue
       const k = label.toLowerCase()
+      if (!label || mine.has(k)) continue
+      mine.add(k)
       counts[k] = counts[k] ? { label: counts[k].label, n: counts[k].n + 1 } : { label, n: 1 }
     }
+  }
   const patterns = Object.values(counts)
     .sort((a, b) => b.n - a.n)
     .slice(0, 6)
   const takeaways = read
     .filter((a) => a.takeaways.length)
-    .slice(0, 4)
-    .map((a) => ({ id: a.id, text: a.takeaways[0] }))
+    .slice(0, 5)
+    .map((a) => ({ id: a.id, text: a.takeaways[0], adv: a.adv }))
   const offers: string[] = []
   for (const a of read) {
     const o = tidy(a.offer)
@@ -606,12 +643,34 @@ export function uploadsOverview(pool: AdView[], fit: (a: AdView) => number | nul
   const fits = read.map(fit).filter((x): x is number => x !== null)
   return {
     total: ups.length,
+    recent: recent.length,
+    shown: L.length,
+    read: read.length,
+    wait: L.length - read.length,
+    ups,
     inNext: ups.filter((a) => a.inBrief).length,
     avgFit: fits.length ? Math.round(fits.reduce((t, x) => t + x, 0) / fits.length) : null,
     patterns,
     takeaways,
     offers: offers.slice(0, 3),
   }
+}
+
+/** What the overview says it is built from (v182's line). */
+export function overviewHow(scope: UpScope, read: number, wait: number, shown: number): string {
+  if (read) {
+    const what = scope === '30' ? 'the ads uploaded in the last 30 days' : scope === 'pick' ? 'the ads you picked below' : 'the ads your team uploaded'
+    const n = read + ' ' + (read === 1 ? 'ad' : 'ads')
+    return (
+      'Built from ' + what + ' that have been read (' + n + '), newest first.' +
+      (wait ? ' ' + (wait === 1 ? '1 ad is' : wait + ' ads are') + ' still being read and will be added once read.' : '') +
+      ' It updates on its own: a new upload is added about a minute after it is uploaded, once it has been read.'
+    )
+  }
+  if (scope === 'pick' && !shown) return 'Tick the ads to include below. The summary covers only those.'
+  if (shown) return 'These ads are still being read. Their summary shows here once each one is read, about a minute after uploading.'
+  if (scope === '30') return 'Nothing was uploaded in the last 30 days. Pick All uploads to see the rest.'
+  return 'Nothing to summarize yet.'
 }
 
 // ---------- the ad copy written from uploads (apCopySets) ----------

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { dayText } from '@/components/ui/local-date'
-import { type AdView, bandOf } from '@/lib/pipeline/ad-strategist'
+import { type AdView, bandOf, tierOf } from '@/lib/pipeline/ad-strategist'
 import { hueOf, initialsOf } from '@/lib/pipeline/intel'
 import { Pill, Tag } from './bits'
 import type { ACtx } from './ads-view'
@@ -149,6 +149,23 @@ export function AdCard({ a, ctx }: { a: AdView; ctx: ACtx }) {
       ) : fit ? (
         <Meter label="Fit" value={fit.score} title={fit.hits.length ? 'Matches ' + fit.hits.join(', ') : 'No match with what you follow yet'} />
       ) : null}
+      {a.lib ? <SeenLine a={a} tz={ctx.tz} /> : null}
     </article>
+  )
+}
+
+/** A day with no time (last_seen) is the day it says, in any zone. */
+export const dayOnly = (v: string, tz?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? dayText(v + 'T12:00:00Z', 'UTC') : dayText(v, tz))
+
+/** When an Ad Library ad was last seen running and first found (v182). */
+function SeenLine({ a, tz }: { a: AdView; tz?: string }) {
+  const bits: string[] = []
+  if (a.lastSeen) bits.push((tierOf(a) === 2 ? 'Stopped · last seen ' : 'Last seen ') + dayOnly(a.lastSeen))
+  if (a.createdAt) bits.push((bits.length ? 'first found ' : 'First found ') + dayText(a.createdAt, tz))
+  if (!bits.length) return null
+  return (
+    <p className="text-[12.5px] text-ink-3" data-testid="ad-seen">
+      {bits.join(' · ')}
+    </p>
   )
 }
