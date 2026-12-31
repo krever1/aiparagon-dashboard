@@ -21,7 +21,8 @@ import { SaveButton, Trail, type TrailStep } from './trail'
 
 // An ad in full (nwAdOpen with v113AdDress): its preview, what to take from it, its offer, its score and fit, which
 // briefs it went into, its copy and patterns, whether the next ads brief uses it, and its details. Read this ad sends an
-// upload to the analyzer again; Utilize this ad copy is still in the current dashboard (Marketing Generation).
+// upload to the analyzer again; Utilize this ad copy is still in the current dashboard (Marketing Generation), which
+// takes the ad from ?model=<id> and sends its whole read and screenshots with the campaign (v183).
 
 const OFF = 'Could not reach the dashboard. Try again in a minute.'
 
@@ -155,7 +156,7 @@ export function AdPanel({
             ) : null}
             {a.pend ? <ReadAd id={a.id} /> : null}
             <span className="grow" />
-            <a href={legacy('marketing-generation')} title={OUT_TIP} className={primary}>
+            <a href={legacy('marketing-generation') + '?model=' + encodeURIComponent(a.id)} title={OUT_TIP} className={primary}>
               <Plus size={15} aria-hidden="true" />
               Utilize this ad copy
               <ArrowUpRight size={13} aria-hidden="true" />

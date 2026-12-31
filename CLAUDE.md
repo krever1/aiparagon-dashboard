@@ -1666,7 +1666,7 @@ signed-in teammate's token, as the current dashboard's do.
     (`ad_records.in_brief`) and its details. Change the score keeps 0 to 100 on the ad (`performance_score` / 100,
     `score_overridden`) with an agent_feedback row (`performance_score_override`, "Score manually set to N (was M)").
     Read this ad (an upload not read yet) sends it to the analyzer again; Utilize this ad copy opens Marketing
-    Generation in the current dashboard. An ad's link is named for where it goes (`linkLabel`: the Meta Ad Library,
+    Generation in the current dashboard with `?model=<the ad's id>`, where the current dashboard (v183) hands the ad's whole read and up to six of its screenshots to the campaign it writes. An ad's link is named for where it goes (`linkLabel`: the Meta Ad Library,
     LinkedIn, or View the ad).
   - Following: the accounts followed for ads (`competitors` with a Facebook page, not posts only): Add an account,
     Ads only or Ads and posts, Stop following or Stop reading ads (asks first), and those followed for posts only (Pull

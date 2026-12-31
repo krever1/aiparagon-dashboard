@@ -228,7 +228,7 @@ test('an ad in full: what to take from it, its score and fit, the briefs it went
     'Meta Ad Library',
   ])
   await expect(p.getByRole('link', { name: 'View in Meta Ad Library' })).toHaveAttribute('href', LIB(1))
-  await expect(p.getByRole('link', { name: 'Utilize this ad copy' })).toHaveAttribute('href', LEGACY + '/marketing-generation')
+  await expect(p.getByRole('link', { name: 'Utilize this ad copy' })).toHaveAttribute('href', LEGACY + '/marketing-generation?model=' + encodeURIComponent(A(1)))
 
   // in or out of the next ads brief
   const next = p.getByTestId('ad-next')
